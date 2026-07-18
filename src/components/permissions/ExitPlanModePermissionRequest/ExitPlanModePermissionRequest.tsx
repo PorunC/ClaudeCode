@@ -12,7 +12,7 @@ import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { rejectPlan } from '../../../bootstrap/planRejection.js';
 import { getSdkBetas, setHasExitedPlanMode, setNeedsAutoModeExitAttachment, setNeedsPlanModeExitAttachment } from '../../../bootstrap/state.js';
-import { launchUltraplan } from '../../../commands/ultraplan.js';
+import { refinePlanWithUltraplan } from '../../../bootstrap/ultraplanRefinement.js';
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
 import { Box, Text } from '../../../ink.js';
 import type { AppState } from '../../../state/AppStateStore.js';
@@ -22,8 +22,6 @@ import { calculateContextPercentages, getContextWindowForModel } from '../../../
 import { getExternalEditor } from '../../../utils/editor.js';
 import { getDisplayPath } from '../../../utils/file.js';
 import { toIDEDisplayName } from '../../../utils/ide.js';
-import { logError } from '../../../utils/log.js';
-import { enqueuePendingNotification } from '../../../utils/messageQueueManager.js';
 import { getMainLoopModel, getRuntimeMainLoopModel } from '../../../utils/model/model.js';
 import { isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/permissions/bashClassifier.js';
 import { type PermissionMode } from '../../../utils/permissions/PermissionMode.js';
@@ -206,25 +204,15 @@ export function ExitPlanModePermissionRequest({
     // Dialog dismisses immediately so the query loop unblocks; the teleport
     // runs detached and its launch message lands via the command queue.
     if (value === 'ultraplan') {
-      logEvent('tengu_plan_exit', {
-        planLengthChars: currentPlan.length,
-        outcome: 'ultraplan' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-        planStructureVariant
-      });
-      onDone();
-      onReject();
-      toolUseConfirm.onReject('Plan being refined via Ultraplan — please wait for the result.');
-      void launchUltraplan({
-        blurb: '',
-        seedPlan: currentPlan,
+      refinePlanWithUltraplan({
+        plan: currentPlan,
+        planStructureVariant,
         getAppState: store.getState,
         setAppState: store.setState,
-        signal: new AbortController().signal
-      }).then(msg => enqueuePendingNotification({
-        value: msg,
-        mode: 'task-notification'
-      })).catch(logError);
+        onDone,
+        onReject,
+        rejectToolUse: message => toolUseConfirm.onReject(message)
+      });
       return;
     }
 

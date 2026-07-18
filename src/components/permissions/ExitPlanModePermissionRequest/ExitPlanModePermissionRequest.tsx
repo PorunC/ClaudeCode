@@ -7,6 +7,7 @@ import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStat
 import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
+import { editPlanExternally } from '../../../bootstrap/planExternalEditor.js';
 import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { rejectPlan } from '../../../bootstrap/planRejection.js';
@@ -29,7 +30,6 @@ import { type PermissionMode } from '../../../utils/permissions/PermissionMode.j
 import { isAutoModeGateEnabled, restoreDangerousPermissions } from '../../../utils/permissions/permissionSetup.js';
 import { getPewterLedgerVariant, isPlanModeInterviewPhaseEnabled } from '../../../utils/planModeV2.js';
 import { getPlan, getPlanFilePath } from '../../../utils/plans.js';
-import { editFileInEditor, editPromptInEditor } from '../../../utils/promptEditor.js';
 import { type OptionWithDescription, Select } from '../../CustomSelect/index.js';
 import { Markdown } from '../../Markdown.js';
 import { PermissionDialog } from '../PermissionDialog.js';
@@ -175,39 +175,19 @@ export function ExitPlanModePermissionRequest({
   const handleKeyDown = (e: KeyboardEvent): void => {
     if (e.ctrl && e.key === 'g') {
       e.preventDefault();
-      logEvent('tengu_plan_external_editor_used', {});
-      void (async () => {
-        if (isV2 && planFilePath) {
-          const result = await editFileInEditor(planFilePath);
-          if (result.error) {
-            addNotification({
-              key: 'external-editor-error',
-              text: result.error,
-              color: 'warning',
-              priority: 'high'
-            });
-          }
-          if (result.content !== null) {
-            if (result.content !== currentPlan) setPlanEditedLocally(true);
-            setCurrentPlan(result.content);
-            setShowSaveMessage(true);
-          }
-        } else {
-          const result = await editPromptInEditor(currentPlan);
-          if (result.error) {
-            addNotification({
-              key: 'external-editor-error',
-              text: result.error,
-              color: 'warning',
-              priority: 'high'
-            });
-          }
-          if (result.content !== null && result.content !== currentPlan) {
-            setCurrentPlan(result.content);
-            setShowSaveMessage(true);
-          }
-        }
-      })();
+      editPlanExternally({
+        currentPlan,
+        filePath: isV2 ? planFilePath : undefined,
+        notifyError: error => addNotification({
+          key: 'external-editor-error',
+          text: error,
+          color: 'warning',
+          priority: 'high'
+        }),
+        markEdited: () => setPlanEditedLocally(true),
+        setPlan: setCurrentPlan,
+        showSaved: () => setShowSaveMessage(true)
+      });
       return;
     }
 

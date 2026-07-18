@@ -33,6 +33,10 @@ import {
   setupGracefulShutdown,
 } from '../utils/gracefulShutdown.js'
 import {
+  getCurrentSessionTitle,
+  sessionIdExists,
+} from '../utils/sessionStorage.js'
+import {
   applyConfigEnvironmentVariables,
   applySafeConfigEnvironmentVariables,
 } from '../utils/managedEnv.js'
@@ -84,7 +88,10 @@ export const init = memoize(async (): Promise<void> => {
     profileCheckpoint('init_safe_env_vars_applied')
 
     // Make sure things get flushed on exit
-    setupGracefulShutdown()
+    setupGracefulShutdown({
+      getCurrentSessionTitle,
+      sessionIdExists,
+    })
     profileCheckpoint('init_after_graceful_shutdown')
 
     // Initialize 1P event logging (no security concerns, but deferred to avoid

@@ -40,9 +40,20 @@ import { runCleanupFunctions } from './cleanupRegistry.js'
 import { logForDebugging } from './debug.js'
 import { logForDiagnosticsNoPII } from './diagLogs.js'
 import { isEnvTruthy } from './envUtils.js'
-import { getCurrentSessionTitle, sessionIdExists } from './sessionStorage.js'
 import { sleep } from './sleep.js'
 import { profileReport } from './startupProfiler.js'
+
+export type SessionMetadataReader = {
+  sessionIdExists(sessionId: string): boolean
+  getCurrentSessionTitle(sessionId: string): string | undefined
+}
+
+const fallbackSessionMetadata: SessionMetadataReader = {
+  sessionIdExists: () => false,
+  getCurrentSessionTitle: () => undefined,
+}
+
+let sessionMetadataReader: SessionMetadataReader = fallbackSessionMetadata
 
 /**
  * Clean up terminal modes synchronously before process exit.
@@ -155,10 +166,10 @@ function printResumeHint(): void {
     try {
       const sessionId = getSessionId()
       // Don't show resume hint if no session file exists (e.g., subcommands like `claude update`)
-      if (!sessionIdExists(sessionId)) {
+      if (!sessionMetadataReader.sessionIdExists(sessionId)) {
         return
       }
-      const customTitle = getCurrentSessionTitle(sessionId)
+      const customTitle = sessionMetadataReader.getCurrentSessionTitle(sessionId)
 
       // Use custom title if available, otherwise fall back to session ID
       let resumeArg: string
@@ -234,7 +245,7 @@ function forceExit(exitCode: number): never {
 /**
  * Set up global signal handlers for graceful shutdown
  */
-export const setupGracefulShutdown = memoize(() => {
+const initializeGracefulShutdown = memoize(() => {
   // Work around a Bun bug where process.removeListener(sig, fn) resets the
   // kernel sigaction for that signal even when other JS listeners remain —
   // the signal then falls back to its default action (terminate) and our
@@ -332,6 +343,14 @@ export const setupGracefulShutdown = memoize(() => {
     })
   })
 })
+
+/** Compose session metadata access without importing the session storage service. */
+export function setupGracefulShutdown(
+  sessionMetadata: SessionMetadataReader = fallbackSessionMetadata,
+): void {
+  sessionMetadataReader = sessionMetadata
+  initializeGracefulShutdown()
+}
 
 export function gracefulShutdownSync(
   exitCode = 0,

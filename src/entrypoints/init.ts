@@ -4,6 +4,7 @@ import '../utils/config.js'
 import type { Attributes, MetricOptions } from '@opentelemetry/api'
 import memoize from 'lodash-es/memoize.js'
 import { getIsNonInteractiveSession } from 'src/bootstrap/state.js'
+import { setGrowthBookExposurePort } from '../application/ports/growthBookExposure.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
 import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
@@ -108,6 +109,9 @@ export const init = memoize(async (): Promise<void> => {
       import('../services/analytics/firstPartyEventLogger.js'),
       import('../services/analytics/growthbook.js'),
     ]).then(([fp, gb]) => {
+      setGrowthBookExposurePort({
+        logExperiment: fp.logGrowthBookExperimentTo1P,
+      })
       fp.initialize1PEventLogging()
       // Rebuild the logger provider if tengu_1p_event_batch_config changes
       // mid-session. Change detection (isEqual) is inside the handler so

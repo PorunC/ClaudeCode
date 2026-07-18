@@ -1,6 +1,10 @@
 import { GrowthBook } from '@growthbook/growthbook'
 import { isEqual, memoize } from 'lodash-es'
 import {
+  logGrowthBookExperiment,
+  type GrowthBookUserAttributes,
+} from '../../application/ports/growthBookExposure.js'
+import {
   getIsNonInteractiveSession,
   getSessionTrustAccepted,
 } from '../../bootstrap/state.js'
@@ -16,35 +20,10 @@ import { getAuthHeaders } from '../../utils/http.js'
 import { logError } from '../../utils/log.js'
 import { createSignal } from '../../utils/signal.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
-import {
-  type GitHubActionsMetadata,
-  getUserForGrowthBook,
-} from '../../utils/user.js'
-import {
-  is1PEventLoggingEnabled,
-  logGrowthBookExperimentTo1P,
-} from './firstPartyEventLogger.js'
+import { getUserForGrowthBook } from '../../utils/user.js'
+import { is1PEventLoggingEnabled } from './config.js'
 
-/**
- * User attributes sent to GrowthBook for targeting.
- * Uses UUID suffix (not Uuid) to align with GrowthBook conventions.
- */
-export type GrowthBookUserAttributes = {
-  id: string
-  sessionId: string
-  deviceID: string
-  platform: 'win32' | 'darwin' | 'linux'
-  apiBaseUrlHost?: string
-  organizationUUID?: string
-  accountUUID?: string
-  userType?: string
-  subscriptionType?: string
-  rateLimitTier?: string
-  firstTokenTime?: number
-  email?: string
-  appVersion?: string
-  github?: GitHubActionsMetadata
-}
+export type { GrowthBookUserAttributes } from '../../application/ports/growthBookExposure.js'
 
 /**
  * Malformed feature response from API that uses "value" instead of "defaultValue".
@@ -302,7 +281,7 @@ function logExposureForFeature(feature: string): void {
   const expData = experimentDataByFeature.get(feature)
   if (expData) {
     loggedExposures.add(feature)
-    logGrowthBookExperimentTo1P({
+    logGrowthBookExperiment({
       experimentId: expData.experimentId,
       variationId: expData.variationId,
       userAttributes: getUserAttributes(),

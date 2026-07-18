@@ -10,6 +10,7 @@ import {
 } from '@opentelemetry/semantic-conventions'
 import { randomUUID } from 'crypto'
 import { isEqual } from 'lodash-es'
+import type { GrowthBookExperimentData } from '../../application/ports/growthBookExposure.js'
 import { getOrCreateUserID } from '../../utils/config.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { logError } from '../../utils/log.js'
@@ -17,12 +18,14 @@ import { getPlatform, getWslVersion } from '../../utils/platform.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import { profileCheckpoint } from '../../utils/startupProfiler.js'
 import { getCoreUserData } from '../../utils/user.js'
-import { isAnalyticsDisabled } from './config.js'
+import { is1PEventLoggingEnabled } from './config.js'
 import { FirstPartyEventLoggingExporter } from './firstPartyEventLoggingExporter.js'
-import type { GrowthBookUserAttributes } from './growthbook.js'
 import { getDynamicConfig_CACHED_MAY_BE_STALE } from './growthbook.js'
 import { getEventMetadata } from './metadata.js'
 import { isSinkKilled } from './sinkKillswitch.js'
+
+export type { GrowthBookExperimentData } from '../../application/ports/growthBookExposure.js'
+export { is1PEventLoggingEnabled } from './config.js'
 
 /**
  * Configuration for sampling individual event types.
@@ -128,22 +131,6 @@ export async function shutdown1PEventLogging(): Promise<void> {
 }
 
 /**
- * Check if 1P event logging is enabled.
- * Respects the same opt-outs as other analytics sinks:
- * - Test environment
- * - Third-party cloud providers (Bedrock/Vertex)
- * - Global telemetry opt-outs
- * - Non-essential traffic disabled
- *
- * Note: Unlike BigQuery metrics, event logging does NOT check organization-level
- * metrics opt-out via API. It follows the same pattern as Statsig event logging.
- */
-export function is1PEventLoggingEnabled(): boolean {
-  // Respect standard analytics opt-outs
-  return !isAnalyticsDisabled()
-}
-
-/**
  * Log a 1st-party event for internal analytics (async version).
  * Events are batched and exported to /api/event_logging/batch
  *
@@ -227,16 +214,6 @@ export function logEventTo1P(
 
   // Fire and forget - don't block on metadata enrichment
   void logEventTo1PAsync(firstPartyEventLogger, eventName, metadata)
-}
-
-/**
- * GrowthBook experiment event data for logging
- */
-export type GrowthBookExperimentData = {
-  experimentId: string
-  variationId: number
-  userAttributes?: GrowthBookUserAttributes
-  experimentMetadata?: Record<string, unknown>
 }
 
 // api.anthropic.com only serves the "production" GrowthBook environment

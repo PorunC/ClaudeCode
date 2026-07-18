@@ -27,6 +27,16 @@ export function isAnalyticsDisabled(): boolean {
 }
 
 /**
+ * Check if 1P event logging is enabled.
+ *
+ * Unlike BigQuery metrics, event logging does not check organization-level
+ * metrics opt-out via API. It follows the common analytics opt-outs above.
+ */
+export function is1PEventLoggingEnabled(): boolean {
+  return !isAnalyticsDisabled()
+}
+
+/**
  * Check if the feedback survey should be suppressed.
  *
  * Unlike isAnalyticsDisabled(), this does NOT block on 3P providers

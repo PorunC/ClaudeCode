@@ -1,7 +1,7 @@
 import type { BetaUsage as Usage } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
+import { roughTokenCountEstimationForMessages } from '../bootstrap/roughTokenEstimation.js'
 import { SYNTHETIC_MESSAGES } from '../domain/conversation/messageText.js'
 import { SYNTHETIC_MODEL } from '../domain/model/identity.js'
-import { roughTokenCountEstimationForMessages } from '../services/tokenEstimation.js'
 import type { AssistantMessage, Message } from '../types/message.js'
 import { jsonStringify } from './slowOperations.js'
 

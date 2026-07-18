@@ -107,11 +107,11 @@ import {
   PROMPT_TOO_LONG_ERROR_MESSAGE,
   startsWithApiErrorPrefix,
 } from '../api/errors.js'
+import { roughTokenCountEstimationForMessages } from '../../bootstrap/roughTokenEstimation.js'
 import { notifyCompaction } from '../api/promptCacheBreakDetection.js'
 import { getRetryDelay } from '../../shared/retry/backoff.js'
 import { roughTokenCountEstimation } from '../../shared/text/tokenEstimation.js'
 import { logPermissionContextForAnts } from '../internalLogging.js'
-import { roughTokenCountEstimationForMessages } from '../tokenEstimation.js'
 import { groupMessagesByApiRound } from './grouping.js'
 import {
   getCompactPrompt,

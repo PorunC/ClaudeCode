@@ -234,6 +234,14 @@ const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['countTokensWithAPI', 'bootstrap/apiTokenCounting.ts'],
   ['roughTokenCountEstimation', 'shared/text/tokenEstimation.ts'],
   ['roughTokenCountEstimationForFileType', 'shared/text/tokenEstimation.ts'],
+  [
+    'roughTokenCountEstimationForMessage',
+    'bootstrap/roughTokenEstimation.ts',
+  ],
+  [
+    'roughTokenCountEstimationForMessages',
+    'bootstrap/roughTokenEstimation.ts',
+  ],
 ])
 const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
   ['ClaudeAILimits', 'application/rateLimits/state.ts'],

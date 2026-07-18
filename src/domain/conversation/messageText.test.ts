@@ -53,4 +53,19 @@ describe('conversation message text rules', () => {
     )
     expect(isEmptyMessageText('visible')).toBe(false)
   })
+
+  test('keeps the legacy message facade exports identical', async () => {
+    const legacy = await import('../../utils/messages.js')
+
+    expect(legacy.CANCEL_MESSAGE).toBe(CANCEL_MESSAGE)
+    expect(legacy.INTERRUPT_MESSAGE).toBe(INTERRUPT_MESSAGE)
+    expect(legacy.INTERRUPT_MESSAGE_FOR_TOOL_USE).toBe(
+      INTERRUPT_MESSAGE_FOR_TOOL_USE,
+    )
+    expect(legacy.isEmptyMessageText).toBe(isEmptyMessageText)
+    expect(legacy.NO_RESPONSE_REQUESTED).toBe(NO_RESPONSE_REQUESTED)
+    expect(legacy.REJECT_MESSAGE).toBe(REJECT_MESSAGE)
+    expect(legacy.stripPromptXMLTags).toBe(stripPromptXMLTags)
+    expect(legacy.SYNTHETIC_MESSAGES).toBe(SYNTHETIC_MESSAGES)
+  })
 })

@@ -1,7 +1,7 @@
 import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import { REJECT_MESSAGE } from '../../domain/conversation/messageText.js'
 import {
   createUserMessage,
-  REJECT_MESSAGE,
   withMemoryCorrectionHint,
 } from 'src/utils/messages.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'

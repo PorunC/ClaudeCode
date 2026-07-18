@@ -8,6 +8,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from 'src/services/analytics/index.js'
+import { CANCEL_MESSAGE } from '../../domain/conversation/messageText.js'
 import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
@@ -67,7 +68,6 @@ import {
 import { executePermissionDeniedHooks } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import {
-  CANCEL_MESSAGE,
   createProgressMessage,
   createStopHookSummaryMessage,
   createToolResultStopMessage,

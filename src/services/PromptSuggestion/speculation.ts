@@ -9,6 +9,10 @@ import {
   type SpeculationState,
 } from '../../application/promptSuggestion/state.js'
 import { getCwdState } from '../../bootstrap/state.js'
+import {
+  INTERRUPT_MESSAGE,
+  INTERRUPT_MESSAGE_FOR_TOOL_USE,
+} from '../../domain/conversation/messageText.js'
 import { commandHasAnyCd } from '../../tools/BashTool/bashPermissions.js'
 import { checkReadOnlyConstraints } from '../../tools/BashTool/readOnlyValidation.js'
 import type { SpeculationAcceptMessage } from '../../types/logs.js'
@@ -35,8 +39,6 @@ import type { SetAppState } from '../../utils/messageQueueManager.js'
 import {
   createSystemMessage,
   createUserMessage,
-  INTERRUPT_MESSAGE,
-  INTERRUPT_MESSAGE_FOR_TOOL_USE,
 } from '../../utils/messages.js'
 import { getClaudeTempDir } from '../../utils/permissions/filesystem.js'
 import { extractReadFilesFromMessages } from '../../utils/queryHelpers.js'

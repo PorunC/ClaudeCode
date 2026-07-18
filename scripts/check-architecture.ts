@@ -29,6 +29,7 @@ const BASELINE_PATH = join(ROOT, 'scripts', 'architecture-baseline.json')
 const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
+const MESSAGE_FACADE = 'src/utils/messages.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -48,6 +49,21 @@ const APP_STATE_STORE_FACADE_EXPORT_OWNERS = new Map([
   ['IDLE_SPECULATION_STATE', 'application/promptSuggestion/state.ts'],
   ['SpeculationResult', 'application/promptSuggestion/state.ts'],
   ['SpeculationState', 'application/promptSuggestion/state.ts'],
+])
+const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
+  ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['INTERRUPT_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['INTERRUPT_MESSAGE_FOR_TOOL_USE', 'domain/conversation/messageText.ts'],
+  ['isEmptyMessageText', 'domain/conversation/messageText.ts'],
+  ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
+  ['REJECT_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
+  ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
+])
+const COMPATIBILITY_EXPORT_OWNERS = new Map([
+  [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
+  [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
+  [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
 ])
 const LAYER_NAMES = new Set([
   'bootstrap',
@@ -218,7 +234,7 @@ function stronglyConnectedComponents(
 async function buildGraph(): Promise<{
   stats: GraphStats
   layerViolations: string[]
-  legacyAppStateFacadeImports: string[]
+  compatibilityFacadeImports: string[]
 }> {
   const sourceFiles = [
     ...new Bun.Glob(SOURCE_GLOB).scanSync({ cwd: ROOT, absolute: false }),
@@ -231,19 +247,16 @@ async function buildGraph(): Promise<{
     sourceFiles.map(file => [file, new Set<string>()]),
   )
   const layerViolations: string[] = []
-  const legacyAppStateFacadeImports: string[] = []
+  const compatibilityFacadeImports: string[] = []
   let unresolvedLocalImports = 0
 
   for (const importer of sourceFiles) {
     const source = await Bun.file(join(ROOT, importer)).text()
     for (const imported of findNamedImports(source)) {
       const target = resolveLocalImport(importer, imported.specifier, sourceSet)
-      const exportOwners =
-        target === APP_STATE_FACADE
-          ? APP_STATE_FACADE_EXPORT_OWNERS
-          : target === APP_STATE_STORE_FACADE
-            ? APP_STATE_STORE_FACADE_EXPORT_OWNERS
-            : null
+      const exportOwners = target
+        ? COMPATIBILITY_EXPORT_OWNERS.get(target)
+        : undefined
       const dedicatedImports = exportOwners
         ? imported.names.flatMap(name => {
             const owner = exportOwners.get(name)
@@ -251,7 +264,7 @@ async function buildGraph(): Promise<{
           })
         : []
       if (target && exportOwners && dedicatedImports.length > 0) {
-        legacyAppStateFacadeImports.push(
+        compatibilityFacadeImports.push(
           `${importer} imports ${dedicatedImports.join(', ')} from ${target}`,
         )
       }
@@ -305,7 +318,7 @@ async function buildGraph(): Promise<{
       unresolvedLocalImports,
     },
     layerViolations,
-    legacyAppStateFacadeImports,
+    compatibilityFacadeImports,
   }
 }
 
@@ -340,7 +353,7 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
   }
 }
 
-const { stats, layerViolations, legacyAppStateFacadeImports } = await buildGraph()
+const { stats, layerViolations, compatibilityFacadeImports } = await buildGraph()
 const baseline = loadBaseline()
 reportAndValidate(stats, baseline)
 
@@ -350,9 +363,9 @@ if (layerViolations.length > 0) {
   )
 }
 
-if (legacyAppStateFacadeImports.length > 0) {
+if (compatibilityFacadeImports.length > 0) {
   throw new Error(
-    `AppState compatibility imports must use their owning modules:\n- ${legacyAppStateFacadeImports.join('\n- ')}`,
+    `compatibility imports must use their owning modules:\n- ${compatibilityFacadeImports.join('\n- ')}`,
   )
 }
 

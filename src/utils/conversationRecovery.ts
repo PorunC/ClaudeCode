@@ -17,6 +17,7 @@ import type {
   NormalizedMessage,
   NormalizedUserMessage,
 } from '../types/message.js'
+import { NO_RESPONSE_REQUESTED } from '../domain/conversation/messageText.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import {
@@ -31,7 +32,6 @@ import {
   filterUnresolvedToolUses,
   filterWhitespaceOnlyAssistantMessages,
   isToolUseResultMessage,
-  NO_RESPONSE_REQUESTED,
   normalizeMessages,
 } from './messages.js'
 import { copyPlanForResume } from './plans.js'

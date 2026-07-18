@@ -6,10 +6,10 @@
  * pulls in the whole chain. This leaf imports only fsOperations and debug,
  * both of which terminate in Node builtins.
  *
- * detectFileEncoding/detectLineEndings stay in file.ts — they call logError
- * (log.ts → SCC) on unexpected failures. The -ForResolvedPath/-ForString
- * helpers here are the pure parts; callers who need the logging wrappers
- * import from file.ts.
+ * detectLineEndings stays in file.ts because it calls logError on unexpected
+ * failures. detectFileEncoding now lives in Infrastructure so cached reads do
+ * not import the full file service. The -ForResolvedPath/-ForString helpers
+ * here remain the pure parts.
  */
 
 import { logForDebugging } from './debug.js'

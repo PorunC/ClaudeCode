@@ -3,7 +3,7 @@ import {
   createAdminRequest,
   getMyAdminRequests,
 } from '../../infrastructure/api/adminRequests.js'
-import { invalidateOverageCreditGrantCache } from '../../services/api/overageCreditGrant.js'
+import { invalidateOverageCreditGrantCache } from '../../infrastructure/api/overageCreditGrant.js'
 import {
   type ExtraUsage,
   fetchUtilization,

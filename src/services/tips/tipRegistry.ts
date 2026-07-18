@@ -46,8 +46,8 @@ import {
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
 import {
   formatGrantAmount,
-  getCachedOverageCreditGrant,
 } from '../api/overageCreditGrant.js'
+import { getCachedOverageCreditGrant } from '../../infrastructure/api/overageCreditGrant.js'
 import {
   checkCachedPassesEligibility,
   formatCreditAmount,

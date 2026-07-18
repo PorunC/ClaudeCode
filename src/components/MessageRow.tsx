@@ -6,10 +6,10 @@ import type { Screen } from '../screens/REPL.js';
 import type { Tools } from '../Tool.js';
 import type { RenderableMessage } from '../types/message.js';
 import { getDisplayMessageFromCollapsed, getToolSearchOrReadInfo, getToolUseIdsFromCollapsedGroup, hasAnyToolInProgress } from '../utils/collapseReadSearch.js';
-import { type buildMessageLookups, EMPTY_STRING_SET, getProgressMessagesFromLookup, getSiblingToolUseIDsFromLookup, getToolUseID } from '../utils/messages.js';
+import { type buildMessageLookups, EMPTY_STRING_SET, getProgressMessagesFromLookup, getSiblingToolUseIDsFromLookup, getToolUseID, hasUnresolvedHooksFromLookup } from '../utils/messages.js';
+import { every } from '../utils/set.js';
 import { hasThinkingContent, Message } from './Message.js';
 import { MessageModel } from './MessageModel.js';
-import { shouldRenderStatically } from './Messages.js';
 import { MessageTimestamp } from './MessageTimestamp.js';
 import { OffscreenFreeze } from './OffscreenFreeze.js';
 export type Props = {
@@ -89,6 +89,53 @@ export function hasContentAfterIndex(messages: RenderableMessage[], index: numbe
     return true;
   }
   return false;
+}
+export function shouldRenderStatically(message: RenderableMessage, streamingToolUseIDs: Set<string>, inProgressToolUseIDs: Set<string>, siblingToolUseIDs: ReadonlySet<string>, screen: Screen, lookups: ReturnType<typeof buildMessageLookups>): boolean {
+  if (screen === 'transcript') {
+    return true;
+  }
+  switch (message.type) {
+    case 'attachment':
+    case 'user':
+    case 'assistant':
+      {
+        if (message.type === 'assistant') {
+          const block = message.message.content[0];
+          if (block?.type === 'server_tool_use') {
+            return lookups.resolvedToolUseIDs.has(block.id);
+          }
+        }
+        const toolUseID = getToolUseID(message);
+        if (!toolUseID) {
+          return true;
+        }
+        if (streamingToolUseIDs.has(toolUseID)) {
+          return false;
+        }
+        if (inProgressToolUseIDs.has(toolUseID)) {
+          return false;
+        }
+        if (hasUnresolvedHooksFromLookup(toolUseID, 'PostToolUse', lookups)) {
+          return false;
+        }
+        return every(siblingToolUseIDs, lookups.resolvedToolUseIDs);
+      }
+    case 'system':
+      {
+        return message.subtype !== 'api_error';
+      }
+    case 'grouped_tool_use':
+      {
+        return message.messages.every(msg => {
+          const content = msg.message.content[0];
+          return content?.type === 'tool_use' && lookups.resolvedToolUseIDs.has(content.id);
+        });
+      }
+    case 'collapsed_read_search':
+      {
+        return false;
+      }
+  }
 }
 function MessageRowImpl(t0) {
   const $ = _c(64);

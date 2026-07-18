@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { clearAuthRelatedCaches as executeClearAuthRelatedCaches, performLogout as executeLogout, type AuthCacheInvalidationDependencies } from '../../application/auth/logout.js';
 import { clearTrustedDeviceTokenCache } from '../../bridge/trustedDevice.js';
 import { Text } from '../../ink.js';
 import { clearGroveCaches } from '../../bootstrap/grove.js';
@@ -13,20 +14,7 @@ import { gracefulShutdownSync } from '../../utils/gracefulShutdown.js';
 import { getSecureStorage } from '../../utils/secureStorage/index.js';
 import { clearToolSchemaCache } from '../../utils/toolSchemaCache.js';
 import { resetUserCache } from '../../utils/user.js';
-export async function performLogout({
-  clearOnboarding = false
-}): Promise<void> {
-  // Flush telemetry BEFORE clearing credentials to prevent org data leakage
-  const {
-    flushTelemetry
-  } = await import('../../utils/telemetry/instrumentation.js');
-  await flushTelemetry();
-  await removeApiKey();
-
-  // Wipe all secure storage data on logout
-  const secureStorage = getSecureStorage();
-  secureStorage.delete();
-  await clearAuthRelatedCaches();
+function clearAccountState(clearOnboarding: boolean): void {
   saveGlobalConfig(current => {
     const updated = {
       ...current
@@ -47,26 +35,46 @@ export async function performLogout({
   });
 }
 
-// clearing anything memoized that must be invalidated when user/session/auth changes
+function getAuthCacheInvalidationDependencies(): AuthCacheInvalidationDependencies {
+  return {
+    clearAuthTokenCache: () => getClaudeAIOAuthTokens.cache?.clear?.(),
+    clearTrustedDeviceCache: clearTrustedDeviceTokenCache,
+    clearBetasCache: clearBetasCaches,
+    clearToolSchemaCache,
+    clearUserCache: resetUserCache,
+    refreshGrowthBook: refreshGrowthBookAfterAuthChange,
+    clearGroveCaches,
+    clearRemoteManagedSettingsCache,
+    clearPolicyLimitsCache,
+  };
+}
+
+// Compatibility facade for auth handlers that still import this command module.
 export async function clearAuthRelatedCaches(): Promise<void> {
-  // Clear the OAuth token cache
-  getClaudeAIOAuthTokens.cache?.clear?.();
-  clearTrustedDeviceTokenCache();
-  clearBetasCaches();
-  clearToolSchemaCache();
+  await executeClearAuthRelatedCaches(getAuthCacheInvalidationDependencies());
+}
 
-  // Clear user data cache BEFORE GrowthBook refresh so it picks up fresh credentials
-  resetUserCache();
-  refreshGrowthBookAfterAuthChange();
-
-  // Clear Grove config cache
-  clearGroveCaches();
-
-  // Clear remotely managed settings cache
-  await clearRemoteManagedSettingsCache();
-
-  // Clear policy limits cache
-  await clearPolicyLimitsCache();
+/** Compatibility facade that composes legacy infrastructure adapters. */
+export async function performLogout({
+  clearOnboarding = false
+}): Promise<void> {
+  await executeLogout(
+    {
+      flushTelemetry: async () => {
+        const {
+          flushTelemetry
+        } = await import('../../utils/telemetry/instrumentation.js');
+        await flushTelemetry();
+      },
+      removeApiKey,
+      clearSecureStorage: () => {
+        getSecureStorage().delete();
+      },
+      clearAuthRelatedCaches,
+      clearAccountState,
+    },
+    { clearOnboarding },
+  );
 }
 export async function call(): Promise<React.ReactNode> {
   await performLogout({

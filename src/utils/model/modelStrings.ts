@@ -14,6 +14,8 @@ import {
 } from './configs.js'
 import { type APIProvider, getAPIProvider } from './providers.js'
 
+export { resolveOverriddenModel } from '../../infrastructure/model/modelIdentity.js'
+
 /**
  * Maps each model version to its provider-specific model ID string.
  * Derived from ALL_MODEL_CONFIGS — adding a model there extends this type.
@@ -73,30 +75,6 @@ function applyModelOverrides(ms: ModelStrings): ModelStrings {
     }
   }
   return out
-}
-
-/**
- * Resolve an overridden model ID (e.g. a Bedrock ARN) back to its canonical
- * first-party model ID. If the input doesn't match any current override value,
- * it is returned unchanged. Safe to call during module init (no-ops if settings
- * aren't loaded yet).
- */
-export function resolveOverriddenModel(modelId: string): string {
-  let overrides: Record<string, string> | undefined
-  try {
-    overrides = getInitialSettings().modelOverrides
-  } catch {
-    return modelId
-  }
-  if (!overrides) {
-    return modelId
-  }
-  for (const [canonicalId, override] of Object.entries(overrides)) {
-    if (override === modelId) {
-      return canonicalId
-    }
-  }
-  return modelId
 }
 
 const updateBedrockModelStrings = sequential(async () => {

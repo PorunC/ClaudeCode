@@ -187,6 +187,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'REJECT_MESSAGE_WITH_REASON_PREFIX',
     'domain/permissions/rejectionMessages.ts',
   ],
+  ['reorderMessagesInUI', 'presentation/messages/messageOrdering.ts'],
   ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
   ['SUBAGENT_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   [

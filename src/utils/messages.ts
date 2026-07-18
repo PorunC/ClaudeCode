@@ -109,9 +109,6 @@ import { getPewterLedgerVariant } from './planModeV2.js'
 import { jsonStringify } from './slowOperations.js'
 import {
   isCompactBoundaryMessage,
-  isHookAttachmentMessage,
-  isToolUseRequestMessage,
-  type ToolUseRequestMessage,
 } from '../domain/conversation/messageRules.js'
 export {
   isCompactBoundaryMessage,
@@ -190,6 +187,7 @@ export {
   hasUnresolvedHooksFromLookup,
   type MessageLookups,
 } from '../presentation/messages/messageLookups.js'
+export { reorderMessagesInUI } from '../presentation/messages/messageOrdering.js'
 export {
   countToolCalls,
   getLastAssistantMessage,
@@ -410,180 +408,6 @@ export function createToolResultStopMessage(
     is_error: true,
     tool_use_id: toolUseID,
   }
-}
-
-// Re-order, to move result messages to be after their tool use messages
-export function reorderMessagesInUI(
-  messages: (
-    | NormalizedUserMessage
-    | NormalizedAssistantMessage
-    | AttachmentMessage
-    | SystemMessage
-  )[],
-  syntheticStreamingToolUseMessages: NormalizedAssistantMessage[],
-): (
-  | NormalizedUserMessage
-  | NormalizedAssistantMessage
-  | AttachmentMessage
-  | SystemMessage
-)[] {
-  // Maps tool use ID to its related messages
-  const toolUseGroups = new Map<
-    string,
-    {
-      toolUse: ToolUseRequestMessage | null
-      preHooks: AttachmentMessage[]
-      toolResult: NormalizedUserMessage | null
-      postHooks: AttachmentMessage[]
-    }
-  >()
-
-  // First pass: group messages by tool use ID
-  for (const message of messages) {
-    // Handle tool use messages
-    if (isToolUseRequestMessage(message)) {
-      const toolUseID = message.message.content[0]?.id
-      if (toolUseID) {
-        if (!toolUseGroups.has(toolUseID)) {
-          toolUseGroups.set(toolUseID, {
-            toolUse: null,
-            preHooks: [],
-            toolResult: null,
-            postHooks: [],
-          })
-        }
-        toolUseGroups.get(toolUseID)!.toolUse = message
-      }
-      continue
-    }
-
-    // Handle pre-tool-use hooks
-    if (
-      isHookAttachmentMessage(message) &&
-      message.attachment.hookEvent === 'PreToolUse'
-    ) {
-      const toolUseID = message.attachment.toolUseID
-      if (!toolUseGroups.has(toolUseID)) {
-        toolUseGroups.set(toolUseID, {
-          toolUse: null,
-          preHooks: [],
-          toolResult: null,
-          postHooks: [],
-        })
-      }
-      toolUseGroups.get(toolUseID)!.preHooks.push(message)
-      continue
-    }
-
-    // Handle tool results
-    if (
-      message.type === 'user' &&
-      message.message.content[0]?.type === 'tool_result'
-    ) {
-      const toolUseID = message.message.content[0].tool_use_id
-      if (!toolUseGroups.has(toolUseID)) {
-        toolUseGroups.set(toolUseID, {
-          toolUse: null,
-          preHooks: [],
-          toolResult: null,
-          postHooks: [],
-        })
-      }
-      toolUseGroups.get(toolUseID)!.toolResult = message
-      continue
-    }
-
-    // Handle post-tool-use hooks
-    if (
-      isHookAttachmentMessage(message) &&
-      message.attachment.hookEvent === 'PostToolUse'
-    ) {
-      const toolUseID = message.attachment.toolUseID
-      if (!toolUseGroups.has(toolUseID)) {
-        toolUseGroups.set(toolUseID, {
-          toolUse: null,
-          preHooks: [],
-          toolResult: null,
-          postHooks: [],
-        })
-      }
-      toolUseGroups.get(toolUseID)!.postHooks.push(message)
-      continue
-    }
-  }
-
-  // Second pass: reconstruct the message list in the correct order
-  const result: (
-    | NormalizedUserMessage
-    | NormalizedAssistantMessage
-    | AttachmentMessage
-    | SystemMessage
-  )[] = []
-  const processedToolUses = new Set<string>()
-
-  for (const message of messages) {
-    // Check if this is a tool use
-    if (isToolUseRequestMessage(message)) {
-      const toolUseID = message.message.content[0]?.id
-      if (toolUseID && !processedToolUses.has(toolUseID)) {
-        processedToolUses.add(toolUseID)
-        const group = toolUseGroups.get(toolUseID)
-        if (group && group.toolUse) {
-          // Output in order: tool use, pre hooks, tool result, post hooks
-          result.push(group.toolUse)
-          result.push(...group.preHooks)
-          if (group.toolResult) {
-            result.push(group.toolResult)
-          }
-          result.push(...group.postHooks)
-        }
-      }
-      continue
-    }
-
-    // Check if this message is part of a tool use group
-    if (
-      isHookAttachmentMessage(message) &&
-      (message.attachment.hookEvent === 'PreToolUse' ||
-        message.attachment.hookEvent === 'PostToolUse')
-    ) {
-      // Skip - already handled in tool use groups
-      continue
-    }
-
-    if (
-      message.type === 'user' &&
-      message.message.content[0]?.type === 'tool_result'
-    ) {
-      // Skip - already handled in tool use groups
-      continue
-    }
-
-    // Handle api error messages (only keep the last one)
-    if (message.type === 'system' && message.subtype === 'api_error') {
-      const last = result.at(-1)
-      if (last?.type === 'system' && last.subtype === 'api_error') {
-        result[result.length - 1] = message
-      } else {
-        result.push(message)
-      }
-      continue
-    }
-
-    // Add standalone messages
-    result.push(message)
-  }
-
-  // Add synthetic streaming tool use messages
-  for (const message of syntheticStreamingToolUseMessages) {
-    result.push(message)
-  }
-
-  // Filter to keep only the last api error message
-  const last = result.at(-1)
-  return result.filter(
-    _ => _.type !== 'system' || _.subtype !== 'api_error' || _ === last,
-  )
 }
 
 /**

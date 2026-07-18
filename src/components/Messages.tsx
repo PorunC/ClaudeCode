@@ -31,7 +31,8 @@ import { createAssistantMessage } from '../infrastructure/messages/createAssista
 import { isNotEmptyMessage } from '../domain/conversation/messageRules.js';
 import { deriveUUID, normalizeMessages } from '../domain/conversation/messageNormalization.js';
 import { buildMessageLookups, getToolUseID, getToolUseIDs } from '../presentation/messages/messageLookups.js';
-import { getMessagesAfterCompactBoundary, reorderMessagesInUI, type StreamingThinking, type StreamingToolUse, shouldShowUserMessage } from '../utils/messages.js';
+import { reorderMessagesInUI } from '../presentation/messages/messageOrdering.js';
+import { getMessagesAfterCompactBoundary, type StreamingThinking, type StreamingToolUse, shouldShowUserMessage } from '../utils/messages.js';
 import { plural } from '../utils/stringUtils.js';
 import { renderableSearchText } from '../utils/transcriptSearch.js';
 import { Divider } from './design-system/Divider.js';

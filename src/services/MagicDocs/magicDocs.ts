@@ -22,7 +22,7 @@ import {
   type REPLHookContext,
   registerPostSamplingHook,
 } from '../../utils/hooks/postSamplingHooks.js'
-import { createUserMessage } from '../../utils/messages.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import { sequential } from '../../utils/sequential.js'
 import { buildMagicDocsUpdatePrompt } from './prompts.js'
 

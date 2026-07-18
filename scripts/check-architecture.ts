@@ -31,6 +31,7 @@ const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const MESSAGE_FACADE = 'src/utils/messages.ts'
 const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
+const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
 const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
@@ -79,6 +80,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'createAssistantMessage',
     'infrastructure/messages/createAssistantMessage.ts',
   ],
+  ['createUserMessage', 'infrastructure/messages/createUserMessage.ts'],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['EMPTY_LOOKUPS', 'presentation/messages/messageLookups.ts'],
@@ -138,6 +140,9 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
 ])
 const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
   ['isHumanTurn', 'domain/conversation/messageRules.ts'],
+])
+const TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS = new Map([
+  ['TOOL_SEARCH_TOOL_NAME', 'tools/ToolSearchTool/constants.ts'],
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],
@@ -206,6 +211,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
   [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
+  [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
   [CLAUDE_AI_LIMITS_FACADE, CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS],
   [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],

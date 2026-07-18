@@ -71,8 +71,8 @@ import { errorMessage } from '../../utils/errors.js'
 import { computeFingerprintFromMessages } from '../../utils/fingerprint.js'
 import { captureAPIRequest, logError } from '../../utils/log.js'
 import { createAssistantAPIErrorMessage } from '../../infrastructure/messages/createAssistantMessage.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
-  createUserMessage,
   ensureToolResultPairing,
   normalizeContentFromAPI,
   normalizeMessagesForAPI,
@@ -193,8 +193,8 @@ import { ADVISOR_BETA_HEADER } from '../../constants/betas.js'
 import {
   formatDeferredToolLine,
   isDeferredTool,
-  TOOL_SEARCH_TOOL_NAME,
 } from '../../tools/ToolSearchTool/prompt.js'
+import { TOOL_SEARCH_TOOL_NAME } from '../../tools/ToolSearchTool/constants.js'
 import { count } from '../../utils/array.js'
 import { insertBlockAfterToolResults } from '../../utils/contentArray.js'
 import { validateBoundedIntEnvVar } from '../../utils/envValidation.js'

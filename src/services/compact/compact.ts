@@ -59,9 +59,9 @@ import { logError } from '../../utils/log.js'
 import { getLastAssistantMessage } from '../../domain/conversation/messageHistory.js'
 import { getAssistantMessageText } from '../../domain/conversation/messageText.js'
 import { MEMORY_TYPE_VALUES } from '../../utils/memory/types.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createCompactBoundaryMessage,
-  createUserMessage,
   getMessagesAfterCompactBoundary,
   isCompactBoundaryMessage,
   normalizeMessagesForAPI,

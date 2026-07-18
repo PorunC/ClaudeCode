@@ -27,4 +27,10 @@ describe('user message infrastructure factory', () => {
       NO_CONTENT_MESSAGE,
     )
   })
+
+  test('preserves the legacy message facade identity', async () => {
+    const legacy = await import('../../utils/messages.js')
+
+    expect(legacy.createUserMessage).toBe(createUserMessage)
+  })
 })

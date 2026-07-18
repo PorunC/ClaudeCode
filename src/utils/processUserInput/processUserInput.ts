@@ -47,10 +47,10 @@ import {
   maybeResizeAndDownsampleImageBlock,
 } from '../imageResizer.js'
 import { storeImages } from '../imageStore.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createCommandInputMessage,
   createSystemMessage,
-  createUserMessage,
 } from '../messages.js'
 import { queryCheckpoint } from '../queryProfiler.js'
 import { parseSlashCommand } from '../slashCommandParsing.js'

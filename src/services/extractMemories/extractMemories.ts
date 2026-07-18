@@ -50,9 +50,9 @@ import {
   runForkedAgent,
 } from '../../utils/forkedAgent.js'
 import type { REPLHookContext } from '../../utils/hooks/postSamplingHooks.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createMemorySavedMessage,
-  createUserMessage,
 } from '../../utils/messages.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
 import { logEvent } from '../analytics/index.js'

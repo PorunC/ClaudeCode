@@ -16,7 +16,7 @@ import type {
 } from '../types/message.js'
 import { logForDebugging } from '../utils/debug.js'
 import { fromSDKCompactMetadata } from '../utils/messages/mappers.js'
-import { createUserMessage } from '../utils/messages.js'
+import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 
 /**
  * Converts SDKMessage from CCR to REPL Message types.

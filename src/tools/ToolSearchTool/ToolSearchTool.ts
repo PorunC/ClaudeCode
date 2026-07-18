@@ -16,7 +16,8 @@ import { logForDebugging } from '../../utils/debug.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { escapeRegExp } from '../../utils/stringUtils.js'
 import { isToolSearchEnabledOptimistic } from '../../utils/toolSearch.js'
-import { getPrompt, isDeferredTool, TOOL_SEARCH_TOOL_NAME } from './prompt.js'
+import { TOOL_SEARCH_TOOL_NAME } from './constants.js'
+import { getPrompt, isDeferredTool } from './prompt.js'
 
 export const inputSchema = lazySchema(() =>
   z.object({

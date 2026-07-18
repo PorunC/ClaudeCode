@@ -11,7 +11,7 @@ import { extractTextContent } from '../domain/conversation/messageText.js'
 import type { NonNullableUsage } from '../services/api/logging.js'
 import type { Message, SystemAPIErrorMessage } from '../types/message.js'
 import { type CacheSafeParams, runForkedAgent } from './forkedAgent.js'
-import { createUserMessage } from './messages.js'
+import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 
 // Pattern to detect "/btw" at start of input (case-insensitive, word boundary)
 const BTW_PATTERN = /^\/btw\b/gi

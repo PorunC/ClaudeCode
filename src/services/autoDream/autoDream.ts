@@ -15,8 +15,8 @@ import {
   createCacheSafeParams,
   runForkedAgent,
 } from '../../utils/forkedAgent.js'
+import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
-  createUserMessage,
   createMemorySavedMessage,
 } from '../../utils/messages.js'
 import type { Message } from '../../types/message.js'

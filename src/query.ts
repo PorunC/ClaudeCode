@@ -44,8 +44,8 @@ import {
 } from './services/api/errors.js'
 import { logAntError, logForDebugging } from './utils/debug.js'
 import { createAssistantAPIErrorMessage } from './infrastructure/messages/createAssistantMessage.js'
+import { createUserMessage } from './infrastructure/messages/createUserMessage.js'
 import {
-  createUserMessage,
   createUserInterruptionMessage,
   normalizeMessagesForAPI,
   createSystemMessage,

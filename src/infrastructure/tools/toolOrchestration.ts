@@ -7,7 +7,7 @@ import { all } from '../../utils/generators.js'
 import {
   type MessageUpdateLazy,
   runToolUse,
-} from '../../services/tools/toolExecution.js'
+} from './toolExecution.js'
 
 function getMaxToolUseConcurrency(): number {
   return (

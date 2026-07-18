@@ -25,6 +25,24 @@ export type QueryStateInput<MessageType, ToolUseContextType> = {
   maxOutputTokensOverride?: number
 }
 
+export type QueryStateTransitionInput<
+  MessageType,
+  ToolUseContextType,
+  AutoCompactTrackingType,
+  ToolUseSummaryType,
+> = {
+  messages: MessageType[]
+  toolUseContext: ToolUseContextType
+  autoCompactTracking: AutoCompactTrackingType | undefined
+  turnCount: number
+  transition: Continue
+  maxOutputTokensRecoveryCount?: number
+  hasAttemptedReactiveCompact?: boolean
+  maxOutputTokensOverride?: number
+  pendingToolUseSummary?: Promise<ToolUseSummaryType | null>
+  stopHookActive?: boolean
+}
+
 /** Create the deterministic initial state for a new query loop. */
 export function createQueryState<
   MessageType,
@@ -50,5 +68,42 @@ export function createQueryState<
     stopHookActive: undefined,
     turnCount: 1,
     transition: undefined,
+  }
+}
+
+/**
+ * Build the next loop state while applying the query loop's reset defaults.
+ * Recovery branches opt into preserving fields explicitly; omitted fields are
+ * reset to the values used for a fresh turn.
+ */
+export function advanceQueryState<
+  MessageType,
+  ToolUseContextType,
+  AutoCompactTrackingType,
+  ToolUseSummaryType,
+>(
+  input: QueryStateTransitionInput<
+    MessageType,
+    ToolUseContextType,
+    AutoCompactTrackingType,
+    ToolUseSummaryType
+  >,
+): QueryState<
+  MessageType,
+  ToolUseContextType,
+  AutoCompactTrackingType,
+  ToolUseSummaryType
+> {
+  return {
+    messages: input.messages,
+    toolUseContext: input.toolUseContext,
+    autoCompactTracking: input.autoCompactTracking,
+    maxOutputTokensRecoveryCount: input.maxOutputTokensRecoveryCount ?? 0,
+    hasAttemptedReactiveCompact: input.hasAttemptedReactiveCompact ?? false,
+    maxOutputTokensOverride: input.maxOutputTokensOverride,
+    pendingToolUseSummary: input.pendingToolUseSummary,
+    stopHookActive: input.stopHookActive,
+    turnCount: input.turnCount,
+    transition: input.transition,
   }
 }

@@ -104,8 +104,10 @@ import { productionDeps } from './query/deps.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
 import type { QueryConfig } from './application/ports/queryConfig.js'
 import {
+  advanceQueryState,
   createQueryState,
   type QueryState,
+  type QueryStateTransitionInput,
 } from './application/ports/queryState.js'
 import type { Terminal } from './application/ports/queryTransitions.js'
 import { feature } from 'bun:bundle'
@@ -215,6 +217,16 @@ type State = QueryState<
   ToolUseSummaryMessage
 >
 
+type StateTransitionInput = QueryStateTransitionInput<
+  Message,
+  ToolUseContext,
+  AutoCompactTrackingState,
+  ToolUseSummaryMessage
+>
+
+const advanceState = (input: StateTransitionInput): State =>
+  advanceQueryState(input)
+
 export async function* query(
   params: QueryParams,
 ): AsyncGenerator<
@@ -263,7 +275,7 @@ async function* queryLoop(
 
   // Mutable cross-iteration state. The loop body destructures this at the top
   // of each iteration so reads stay bare-name (`messages`, `toolUseContext`).
-  // Continue sites write `state = { ... }` instead of 9 separate assignments.
+  // Continue sites use advanceState() so reset defaults stay centralized.
   let state: State = createQueryState<
     Message,
     ToolUseContext,
@@ -1093,21 +1105,18 @@ async function* queryLoop(
             querySource,
           )
           if (drained.committed > 0) {
-            const next: State = {
+            const next = advanceState({
               messages: drained.messages,
               toolUseContext,
               autoCompactTracking: tracking,
               maxOutputTokensRecoveryCount,
               hasAttemptedReactiveCompact,
-              maxOutputTokensOverride: undefined,
-              pendingToolUseSummary: undefined,
-              stopHookActive: undefined,
               turnCount,
               transition: {
                 reason: 'collapse_drain_retry',
                 committed: drained.committed,
               },
-            }
+            })
             state = next
             continue
           }
@@ -1146,18 +1155,15 @@ async function* queryLoop(
           for (const msg of postCompactMessages) {
             yield msg
           }
-          const next: State = {
+          const next = advanceState({
             messages: postCompactMessages,
             toolUseContext,
             autoCompactTracking: undefined,
             maxOutputTokensRecoveryCount,
             hasAttemptedReactiveCompact: true,
-            maxOutputTokensOverride: undefined,
-            pendingToolUseSummary: undefined,
-            stopHookActive: undefined,
             turnCount,
             transition: { reason: 'reactive_compact_retry' },
-          }
+          })
           state = next
           continue
         }
@@ -1201,18 +1207,16 @@ async function* queryLoop(
           logEvent('tengu_max_tokens_escalate', {
             escalatedTo: ESCALATED_MAX_TOKENS,
           })
-          const next: State = {
+          const next = advanceState({
             messages: messagesForQuery,
             toolUseContext,
             autoCompactTracking: tracking,
             maxOutputTokensRecoveryCount,
             hasAttemptedReactiveCompact,
             maxOutputTokensOverride: ESCALATED_MAX_TOKENS,
-            pendingToolUseSummary: undefined,
-            stopHookActive: undefined,
             turnCount,
             transition: { reason: 'max_output_tokens_escalate' },
-          }
+          })
           state = next
           continue
         }
@@ -1225,7 +1229,7 @@ async function* queryLoop(
             isMeta: true,
           })
 
-          const next: State = {
+          const next = advanceState({
             messages: [
               ...messagesForQuery,
               ...assistantMessages,
@@ -1235,15 +1239,12 @@ async function* queryLoop(
             autoCompactTracking: tracking,
             maxOutputTokensRecoveryCount: maxOutputTokensRecoveryCount + 1,
             hasAttemptedReactiveCompact,
-            maxOutputTokensOverride: undefined,
-            pendingToolUseSummary: undefined,
-            stopHookActive: undefined,
             turnCount,
             transition: {
               reason: 'max_output_tokens_recovery',
               attempt: maxOutputTokensRecoveryCount + 1,
             },
-          }
+          })
           state = next
           continue
         }
@@ -1277,7 +1278,7 @@ async function* queryLoop(
       }
 
       if (stopHookResult.blockingErrors.length > 0) {
-        const next: State = {
+        const next = advanceState({
           messages: [
             ...messagesForQuery,
             ...assistantMessages,
@@ -1292,12 +1293,10 @@ async function* queryLoop(
           // here caused an infinite loop: compact → still too long → error →
           // stop hook blocking → compact → … burning thousands of API calls.
           hasAttemptedReactiveCompact,
-          maxOutputTokensOverride: undefined,
-          pendingToolUseSummary: undefined,
           stopHookActive: true,
           turnCount,
           transition: { reason: 'stop_hook_blocking' },
-        }
+        })
         state = next
         continue
       }
@@ -1315,7 +1314,7 @@ async function* queryLoop(
           logForDebugging(
             `Token budget continuation #${decision.continuationCount}: ${decision.pct}% (${decision.turnTokens.toLocaleString()} / ${decision.budget.toLocaleString()})`,
           )
-          state = {
+          state = advanceState({
             messages: [
               ...messagesForQuery,
               ...assistantMessages,
@@ -1326,14 +1325,9 @@ async function* queryLoop(
             ],
             toolUseContext,
             autoCompactTracking: tracking,
-            maxOutputTokensRecoveryCount: 0,
-            hasAttemptedReactiveCompact: false,
-            maxOutputTokensOverride: undefined,
-            pendingToolUseSummary: undefined,
-            stopHookActive: undefined,
             turnCount,
             transition: { reason: 'token_budget_continuation' },
-          }
+          })
           continue
         }
 
@@ -1709,18 +1703,15 @@ async function* queryLoop(
     }
 
     queryCheckpoint('query_recursive_call')
-    const next: State = {
+    const next = advanceState({
       messages: [...messagesForQuery, ...assistantMessages, ...toolResults],
       toolUseContext: toolUseContextWithQueryTracking,
       autoCompactTracking: tracking,
       turnCount: nextTurnCount,
-      maxOutputTokensRecoveryCount: 0,
-      hasAttemptedReactiveCompact: false,
       pendingToolUseSummary: nextPendingToolUseSummary,
-      maxOutputTokensOverride: undefined,
       stopHookActive,
       transition: { reason: 'next_turn' },
-    }
+    })
     state = next
   } // while (true)
 }

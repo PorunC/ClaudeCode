@@ -16,7 +16,7 @@ import {
   logEvent,
 } from '../../services/analytics/index.js'
 import { fetchUltrareviewQuota } from '../../services/api/ultrareviewQuota.js'
-import { fetchUtilization } from '../../services/api/usage.js'
+import { fetchUtilization } from '../../infrastructure/api/usage.js'
 import type { ToolUseContext } from '../../Tool.js'
 import {
   checkRemoteAgentEligibility,

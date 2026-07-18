@@ -33,6 +33,7 @@ import {
 import { getGlobalConfig, saveGlobalConfig } from '../utils/config.js'
 import { getContentText } from '../domain/conversation/messageText.js'
 import { isSyntheticMessage } from '../domain/conversation/messageRules.js'
+import { extractConversationText } from '../domain/session/sessionName.js'
 import { logForDebugging } from '../utils/debug.js'
 import { stripDisplayTagsAllowEmpty } from '../utils/displayTags.js'
 import { errorMessage } from '../utils/errors.js'
@@ -43,10 +44,7 @@ import {
 } from '../utils/messages.js'
 import type { PermissionMode } from '../utils/permissions/PermissionMode.js'
 import { getCurrentSessionTitle } from '../utils/sessionStorage.js'
-import {
-  extractConversationText,
-  generateSessionTitle,
-} from '../utils/sessionTitle.js'
+import { generateSessionTitle } from '../utils/sessionTitle.js'
 import { generateShortWordSlug } from '../utils/words.js'
 import {
   getBridgeAccessToken,

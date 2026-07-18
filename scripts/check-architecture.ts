@@ -46,6 +46,9 @@ const RENAME_COMMAND_FACADE = 'src/commands/rename/rename.ts'
 const TOOL_SEARCH_UTIL_FACADE = 'src/utils/toolSearch.ts'
 const VCR_FACADE = 'src/services/vcr.ts'
 const ANALYZE_CONTEXT_FACADE = 'src/utils/analyzeContext.ts'
+const SESSION_NAME_GENERATOR_FACADE =
+  'src/commands/rename/generateSessionName.ts'
+const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -315,6 +318,12 @@ const ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
   ['countToolDefinitionTokens', 'utils/api.ts'],
   ['TOOL_TOKEN_COUNT_OVERHEAD', 'domain/tools/tokenCounting.ts'],
 ])
+const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
+  ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
+])
+const SESSION_TITLE_FACADE_EXPORT_OWNERS = new Map([
+  ['extractConversationText', 'domain/session/sessionName.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -334,6 +343,11 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [TOOL_SEARCH_UTIL_FACADE, TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS],
   [VCR_FACADE, VCR_FACADE_EXPORT_OWNERS],
   [ANALYZE_CONTEXT_FACADE, ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS],
+  [
+    SESSION_NAME_GENERATOR_FACADE,
+    SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,
+  ],
+  [SESSION_TITLE_FACADE, SESSION_TITLE_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

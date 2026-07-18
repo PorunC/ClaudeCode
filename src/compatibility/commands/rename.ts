@@ -14,7 +14,7 @@ import type {
 } from '../../types/command.js'
 import { getMessagesAfterCompactBoundary } from '../../utils/messages.js'
 import { isTeammate } from '../../utils/teammate.js'
-import { generateSessionName } from '../../commands/rename/generateSessionName.js'
+import { generateSessionName } from '../../bootstrap/sessionNameGeneration.js'
 
 // This legacy command module remains the compatibility composition point until
 // the restored command registry cycle can be split without an SCC regression.

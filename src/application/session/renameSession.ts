@@ -1,9 +1,7 @@
 import type { Message } from '../../types/message.js'
+import type { SessionNamePersistenceTarget } from './sessionNamePersistence.js'
 
-export type SessionRenameTarget = Readonly<{
-  sessionId: string
-  transcriptPath: string
-}>
+export type SessionRenameTarget = SessionNamePersistenceTarget
 
 export type RenameSessionInput = {
   requestedName: string

@@ -1,29 +1,66 @@
 import type { UUID } from 'crypto'
-import type { SessionRenameTarget } from '../../application/session/renameSession.js'
+import type { SessionNamePersistenceTarget } from '../../application/session/sessionNamePersistence.js'
+import type { SessionId } from '../../domain/conversation/ids.js'
 import {
+  getCurrentSessionTitle,
   getTranscriptPath,
   saveAgentName,
   saveCustomTitle,
 } from '../../utils/sessionStorage.js'
 
-export function getCurrentSessionTranscriptPath(): string {
-  return getTranscriptPath()
+export type SessionNameSource = 'user' | 'auto'
+
+export type SessionNamePersistenceDependencies = {
+  getCurrentTitle: typeof getCurrentSessionTitle
+  getTranscriptPath: typeof getTranscriptPath
+  saveCustomTitle: typeof saveCustomTitle
+  saveAgentName: typeof saveAgentName
+}
+
+const defaultDependencies: SessionNamePersistenceDependencies = {
+  getCurrentTitle: getCurrentSessionTitle,
+  getTranscriptPath,
+  saveCustomTitle,
+  saveAgentName,
+}
+
+export function getCurrentSessionTranscriptPath(
+  dependencies: SessionNamePersistenceDependencies = defaultDependencies,
+): string {
+  return dependencies.getTranscriptPath()
+}
+
+export function getStoredSessionTitle(
+  sessionId: string,
+  dependencies: SessionNamePersistenceDependencies = defaultDependencies,
+): string | undefined {
+  return dependencies.getCurrentTitle(sessionId as SessionId)
 }
 
 export function persistCustomSessionTitle(
-  target: SessionRenameTarget,
+  target: SessionNamePersistenceTarget,
   name: string,
+  source: SessionNameSource = 'user',
+  dependencies: SessionNamePersistenceDependencies = defaultDependencies,
 ): Promise<void> {
-  return saveCustomTitle(
+  return dependencies.saveCustomTitle(
     target.sessionId as UUID,
     name,
     target.transcriptPath,
+    source,
   )
 }
 
 export function persistSessionAgentName(
-  target: SessionRenameTarget,
+  target: SessionNamePersistenceTarget,
   name: string,
+  source: SessionNameSource = 'user',
+  dependencies: SessionNamePersistenceDependencies = defaultDependencies,
 ): Promise<void> {
-  return saveAgentName(target.sessionId as UUID, name, target.transcriptPath)
+  return dependencies.saveAgentName(
+    target.sessionId as UUID,
+    name,
+    target.transcriptPath,
+    source,
+  )
 }

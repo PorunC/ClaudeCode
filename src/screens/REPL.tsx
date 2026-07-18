@@ -31,6 +31,7 @@ import { hasCursorUpViewportYankBug } from '../ink/terminal.js';
 import { createFileStateCacheWithSizeLimit, mergeFileStateCaches, READ_FILE_STATE_CACHE_SIZE } from '../utils/fileStateCache.js';
 import { updateLastInteractionTime, getLastInteractionTime, getOriginalCwd, getProjectRoot, getSessionId, switchSession, setCostStateForRestore, getTurnHookDurationMs, getTurnHookCount, resetTurnHookDuration, getTurnToolDurationMs, getTurnToolCount, resetTurnToolDuration, getTurnClassifierDurationMs, getTurnClassifierCount, resetTurnClassifierDuration } from '../bootstrap/state.js';
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js';
+import { createIt2SetupRequester } from '../presentation/teammate/requestIt2Setup.js';
 import { asSessionId, asAgentId } from '../types/ids.js';
 import { logForDebugging } from '../utils/debug.js';
 import { QueryGuard } from '../utils/QueryGuard.js';
@@ -2506,6 +2507,7 @@ export function REPL({
       readFileState: readFileState.current,
       toolExecutionMetrics,
       setToolJSX,
+      requestIt2Setup: createIt2SetupRequester(setToolJSX),
       addNotification,
       appendSystemMessage: msg => setMessages(prev => [...prev, msg]),
       sendOSNotification: opts => {

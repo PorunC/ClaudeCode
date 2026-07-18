@@ -36,6 +36,7 @@ const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
 const CLAUDE_API_FACADE = 'src/services/api/claude.ts'
 const BASH_COMMANDS_FACADE = 'src/utils/bash/commands.ts'
 const SHELL_PREFIX_FACADE = 'src/utils/shell/prefix.ts'
+const SPAWN_MULTI_AGENT_FACADE = 'src/tools/shared/spawnMultiAgent.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -112,6 +113,13 @@ const SHELL_PREFIX_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/shell/commandPrefixExtractor.ts',
   ],
 ])
+const SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS = new Map([
+  ['generateUniqueTeammateName', 'tools/shared/spawnMultiAgentCore.ts'],
+  ['resolveTeammateModel', 'tools/shared/spawnMultiAgentCore.ts'],
+  ['SpawnOutput', 'tools/shared/spawnMultiAgentCore.ts'],
+  ['SpawnTeammateConfig', 'tools/shared/spawnMultiAgentCore.ts'],
+  ['spawnTeammate', 'tools/shared/spawnMultiAgentCore.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -121,6 +129,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],
   [BASH_COMMANDS_FACADE, BASH_COMMANDS_FACADE_EXPORT_OWNERS],
   [SHELL_PREFIX_FACADE, SHELL_PREFIX_FACADE_EXPORT_OWNERS],
+  [SPAWN_MULTI_AGENT_FACADE, SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

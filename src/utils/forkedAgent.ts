@@ -438,6 +438,7 @@ export function createSubagentContext(
     // UI callbacks - undefined for subagents (can't control parent UI)
     addNotification: undefined,
     setToolJSX: undefined,
+    requestIt2Setup: undefined,
     setStreamMode: undefined,
     setSDKStatus: undefined,
     openMessageSelector: undefined,

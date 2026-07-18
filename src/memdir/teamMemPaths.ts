@@ -1,8 +1,17 @@
 import { lstat, realpath } from 'fs/promises'
 import { dirname, join, resolve, sep } from 'path'
+import {
+  getTeamMemEntrypoint,
+  getTeamMemPath,
+} from '../infrastructure/filesystem/teamMemoryPaths.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import { getErrnoCode } from '../utils/errors.js'
-import { getAutoMemPath, isAutoMemoryEnabled } from './paths.js'
+import { isAutoMemoryEnabled } from './paths.js'
+
+export {
+  getTeamMemEntrypoint,
+  getTeamMemPath,
+} from '../infrastructure/filesystem/teamMemoryPaths.js'
 
 /**
  * Error thrown when a path validation detects a traversal or injection attempt.
@@ -75,22 +84,6 @@ export function isTeamMemoryEnabled(): boolean {
     return false
   }
   return getFeatureValue_CACHED_MAY_BE_STALE('tengu_herring_clock', false)
-}
-
-/**
- * Returns the team memory path: <memoryBase>/projects/<sanitized-project-root>/memory/team/
- * Lives as a subdirectory of the auto-memory directory, scoped per-project.
- */
-export function getTeamMemPath(): string {
-  return (join(getAutoMemPath(), 'team') + sep).normalize('NFC')
-}
-
-/**
- * Returns the team memory entrypoint: <memoryBase>/projects/<sanitized-project-root>/memory/team/MEMORY.md
- * Lives as a subdirectory of the auto-memory directory, scoped per-project.
- */
-export function getTeamMemEntrypoint(): string {
-  return join(getAutoMemPath(), 'team', 'MEMORY.md')
 }
 
 /**

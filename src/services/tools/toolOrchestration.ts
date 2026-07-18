@@ -1,4 +1,5 @@
 import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import { partitionConcurrentBatches } from '../../application/tools/concurrencyBatches.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
 import { findToolByName, type ToolUseContext } from '../../Tool.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
@@ -92,10 +93,10 @@ function partitionToolCalls(
   toolUseMessages: ToolUseBlock[],
   toolUseContext: ToolUseContext,
 ): Batch[] {
-  return toolUseMessages.reduce((acc: Batch[], toolUse) => {
+  return partitionConcurrentBatches(toolUseMessages, toolUse => {
     const tool = findToolByName(toolUseContext.options.tools, toolUse.name)
     const parsedInput = tool?.inputSchema.safeParse(toolUse.input)
-    const isConcurrencySafe = parsedInput?.success
+    return parsedInput?.success
       ? (() => {
           try {
             return Boolean(tool?.isConcurrencySafe(parsedInput.data))
@@ -106,13 +107,10 @@ function partitionToolCalls(
           }
         })()
       : false
-    if (isConcurrencySafe && acc[acc.length - 1]?.isConcurrencySafe) {
-      acc[acc.length - 1]!.blocks.push(toolUse)
-    } else {
-      acc.push({ isConcurrencySafe, blocks: [toolUse] })
-    }
-    return acc
-  }, [])
+  }).map(({ isConcurrencySafe, items }) => ({
+    isConcurrencySafe,
+    blocks: items,
+  }))
 }
 
 async function* runToolsSerially(

@@ -1,0 +1,101 @@
+/** Request shape owned by the application query loop. */
+export type QueryModelRequest<
+  MessageType = any,
+  SystemPromptType = any,
+  ThinkingConfigType = any,
+  ToolsType = any,
+> = {
+  messages: MessageType[]
+  systemPrompt: SystemPromptType
+  thinkingConfig: ThinkingConfigType
+  tools: ToolsType
+  signal: AbortSignal
+  // Provider-specific options are intentionally opaque at this boundary.
+  options: Record<string, unknown>
+}
+
+export type QueryModelCall<
+  MessageType = any,
+  SystemPromptType = any,
+  ThinkingConfigType = any,
+  ToolsType = any,
+  EventType = any,
+> = (
+  request: QueryModelRequest<
+    MessageType,
+    SystemPromptType,
+    ThinkingConfigType,
+    ToolsType
+  >,
+) => AsyncGenerator<EventType, void>
+
+export type MicrocompactResult<MessageType = any> = {
+  messages: MessageType[]
+  // Cache-edit payloads are interpreted by the provider adapter and query
+  // feature-gated paths; the application loop only carries them through.
+  compactionInfo?: { pendingCacheEdits?: unknown }
+}
+
+export type MicrocompactCall = (
+  messages: any[],
+  toolUseContext: any,
+  querySource?: string,
+) => Promise<MicrocompactResult>
+
+export type AutoCompactTrackingState = {
+  compacted: boolean
+  turnCounter: number
+  turnId: string
+  consecutiveFailures?: number
+}
+
+export type CompactionUsage = {
+  input_tokens: number
+  output_tokens: number
+  cache_read_input_tokens?: number
+  cache_creation_input_tokens?: number
+}
+
+export interface CompactionResult<MessageType = any> {
+  boundaryMarker: any
+  summaryMessages: MessageType[]
+  attachments: MessageType[]
+  hookResults: MessageType[]
+  messagesToKeep?: MessageType[]
+  userDisplayMessage?: string
+  preCompactTokenCount?: number
+  postCompactTokenCount?: number
+  truePostCompactTokenCount?: number
+  compactionUsage?: CompactionUsage
+}
+
+export type AutoCompactContext = {
+  systemPrompt: any
+  userContext: { [k: string]: string }
+  systemContext: { [k: string]: string }
+  toolUseContext: any
+  forkContextMessages: any[]
+}
+
+export type AutoCompactResult = {
+  wasCompacted: boolean
+  compactionResult?: CompactionResult
+  consecutiveFailures?: number
+}
+
+export type AutoCompactCall = (
+  messages: any[],
+  toolUseContext: any,
+  cacheSafeParams: AutoCompactContext,
+  querySource?: string,
+  tracking?: AutoCompactTrackingState,
+  snipTokensFreed?: number,
+) => Promise<AutoCompactResult>
+
+/** Runtime services required by the application query loop. */
+export type QueryDeps = {
+  callModel: QueryModelCall
+  microcompact: MicrocompactCall
+  autocompact: AutoCompactCall
+  uuid: () => string
+}

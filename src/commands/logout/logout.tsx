@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { clearAuthRelatedCaches as executeClearAuthRelatedCaches, performLogout as executeLogout, type AuthCacheInvalidationDependencies } from '../../application/auth/logout.js';
+import { createLogoutUseCase } from '../../bootstrap/logout.js';
 import { clearTrustedDeviceTokenCache } from '../../bridge/trustedDevice.js';
 import { Text } from '../../ink.js';
 import { clearGroveCaches } from '../../bootstrap/grove.js';
@@ -14,29 +14,39 @@ import { gracefulShutdownSync } from '../../utils/gracefulShutdown.js';
 import { getSecureStorage } from '../../utils/secureStorage/index.js';
 import { clearToolSchemaCache } from '../../utils/toolSchemaCache.js';
 import { resetUserCache } from '../../utils/user.js';
+
 function clearAccountState(clearOnboarding: boolean): void {
   saveGlobalConfig(current => {
-    const updated = {
-      ...current
-    };
+    const updated = { ...current }
     if (clearOnboarding) {
-      updated.hasCompletedOnboarding = false;
-      updated.subscriptionNoticeCount = 0;
-      updated.hasAvailableSubscription = false;
+      updated.hasCompletedOnboarding = false
+      updated.subscriptionNoticeCount = 0
+      updated.hasAvailableSubscription = false
       if (updated.customApiKeyResponses?.approved) {
         updated.customApiKeyResponses = {
           ...updated.customApiKeyResponses,
-          approved: []
-        };
+          approved: [],
+        }
       }
     }
-    updated.oauthAccount = undefined;
-    return updated;
-  });
+    updated.oauthAccount = undefined
+    return updated
+  })
 }
 
-function getAuthCacheInvalidationDependencies(): AuthCacheInvalidationDependencies {
-  return {
+const logoutUseCase = createLogoutUseCase({
+  flushTelemetry: async () => {
+    const { flushTelemetry } = await import(
+      '../../utils/telemetry/instrumentation.js'
+    )
+    await flushTelemetry()
+  },
+  removeApiKey,
+  clearSecureStorage: () => {
+    getSecureStorage().delete()
+  },
+  clearAccountState,
+  authCacheInvalidation: {
     clearAuthTokenCache: () => getClaudeAIOAuthTokens.cache?.clear?.(),
     clearTrustedDeviceCache: clearTrustedDeviceTokenCache,
     clearBetasCache: clearBetasCaches,
@@ -46,36 +56,12 @@ function getAuthCacheInvalidationDependencies(): AuthCacheInvalidationDependenci
     clearGroveCaches,
     clearRemoteManagedSettingsCache,
     clearPolicyLimitsCache,
-  };
-}
+  },
+})
 
-// Compatibility facade for auth handlers that still import this command module.
-export async function clearAuthRelatedCaches(): Promise<void> {
-  await executeClearAuthRelatedCaches(getAuthCacheInvalidationDependencies());
-}
-
-/** Compatibility facade that composes legacy infrastructure adapters. */
-export async function performLogout({
-  clearOnboarding = false
-}): Promise<void> {
-  await executeLogout(
-    {
-      flushTelemetry: async () => {
-        const {
-          flushTelemetry
-        } = await import('../../utils/telemetry/instrumentation.js');
-        await flushTelemetry();
-      },
-      removeApiKey,
-      clearSecureStorage: () => {
-        getSecureStorage().delete();
-      },
-      clearAuthRelatedCaches,
-      clearAccountState,
-    },
-    { clearOnboarding },
-  );
-}
+// Compatibility exports for auth handlers that still import this command module.
+export const clearAuthRelatedCaches = logoutUseCase.clearAuthRelatedCaches;
+export const performLogout = logoutUseCase.performLogout;
 export async function call(): Promise<React.ReactNode> {
   await performLogout({
     clearOnboarding: true

@@ -33,6 +33,7 @@ const MESSAGE_FACADE = 'src/utils/messages.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
 const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
+const CLAUDE_API_FACADE = 'src/services/api/claude.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -78,12 +79,16 @@ const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
 const CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS = new Map([
   ['useClaudeAiLimits', 'presentation/rateLimits/useClaudeAiLimits.ts'],
 ])
+const CLAUDE_API_FACADE_EXPORT_OWNERS = new Map([
+  ['getAPIMetadata', 'bootstrap/apiRequestMetadata.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
   [CLAUDE_AI_LIMITS_FACADE, CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS],
+  [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

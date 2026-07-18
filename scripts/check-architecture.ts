@@ -67,6 +67,14 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'domain/permissions/rejectionMessages.ts',
   ],
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
+  [
+    'createAssistantAPIErrorMessage',
+    'infrastructure/messages/createAssistantMessage.ts',
+  ],
+  [
+    'createAssistantMessage',
+    'infrastructure/messages/createAssistantMessage.ts',
+  ],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
@@ -91,6 +99,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'domain/permissions/rejectionMessages.ts',
   ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
+  ['SYNTHETIC_MODEL', 'domain/model/identity.ts'],
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],

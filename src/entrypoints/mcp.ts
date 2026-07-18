@@ -19,11 +19,11 @@ import {
   type ToolUseContext,
 } from '../Tool.js'
 import { getTools } from '../tools.js'
+import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
 import { createAbortController } from '../utils/abortController.js'
 import { setCwd } from '../utils/cwd.js'
 import { createFileStateCacheWithSizeLimit } from '../utils/fileStateCache.js'
 import { logError } from '../utils/log.js'
-import { createAssistantMessage } from '../utils/messages.js'
 import { getMainLoopModel } from '../utils/model/model.js'
 import { hasPermissionsToUseTool } from '../utils/permissions/permissions.js'
 import { jsonStringify } from '../utils/slowOperations.js'

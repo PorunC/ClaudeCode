@@ -1,5 +1,7 @@
 export type ModelOverrides = Readonly<Record<string, string>>
 
+export const SYNTHETIC_MODEL = '<synthetic>'
+
 // @[MODEL LAUNCH]: Add a canonical name mapping for the new model below.
 export function firstPartyNameToCanonical(name: string): string {
   name = name.toLowerCase()

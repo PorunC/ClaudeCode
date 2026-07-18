@@ -2,9 +2,14 @@ import { describe, expect, test } from 'bun:test'
 import {
   firstPartyNameToCanonical,
   resolveModelOverride,
+  SYNTHETIC_MODEL,
 } from './identity.js'
 
 describe('model identity rules', () => {
+  test('keeps the local synthetic model marker stable', () => {
+    expect(SYNTHETIC_MODEL).toBe('<synthetic>')
+  })
+
   test('canonicalizes first-party and provider-qualified model IDs', () => {
     expect(firstPartyNameToCanonical('claude-opus-4-6-20260101')).toBe(
       'claude-opus-4-6',

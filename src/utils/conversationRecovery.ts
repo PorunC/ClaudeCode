@@ -20,13 +20,13 @@ import type {
 import { NO_RESPONSE_REQUESTED } from '../domain/conversation/messageText.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
+import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
 import {
   copyFileHistoryForResume,
   type FileHistorySnapshot,
 } from './fileHistory.js'
 import { logError } from './log.js'
 import {
-  createAssistantMessage,
   createUserMessage,
   filterOrphanedThinkingOnlyMessages,
   filterUnresolvedToolUses,

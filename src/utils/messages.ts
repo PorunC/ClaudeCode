@@ -1,5 +1,4 @@
 import { feature } from 'bun:bundle'
-import type { BetaUsage as Usage } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import type {
   ContentBlock,
   ContentBlockParam,
@@ -40,6 +39,7 @@ import {
 import {
   buildYoloRejectionMessage as buildYoloRejectionMessageText,
 } from '../domain/permissions/rejectionMessages.js'
+import { SYNTHETIC_MODEL } from '../domain/model/identity.js'
 export {
   CANCEL_MESSAGE,
   extractTextContent,
@@ -65,6 +65,7 @@ export {
   SUBAGENT_REJECT_MESSAGE,
   SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX,
 } from '../domain/permissions/rejectionMessages.js'
+export { SYNTHETIC_MODEL } from '../domain/model/identity.js'
 import { OUTPUT_STYLE_CONFIG } from '../constants/outputStyles.js'
 import { isAutoMemoryEnabled } from '../memdir/paths.js'
 import {
@@ -144,10 +145,7 @@ import type {
   BetaThinkingBlock,
   BetaToolUseBlock,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
-import type {
-  HookEvent,
-  SDKAssistantMessageError,
-} from 'src/entrypoints/agentSdkTypes.js'
+import type { HookEvent } from 'src/entrypoints/agentSdkTypes.js'
 import { EXPLORE_AGENT } from 'src/tools/AgentTool/built-in/exploreAgent.js'
 import { PLAN_AGENT } from 'src/tools/AgentTool/built-in/planAgent.js'
 import { areExplorePlanAgentsEnabled } from 'src/tools/AgentTool/builtInAgents.js'
@@ -190,6 +188,10 @@ import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
 import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 export { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
+export {
+  createAssistantAPIErrorMessage,
+  createAssistantMessage,
+} from '../infrastructure/messages/createAssistantMessage.js'
 import {
   normalizeToolInput,
   normalizeToolInputForAPI,
@@ -268,8 +270,6 @@ export function buildYoloRejectionMessage(reason: string): string {
   )
 }
 
-export const SYNTHETIC_MODEL = '<synthetic>'
-
 export function isSyntheticMessage(message: Message): boolean {
   return (
     message.type !== 'progress' &&
@@ -313,111 +313,6 @@ export function hasToolCallsInLastAssistantTurn(messages: Message[]): boolean {
     }
   }
   return false
-}
-
-function baseCreateAssistantMessage({
-  content,
-  isApiErrorMessage = false,
-  apiError,
-  error,
-  errorDetails,
-  isVirtual,
-  usage = {
-    input_tokens: 0,
-    output_tokens: 0,
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-    server_tool_use: { web_search_requests: 0, web_fetch_requests: 0 },
-    service_tier: null,
-    cache_creation: {
-      ephemeral_1h_input_tokens: 0,
-      ephemeral_5m_input_tokens: 0,
-    },
-    inference_geo: null,
-    iterations: null,
-    speed: null,
-  },
-}: {
-  content: BetaContentBlock[]
-  isApiErrorMessage?: boolean
-  apiError?: AssistantMessage['apiError']
-  error?: SDKAssistantMessageError
-  errorDetails?: string
-  isVirtual?: true
-  usage?: Usage
-}): AssistantMessage {
-  return {
-    type: 'assistant',
-    uuid: randomUUID(),
-    timestamp: new Date().toISOString(),
-    message: {
-      id: randomUUID(),
-      container: null,
-      model: SYNTHETIC_MODEL,
-      role: 'assistant',
-      stop_reason: 'stop_sequence',
-      stop_sequence: '',
-      type: 'message',
-      usage,
-      content,
-      context_management: null,
-    },
-    requestId: undefined,
-    apiError,
-    error,
-    errorDetails,
-    isApiErrorMessage,
-    isVirtual,
-  }
-}
-
-export function createAssistantMessage({
-  content,
-  usage,
-  isVirtual,
-}: {
-  content: string | BetaContentBlock[]
-  usage?: Usage
-  isVirtual?: true
-}): AssistantMessage {
-  return baseCreateAssistantMessage({
-    content:
-      typeof content === 'string'
-        ? [
-            {
-              type: 'text' as const,
-              text: content === '' ? NO_CONTENT_MESSAGE : content,
-            } as BetaContentBlock, // NOTE: citations field is not supported in Bedrock API
-          ]
-        : content,
-    usage,
-    isVirtual,
-  })
-}
-
-export function createAssistantAPIErrorMessage({
-  content,
-  apiError,
-  error,
-  errorDetails,
-}: {
-  content: string
-  apiError?: AssistantMessage['apiError']
-  error?: SDKAssistantMessageError
-  errorDetails?: string
-}): AssistantMessage {
-  return baseCreateAssistantMessage({
-    content: [
-      {
-        type: 'text' as const,
-        text: content === '' ? NO_CONTENT_MESSAGE : content,
-      } as BetaContentBlock, // NOTE: citations field is not supported in Bedrock API
-    ],
-    isApiErrorMessage: true,
-    apiError,
-    error,
-    errorDetails,
-  })
 }
 
 export function prepareUserContent({

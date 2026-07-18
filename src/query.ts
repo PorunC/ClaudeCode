@@ -43,12 +43,12 @@ import {
   isPromptTooLongMessage,
 } from './services/api/errors.js'
 import { logAntError, logForDebugging } from './utils/debug.js'
+import { createAssistantAPIErrorMessage } from './infrastructure/messages/createAssistantMessage.js'
 import {
   createUserMessage,
   createUserInterruptionMessage,
   normalizeMessagesForAPI,
   createSystemMessage,
-  createAssistantAPIErrorMessage,
   getMessagesAfterCompactBoundary,
   createToolUseSummaryMessage,
   createMicrocompactBoundaryMessage,

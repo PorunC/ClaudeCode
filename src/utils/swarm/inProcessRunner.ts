@@ -61,10 +61,8 @@ import {
   SUBAGENT_REJECT_MESSAGE,
   SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX,
 } from '../../domain/permissions/rejectionMessages.js'
-import {
-  createAssistantAPIErrorMessage,
-  createUserMessage,
-} from '../../utils/messages.js'
+import { createAssistantAPIErrorMessage } from '../../infrastructure/messages/createAssistantMessage.js'
+import { createUserMessage } from '../../utils/messages.js'
 import { evictTaskOutput } from '../../utils/task/diskOutput.js'
 import { evictTerminalTask } from '../../utils/task/framework.js'
 import { tokenCountWithEstimation } from '../../utils/tokens.js'

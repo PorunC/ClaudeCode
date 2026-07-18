@@ -29,13 +29,13 @@ import type {
   UserMessage,
 } from 'src/types/message.js'
 import { NO_RESPONSE_REQUESTED } from '../../domain/conversation/messageText.js'
+import { createAssistantAPIErrorMessage } from '../../infrastructure/messages/createAssistantMessage.js'
 import {
   getAnthropicApiKeyWithSource,
   getClaudeAIOAuthTokens,
   getOauthAccountInfo,
   isClaudeAISubscriber,
 } from 'src/utils/auth.js'
-import { createAssistantAPIErrorMessage } from 'src/utils/messages.js'
 import {
   getDefaultMainLoopModelSetting,
   isNonCustomOpusModel,

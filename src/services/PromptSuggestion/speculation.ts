@@ -39,7 +39,7 @@ import type { SetAppState } from '../../utils/messageQueueManager.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createSystemMessage,
-} from '../../utils/messages.js'
+} from '../../infrastructure/messages/createSystemMessage.js'
 import { getClaudeTempDir } from '../../utils/permissions/filesystem.js'
 import { extractReadFilesFromMessages } from '../../utils/queryHelpers.js'
 import { getTranscriptPath } from '../../utils/sessionStorage.js'

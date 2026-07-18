@@ -73,12 +73,68 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
   ['countToolCalls', 'domain/conversation/messageHistory.ts'],
   [
+    'createAgentsKilledMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
     'createAssistantAPIErrorMessage',
     'infrastructure/messages/createAssistantMessage.ts',
   ],
   [
     'createAssistantMessage',
     'infrastructure/messages/createAssistantMessage.ts',
+  ],
+  [
+    'createApiMetricsMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createAwaySummaryMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createBridgeStatusMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createCommandInputMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createCompactBoundaryMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createMemorySavedMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createMicrocompactBoundaryMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createPermissionRetryMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createScheduledTaskFireMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createStopHookSummaryMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createSystemAPIErrorMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createSystemMessage',
+    'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createTurnDurationMessage',
+    'infrastructure/messages/createSystemMessage.ts',
   ],
   ['createUserMessage', 'infrastructure/messages/createUserMessage.ts'],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],

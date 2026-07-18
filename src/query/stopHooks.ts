@@ -32,6 +32,8 @@ import { createUserMessage } from '../infrastructure/messages/createUserMessage.
 import {
   createStopHookSummaryMessage,
   createSystemMessage,
+} from '../infrastructure/messages/createSystemMessage.js'
+import {
   createUserInterruptionMessage,
 } from '../utils/messages.js'
 import type { SystemPrompt } from '../utils/systemPromptType.js'

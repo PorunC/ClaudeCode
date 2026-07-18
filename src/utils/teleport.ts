@@ -28,7 +28,7 @@ import { findGitRoot, getDefaultBranch, getIsClean, gitExe } from './git.js';
 import { safeParseJSON } from './json.js';
 import { logError } from './log.js';
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js';
-import { createSystemMessage } from './messages.js';
+import { createSystemMessage } from '../infrastructure/messages/createSystemMessage.js';
 import { getMainLoopModel } from './model/model.js';
 import { isTranscriptMessage } from './sessionStorage.js';
 import { getSettings_DEPRECATED } from './settings/settings.js';

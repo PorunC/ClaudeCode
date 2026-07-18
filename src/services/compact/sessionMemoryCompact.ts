@@ -10,6 +10,8 @@ import { errorMessage } from '../../utils/errors.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createCompactBoundaryMessage,
+} from '../../infrastructure/messages/createSystemMessage.js'
+import {
   isCompactBoundaryMessage,
 } from '../../utils/messages.js'
 import { getMainLoopModel } from '../../utils/model/model.js'

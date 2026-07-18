@@ -1,9 +1,9 @@
 {
-  "sourceFiles": 2228,
-  "staticEdges": 11444,
-  "allEdges": 11895,
+  "sourceFiles": 2230,
+  "staticEdges": 11456,
+  "allEdges": 11908,
   "staticCycleComponents": 1,
-  "staticLargestCycle": 128,
+  "staticLargestCycle": 127,
   "allCycleComponents": 1,
-  "allLargestCycle": 351
+  "allLargestCycle": 350
 }

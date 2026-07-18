@@ -18,7 +18,7 @@ import {
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createMemorySavedMessage,
-} from '../../utils/messages.js'
+} from '../../infrastructure/messages/createSystemMessage.js'
 import type { Message } from '../../types/message.js'
 import { logForDebugging } from '../../utils/debug.js'
 import type { ToolUseContext } from '../../Tool.js'

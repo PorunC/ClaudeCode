@@ -46,12 +46,14 @@ import { logAntError, logForDebugging } from './utils/debug.js'
 import { createAssistantAPIErrorMessage } from './infrastructure/messages/createAssistantMessage.js'
 import { createUserMessage } from './infrastructure/messages/createUserMessage.js'
 import {
+  createSystemMessage,
+  createMicrocompactBoundaryMessage,
+} from './infrastructure/messages/createSystemMessage.js'
+import {
   createUserInterruptionMessage,
   normalizeMessagesForAPI,
-  createSystemMessage,
   getMessagesAfterCompactBoundary,
   createToolUseSummaryMessage,
-  createMicrocompactBoundaryMessage,
   stripSignatureBlocks,
 } from './utils/messages.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'

@@ -69,8 +69,10 @@ import { executePermissionDeniedHooks } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import { createUserMessage } from '../messages/createUserMessage.js'
 import {
-  createProgressMessage,
   createStopHookSummaryMessage,
+} from '../messages/createSystemMessage.js'
+import {
+  createProgressMessage,
   createToolResultStopMessage,
   withMemoryCorrectionHint,
 } from '../../utils/messages.js'

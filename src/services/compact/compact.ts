@@ -62,6 +62,8 @@ import { MEMORY_TYPE_VALUES } from '../../utils/memory/types.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createCompactBoundaryMessage,
+} from '../../infrastructure/messages/createSystemMessage.js'
+import {
   getMessagesAfterCompactBoundary,
   isCompactBoundaryMessage,
   normalizeMessagesForAPI,

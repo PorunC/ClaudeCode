@@ -51,7 +51,7 @@ import { createUserMessage } from '../../infrastructure/messages/createUserMessa
 import {
   createCommandInputMessage,
   createSystemMessage,
-} from '../messages.js'
+} from '../../infrastructure/messages/createSystemMessage.js'
 import { queryCheckpoint } from '../queryProfiler.js'
 import { parseSlashCommand } from '../slashCommandParsing.js'
 import {

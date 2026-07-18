@@ -26,6 +26,8 @@ import { logForDebugging } from '../utils/debug.js'
 import { truncateToWidth } from '../utils/format.js'
 import {
   createSystemMessage,
+} from '../infrastructure/messages/createSystemMessage.js'
+import {
   handleMessageFromStream,
   type StreamingToolUse,
 } from '../utils/messages.js'

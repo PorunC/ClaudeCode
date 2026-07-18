@@ -53,7 +53,7 @@ import type { REPLHookContext } from '../../utils/hooks/postSamplingHooks.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createMemorySavedMessage,
-} from '../../utils/messages.js'
+} from '../../infrastructure/messages/createSystemMessage.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
 import { logEvent } from '../analytics/index.js'
 import { sanitizeToolNameForAnalytics } from '../analytics/metadata.js'

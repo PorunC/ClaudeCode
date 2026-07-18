@@ -117,6 +117,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/createSystemMessage.ts',
   ],
   [
+    'createProgressMessage',
+    'infrastructure/messages/createProgressMessage.ts',
+  ],
+  [
     'createScheduledTaskFireMessage',
     'infrastructure/messages/createSystemMessage.ts',
   ],
@@ -131,6 +135,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   [
     'createSystemMessage',
     'infrastructure/messages/createSystemMessage.ts',
+  ],
+  [
+    'createToolUseSummaryMessage',
+    'infrastructure/messages/createProgressMessage.ts',
   ],
   [
     'createTurnDurationMessage',

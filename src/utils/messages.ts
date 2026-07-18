@@ -11,7 +11,7 @@ import type {
   ToolUseBlock,
   ToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/index.mjs'
-import { randomUUID, type UUID } from 'crypto'
+import type { UUID } from 'crypto'
 import isObject from 'lodash-es/isObject.js'
 import last from 'lodash-es/last.js'
 import {
@@ -78,7 +78,7 @@ import {
   getPdfTooLargeErrorMessage,
   getRequestTooLargeErrorMessage,
 } from '../services/api/errors.js'
-import type { AnyObject, Progress } from '../Tool.js'
+import type { AnyObject } from '../Tool.js'
 import { isConnectorTextBlock } from '../types/connectorText.js'
 import type {
   AssistantMessage,
@@ -88,7 +88,6 @@ import type {
   NormalizedAssistantMessage,
   NormalizedMessage,
   NormalizedUserMessage,
-  ProgressMessage,
   RequestStartEvent,
   StreamEvent,
   SystemLocalCommandMessage,
@@ -172,6 +171,10 @@ export {
   createAssistantAPIErrorMessage,
   createAssistantMessage,
 } from '../infrastructure/messages/createAssistantMessage.js'
+export {
+  createProgressMessage,
+  createToolUseSummaryMessage,
+} from '../infrastructure/messages/createProgressMessage.js'
 export {
   buildMessageLookups,
   buildSubagentLookups,
@@ -378,25 +381,6 @@ export function createModelSwitchBreadcrumbs(
       content: `<${LOCAL_COMMAND_STDOUT_TAG}>Set model to ${resolvedDisplay}</${LOCAL_COMMAND_STDOUT_TAG}>`,
     }),
   ]
-}
-
-export function createProgressMessage<P extends Progress>({
-  toolUseID,
-  parentToolUseID,
-  data,
-}: {
-  toolUseID: string
-  parentToolUseID: string
-  data: P
-}): ProgressMessage<P> {
-  return {
-    type: 'progress',
-    data,
-    toolUseID,
-    parentToolUseID,
-    uuid: randomUUID(),
-    timestamp: new Date().toISOString(),
-  }
 }
 
 export function createToolResultStopMessage(
@@ -3571,23 +3555,6 @@ export function stripSignatureBlocks(messages: Message[]): Message[] {
   })
 
   return changed ? result : messages
-}
-
-/**
- * Creates a tool use summary message for SDK emission.
- * Tool use summaries provide human-readable progress updates after tool batches complete.
- */
-export function createToolUseSummaryMessage(
-  summary: string,
-  precedingToolUseIds: string[],
-): ToolUseSummaryMessage {
-  return {
-    type: 'tool_use_summary',
-    summary,
-    precedingToolUseIds,
-    uuid: randomUUID(),
-    timestamp: new Date().toISOString(),
-  }
 }
 
 /**

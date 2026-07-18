@@ -62,6 +62,7 @@ import type {
   SystemMessage,
   UserMessage,
 } from '../types/message.js'
+import { isCompactBoundaryMessage } from '../domain/conversation/messageRules.js'
 import type { QueueOperationMessage } from '../types/messageQueueTypes.js'
 import { uniq } from './array.js'
 import { registerCleanup } from './cleanupRegistry.js'
@@ -79,7 +80,7 @@ import { getBranch } from './git.js'
 import { gracefulShutdownSync, isShuttingDown } from './gracefulShutdown.js'
 import { parseJSONL } from './json.js'
 import { logError } from './log.js'
-import { extractTag, isCompactBoundaryMessage } from './messages.js'
+import { extractTag } from './messages.js'
 import { sanitizePath } from './path.js'
 import {
   extractJsonStringField,

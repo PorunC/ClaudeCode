@@ -84,6 +84,10 @@ import { quote } from './bash/shellQuote.js'
 import { formatNumber, formatTokens } from './format.js'
 import { getPewterLedgerVariant } from './planModeV2.js'
 import { jsonStringify } from './slowOperations.js'
+import {
+  isCompactBoundaryMessage,
+} from '../domain/conversation/messageRules.js'
+export { isCompactBoundaryMessage } from '../domain/conversation/messageRules.js'
 
 // Hook attachments that have a hookName field (excludes HookPermissionDecisionAttachment)
 type HookAttachmentWithName = Exclude<
@@ -4600,15 +4604,6 @@ export function createSystemAPIErrorMessage(
     timestamp: new Date().toISOString(),
     uuid: randomUUID(),
   }
-}
-
-/**
- * Checks if a message is a compact boundary marker
- */
-export function isCompactBoundaryMessage(
-  message: Message | NormalizedMessage,
-): message is SystemCompactBoundaryMessage {
-  return message?.type === 'system' && message.subtype === 'compact_boundary'
 }
 
 /**

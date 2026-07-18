@@ -3,6 +3,20 @@ import {
   APIConnectionTimeoutError,
   APIError,
 } from '@anthropic-ai/sdk'
+import {
+  API_ERROR_MESSAGE_PREFIX,
+  isMediaSizeError,
+  parsePromptTooLongTokenCounts,
+  PROMPT_TOO_LONG_ERROR_MESSAGE,
+  startsWithApiErrorPrefix,
+} from '../../shared/errors/apiErrorRules.js'
+export {
+  API_ERROR_MESSAGE_PREFIX,
+  PROMPT_TOO_LONG_ERROR_MESSAGE,
+  startsWithApiErrorPrefix,
+  parsePromptTooLongTokenCounts,
+  isMediaSizeError,
+} from '../../shared/errors/apiErrorRules.js'
 import type {
   BetaMessage,
   BetaStopReason,
@@ -51,16 +65,6 @@ import {
 import { shouldProcessRateLimits } from '../rateLimitMocking.js' // Used for /mock-limits command
 import { extractConnectionErrorDetails, formatAPIError } from './errorUtils.js'
 
-export const API_ERROR_MESSAGE_PREFIX = 'API Error'
-
-export function startsWithApiErrorPrefix(text: string): boolean {
-  return (
-    text.startsWith(API_ERROR_MESSAGE_PREFIX) ||
-    text.startsWith(`Please run /login · ${API_ERROR_MESSAGE_PREFIX}`)
-  )
-}
-export const PROMPT_TOO_LONG_ERROR_MESSAGE = 'Prompt is too long'
-
 export function isPromptTooLongMessage(msg: AssistantMessage): boolean {
   if (!msg.isApiErrorMessage) {
     return false
@@ -74,25 +78,6 @@ export function isPromptTooLongMessage(msg: AssistantMessage): boolean {
       block.type === 'text' &&
       block.text.startsWith(PROMPT_TOO_LONG_ERROR_MESSAGE),
   )
-}
-
-/**
- * Parse actual/limit token counts from a raw prompt-too-long API error
- * message like "prompt is too long: 137500 tokens > 135000 maximum".
- * The raw string may be wrapped in SDK prefixes or JSON envelopes, or
- * have different casing (Vertex), so this is intentionally lenient.
- */
-export function parsePromptTooLongTokenCounts(rawMessage: string): {
-  actualTokens: number | undefined
-  limitTokens: number | undefined
-} {
-  const match = rawMessage.match(
-    /prompt is too long[^0-9]*(\d+)\s*tokens?\s*>\s*(\d+)/i,
-  )
-  return {
-    actualTokens: match ? parseInt(match[1]!, 10) : undefined,
-    limitTokens: match ? parseInt(match[2]!, 10) : undefined,
-  }
 }
 
 /**
@@ -115,27 +100,6 @@ export function getPromptTooLongTokenGap(
   }
   const gap = actualTokens - limitTokens
   return gap > 0 ? gap : undefined
-}
-
-/**
- * Is this raw API error text a media-size rejection that stripImagesFromMessages
- * can fix? Reactive compact's summarize retry uses this to decide whether to
- * strip and retry (media error) or bail (anything else).
- *
- * Patterns MUST stay in sync with the getAssistantMessageFromError branches
- * that populate errorDetails (~L523 PDF, ~L560 image, ~L573 many-image) and
- * the classifyAPIError branches (~L929-946). The closed loop: errorDetails is
- * only set after those branches already matched these same substrings, so
- * isMediaSizeError(errorDetails) is tautologically true for that path. API
- * wording drift causes graceful degradation (errorDetails stays undefined,
- * caller short-circuits), not a false negative.
- */
-export function isMediaSizeError(raw: string): boolean {
-  return (
-    (raw.includes('image exceeds') && raw.includes('maximum')) ||
-    (raw.includes('image dimensions exceed') && raw.includes('many-image')) ||
-    /maximum of \d+ PDF pages/.test(raw)
-  )
 }
 
 /**

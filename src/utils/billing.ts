@@ -1,3 +1,4 @@
+import { getMockBillingAccessOverride } from '../infrastructure/billing/accessOverride.js'
 import {
   getAnthropicApiKey,
   getAuthTokenSource,
@@ -6,6 +7,8 @@ import {
 } from './auth.js'
 import { getGlobalConfig } from './config.js'
 import { isEnvTruthy } from './envUtils.js'
+
+export { setMockBillingAccessOverride } from '../infrastructure/billing/accessOverride.js'
 
 export function hasConsoleBillingAccess(): boolean {
   // Check if cost reporting is disabled via environment variable
@@ -43,15 +46,9 @@ export function hasConsoleBillingAccess(): boolean {
   )
 }
 
-// Mock billing access for /mock-limits testing (set by mockRateLimits.ts)
-let mockBillingAccessOverride: boolean | null = null
-
-export function setMockBillingAccessOverride(value: boolean | null): void {
-  mockBillingAccessOverride = value
-}
-
 export function hasClaudeAiBillingAccess(): boolean {
   // Check for mock billing access first (for /mock-limits testing)
+  const mockBillingAccessOverride = getMockBillingAccessOverride()
   if (mockBillingAccessOverride !== null) {
     return mockBillingAccessOverride
   }

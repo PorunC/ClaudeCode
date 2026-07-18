@@ -23,7 +23,6 @@ import {
   getCanonicalName,
   getMarketingNameForModel,
 } from '../utils/model/model.js'
-import { getSkillToolCommands } from 'src/commands.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
 import { getOutputStyleConfig } from './outputStyles.js'
 import type {
@@ -62,6 +61,7 @@ import { isUndercover } from '../utils/undercover.js'
 import { isMcpInstructionsDeltaEnabled } from '../utils/mcpInstructionsDelta.js'
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
 export { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
+import { hasInvocableSkills } from '../application/ports/skillAvailability.js'
 
 // Dead code elimination: conditional imports for feature-gated modules
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -341,11 +341,11 @@ function getDiscoverSkillsGuidance(): string | null {
  */
 function getSessionSpecificGuidanceSection(
   enabledTools: Set<string>,
-  skillToolCommands: Command[],
+  hasInvocableSkillCommands: boolean,
 ): string | null {
   const hasAskUserQuestionTool = enabledTools.has(ASK_USER_QUESTION_TOOL_NAME)
   const hasSkills =
-    skillToolCommands.length > 0 && enabledTools.has(SKILL_TOOL_NAME)
+    hasInvocableSkillCommands && enabledTools.has(SKILL_TOOL_NAME)
   const hasAgentTool = enabledTools.has(AGENT_TOOL_NAME)
   const searchTools = hasEmbeddedSearchTools()
     ? `\`find\` or \`grep\` via the ${BASH_TOOL_NAME} tool`
@@ -444,8 +444,8 @@ export async function getSystemPrompt(
   }
 
   const cwd = getCwd()
-  const [skillToolCommands, outputStyleConfig, envInfo] = await Promise.all([
-    getSkillToolCommands(cwd),
+  const [hasSkills, outputStyleConfig, envInfo] = await Promise.all([
+    hasInvocableSkills(cwd),
     getOutputStyleConfig(),
     computeSimpleEnvInfo(model, additionalWorkingDirectories),
   ])
@@ -480,7 +480,7 @@ ${CYBER_RISK_INSTRUCTION}`,
 
   const dynamicSections = [
     systemPromptSection('session_guidance', () =>
-      getSessionSpecificGuidanceSection(enabledTools, skillToolCommands),
+      getSessionSpecificGuidanceSection(enabledTools, hasSkills),
     ),
     systemPromptSection('memory', () => loadMemoryPrompt()),
     systemPromptSection('ant_model_override', () =>

@@ -209,6 +209,7 @@ import {
   isCommandEnabled,
 } from './types/command.js'
 import { setBuiltInCommandNameProvider } from './application/ports/builtInCommandNames.js'
+import { setSkillAvailabilityProvider } from './application/ports/skillAvailability.js'
 
 // Re-export types from the centralized location
 export type {
@@ -582,6 +583,11 @@ export const getSkillToolCommands = memoize(
     )
   },
 )
+
+setSkillAvailabilityProvider(async cwd => {
+  const commands = await getSkillToolCommands(cwd)
+  return commands.length > 0
+})
 
 // Filters commands to include only skills. Skills are commands that provide
 // specialized capabilities for the model to use. They are identified by

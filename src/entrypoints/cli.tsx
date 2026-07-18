@@ -61,9 +61,10 @@ async function main(): Promise<void> {
     } = await import('../utils/model/model.js');
     const modelIdx = args.indexOf('--model');
     const model = modelIdx !== -1 && args[modelIdx + 1] || getMainLoopModel();
-    const {
-      getSystemPrompt
-    } = await import('../constants/prompts.js');
+    // Compose the command catalog before loading prompts. The prompt module
+    // consumes the catalog through a narrow availability port.
+    await import('../commands.js');
+    const { getSystemPrompt } = await import('../constants/prompts.js');
     const prompt = await getSystemPrompt([], model);
     // biome-ignore lint/suspicious/noConsole:: intentional console output
     console.log(prompt.join('\n'));

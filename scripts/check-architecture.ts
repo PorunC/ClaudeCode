@@ -70,6 +70,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['buildMessageLookups', 'presentation/messages/messageLookups.ts'],
   ['buildSubagentLookups', 'presentation/messages/messageLookups.ts'],
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['countToolCalls', 'domain/conversation/messageHistory.ts'],
   [
     'createAssistantAPIErrorMessage',
     'infrastructure/messages/createAssistantMessage.ts',
@@ -85,6 +86,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['getAssistantMessageText', 'domain/conversation/messageText.ts'],
   ['getContentText', 'domain/conversation/messageText.ts'],
+  ['getLastAssistantMessage', 'domain/conversation/messageHistory.ts'],
   [
     'getProgressMessagesFromLookup',
     'presentation/messages/messageLookups.ts',
@@ -98,6 +100,11 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['getToolUseID', 'presentation/messages/messageLookups.ts'],
   ['getToolUseIDs', 'presentation/messages/messageLookups.ts'],
   ['getUserMessageText', 'domain/conversation/messageText.ts'],
+  ['hasSuccessfulToolCall', 'domain/conversation/messageHistory.ts'],
+  [
+    'hasToolCallsInLastAssistantTurn',
+    'domain/conversation/messageHistory.ts',
+  ],
   ['hasUnresolvedHooks', 'presentation/messages/messageLookups.ts'],
   [
     'hasUnresolvedHooksFromLookup',

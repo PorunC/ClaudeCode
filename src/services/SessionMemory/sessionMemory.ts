@@ -17,6 +17,7 @@ import {
   type Output as FileReadToolOutput,
 } from '../../tools/FileReadTool/FileReadTool.js'
 import type { Message } from '../../types/message.js'
+import { hasToolCallsInLastAssistantTurn } from '../../domain/conversation/messageHistory.js'
 import { count } from '../../utils/array.js'
 import {
   createCacheSafeParams,
@@ -28,10 +29,7 @@ import {
   type REPLHookContext,
   registerPostSamplingHook,
 } from '../../utils/hooks/postSamplingHooks.js'
-import {
-  createUserMessage,
-  hasToolCallsInLastAssistantTurn,
-} from '../../utils/messages.js'
+import { createUserMessage } from '../../utils/messages.js'
 import {
   getSessionMemoryDir,
   getSessionMemoryPath,

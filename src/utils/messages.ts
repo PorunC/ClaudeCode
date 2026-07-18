@@ -206,6 +206,12 @@ export {
   hasUnresolvedHooksFromLookup,
   type MessageLookups,
 } from '../presentation/messages/messageLookups.js'
+export {
+  countToolCalls,
+  getLastAssistantMessage,
+  hasSuccessfulToolCall,
+  hasToolCallsInLastAssistantTurn,
+} from '../domain/conversation/messageHistory.js'
 import {
   normalizeToolInput,
   normalizeToolInputForAPI,
@@ -292,30 +298,6 @@ function isSyntheticApiErrorMessage(
     message.isApiErrorMessage === true &&
     message.message.model === SYNTHETIC_MODEL
   )
-}
-
-export function getLastAssistantMessage(
-  messages: Message[],
-): AssistantMessage | undefined {
-  // findLast exits early from the end — much faster than filter + last for
-  // large message arrays (called on every REPL render via useFeedbackSurvey).
-  return messages.findLast(
-    (msg): msg is AssistantMessage => msg.type === 'assistant',
-  )
-}
-
-export function hasToolCallsInLastAssistantTurn(messages: Message[]): boolean {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (message && message.type === 'assistant') {
-      const assistantMessage = message as AssistantMessage
-      const content = assistantMessage.message.content
-      if (Array.isArray(content)) {
-        return content.some(block => block.type === 'tool_use')
-      }
-    }
-  }
-  return false
 }
 
 export function prepareUserContent({
@@ -3796,82 +3778,6 @@ export function shouldShowUserMessage(
   }
   if (message.isVisibleInTranscriptOnly && !isTranscriptMode) return false
   return true
-}
-
-/**
- * Count total calls to a specific tool in message history
- * Stops early at maxCount for efficiency
- */
-export function countToolCalls(
-  messages: Message[],
-  toolName: string,
-  maxCount?: number,
-): number {
-  let count = 0
-  for (const msg of messages) {
-    if (!msg) continue
-    if (msg.type === 'assistant' && Array.isArray(msg.message.content)) {
-      const hasToolUse = msg.message.content.some(
-        (block): block is ToolUseBlock =>
-          block.type === 'tool_use' && block.name === toolName,
-      )
-      if (hasToolUse) {
-        count++
-        if (maxCount && count >= maxCount) {
-          return count
-        }
-      }
-    }
-  }
-  return count
-}
-
-/**
- * Check if the most recent tool call succeeded (has result without is_error)
- * Searches backwards for efficiency.
- */
-export function hasSuccessfulToolCall(
-  messages: Message[],
-  toolName: string,
-): boolean {
-  // Search backwards to find most recent tool_use for this tool
-  let mostRecentToolUseId: string | undefined
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i]
-    if (!msg) continue
-    if (msg.type === 'assistant' && Array.isArray(msg.message.content)) {
-      const toolUse = msg.message.content.find(
-        (block): block is ToolUseBlock =>
-          block.type === 'tool_use' && block.name === toolName,
-      )
-      if (toolUse) {
-        mostRecentToolUseId = toolUse.id
-        break
-      }
-    }
-  }
-
-  if (!mostRecentToolUseId) return false
-
-  // Find the corresponding tool_result (search backwards)
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i]
-    if (!msg) continue
-    if (msg.type === 'user' && Array.isArray(msg.message.content)) {
-      const toolResult = msg.message.content.find(
-        (block): block is ToolResultBlockParam =>
-          block.type === 'tool_result' &&
-          block.tool_use_id === mostRecentToolUseId,
-      )
-      if (toolResult) {
-        // Success if is_error is false or undefined
-        return toolResult.is_error !== true
-      }
-    }
-  }
-
-  // Tool called but no result yet (shouldn't happen in practice)
-  return false
 }
 
 type ThinkingBlockType =

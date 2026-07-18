@@ -65,7 +65,7 @@ import {
 import { headlessProfilerCheckpoint } from './utils/headlessProfiler.js'
 import { registerStructuredOutputEnforcement } from './utils/hooks/hookHelpers.js'
 import { getInMemoryErrors } from './utils/log.js'
-import { countToolCalls } from './utils/messages.js'
+import { countToolCalls } from './domain/conversation/messageHistory.js'
 import {
   getMainLoopModel,
   parseUserSpecifiedModel,

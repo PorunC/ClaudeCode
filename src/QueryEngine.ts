@@ -6,6 +6,7 @@ import {
   getSessionId,
   isSessionPersistenceDisabled,
 } from 'src/bootstrap/state.js'
+import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
 import type {
   PermissionMode,
   SDKCompactBoundaryMessage,
@@ -241,6 +242,8 @@ export class QueryEngine {
       orphanedPermission,
     } = this.config
 
+    const toolExecutionMetrics = createToolExecutionMetrics()
+
     this.discoveredSkillNames.clear()
     setCwd(cwd)
     const persistSession = !isSessionPersistenceDisabled()
@@ -378,6 +381,7 @@ export class QueryEngine {
       dynamicSkillDirTriggers: new Set<string>(),
       discoveredSkillNames: this.discoveredSkillNames,
       setInProgressToolUseIDs: () => {},
+      toolExecutionMetrics,
       setResponseLength: () => {},
       updateFileHistoryState: (
         updater: (prev: FileHistoryState) => FileHistoryState,
@@ -526,6 +530,7 @@ export class QueryEngine {
       dynamicSkillDirTriggers: new Set<string>(),
       discoveredSkillNames: this.discoveredSkillNames,
       setInProgressToolUseIDs: () => {},
+      toolExecutionMetrics,
       setResponseLength: () => {},
       updateFileHistoryState: processUserInputContext.updateFileHistoryState,
       updateAttributionState: processUserInputContext.updateAttributionState,

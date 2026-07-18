@@ -14,17 +14,20 @@ import {
   getIsNonInteractiveSession,
   preferThirdPartyAuthentication,
 } from '../bootstrap/state.js'
+import {
+  isOAuthTokenExpiredAt,
+  shouldUseClaudeAIAuth,
+} from '../domain/auth/oauth.js'
 import { getOauthProfileFromOauthToken } from '../infrastructure/auth/oauthProfileClient.js'
+import {
+  type OAuthAccountUpdates,
+  refreshOAuthTokenWithState,
+} from '../infrastructure/auth/oauthRefresh.js'
 import { clearBetaHeaderCaches } from '../infrastructure/cache/betaHeaders.js'
 import {
   getMockSubscriptionType,
   shouldUseMockSubscription,
 } from '../services/mockRateLimits.js'
-import {
-  isOAuthTokenExpired,
-  refreshOAuthToken,
-  shouldUseClaudeAIAuth,
-} from '../services/oauth/client.js'
 import type { OAuthTokens, SubscriptionType } from '../services/oauth/types.js'
 import {
   getApiKeyFromFileDescriptor,
@@ -78,6 +81,10 @@ import { clearToolSchemaCache } from './toolSchemaCache.js'
 
 /** Default TTL for API key helper cache in milliseconds (5 minutes) */
 const DEFAULT_API_KEY_HELPER_TTL = 5 * 60 * 1000
+
+function isOAuthTokenExpired(expiresAt: number | null | undefined): boolean {
+  return isOAuthTokenExpiredAt(expiresAt, Date.now())
+}
 
 /**
  * CCR and Claude Desktop spawn the CLI with OAuth and should never fall back
@@ -1263,6 +1270,24 @@ export const getClaudeAIOAuthTokens = memoize((): OAuthTokens | null => {
     return null
   }
 })
+
+export function refreshOAuthToken(
+  refreshToken: string,
+  options: { scopes?: string[] } = {},
+): Promise<OAuthTokens> {
+  return refreshOAuthTokenWithState(refreshToken, options, {
+    getOAuthAccount: () => getGlobalConfig().oauthAccount,
+    getExistingTokens: getClaudeAIOAuthTokens,
+    updateOAuthAccount: (updates: OAuthAccountUpdates) => {
+      saveGlobalConfig(current => ({
+        ...current,
+        oauthAccount: current.oauthAccount
+          ? { ...current.oauthAccount, ...updates }
+          : current.oauthAccount,
+      }))
+    },
+  })
+}
 
 /**
  * Clears all OAuth token caches. Call this on 401 errors to ensure

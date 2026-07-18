@@ -1,4 +1,7 @@
 import { isEnvTruthy } from 'src/utils/envUtils.js'
+import { CLAUDE_AI_INFERENCE_SCOPE } from '../domain/auth/oauth.js'
+
+export { CLAUDE_AI_INFERENCE_SCOPE }
 
 // Default to prod config, override with test/staging if enabled
 type OauthConfigType = 'prod' | 'staging' | 'local'
@@ -30,7 +33,6 @@ export function fileSuffixForOauthConfig(): string {
   }
 }
 
-export const CLAUDE_AI_INFERENCE_SCOPE = 'user:inference' as const
 export const CLAUDE_AI_PROFILE_SCOPE = 'user:profile' as const
 const CONSOLE_SCOPE = 'org:create_api_key' as const
 export const OAUTH_BETA_HEADER = 'oauth-2025-04-20' as const

@@ -103,7 +103,7 @@ import { buildQueryConfig } from './query/config.js'
 import { productionDeps } from './query/deps.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
 import type { QueryConfig } from './application/ports/queryConfig.js'
-import type { Terminal, Continue } from './query/transitions.js'
+import type { Terminal, Continue } from './application/ports/queryTransitions.js'
 import { feature } from 'bun:bundle'
 import {
   getCurrentTurnTokenBudget,

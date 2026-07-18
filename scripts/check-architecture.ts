@@ -243,6 +243,7 @@ const CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS = new Map([
 ])
 const CLAUDE_API_FACADE_EXPORT_OWNERS = new Map([
   ['getAPIMetadata', 'bootstrap/apiRequestMetadata.ts'],
+  ['getExtraBodyParams', 'bootstrap/apiRequestBody.ts'],
 ])
 const BASH_COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   ['clearCommandPrefixCaches', 'bootstrap/bashCommandPrefix.ts'],

@@ -195,8 +195,20 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'REJECT_MESSAGE_WITH_REASON_PREFIX',
     'domain/permissions/rejectionMessages.ts',
   ],
+  [
+    'reorderAttachmentsForAPI',
+    'infrastructure/messages/apiMessagePreparation.ts',
+  ],
   ['reorderMessagesInUI', 'presentation/messages/messageOrdering.ts'],
+  [
+    'stripCallerFieldFromAssistantMessage',
+    'infrastructure/messages/apiMessagePreparation.ts',
+  ],
   ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
+  [
+    'stripToolReferenceBlocksFromUserMessage',
+    'infrastructure/messages/apiMessagePreparation.ts',
+  ],
   ['SUBAGENT_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   [
     'SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX',

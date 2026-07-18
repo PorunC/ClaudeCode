@@ -167,6 +167,16 @@ import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
 import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 export { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
+import {
+  reorderAttachmentsForAPI,
+  stripCallerFieldFromAssistantMessage,
+  stripToolReferenceBlocksFromUserMessage,
+} from '../infrastructure/messages/apiMessagePreparation.js'
+export {
+  reorderAttachmentsForAPI,
+  stripCallerFieldFromAssistantMessage,
+  stripToolReferenceBlocksFromUserMessage,
+} from '../infrastructure/messages/apiMessagePreparation.js'
 export {
   createAssistantAPIErrorMessage,
   createAssistantMessage,
@@ -394,59 +404,6 @@ export function createToolResultStopMessage(
   }
 }
 
-/**
- * Reorders messages so that attachments bubble up until they hit either:
- * - A tool call result (user message with tool_result content)
- * - Any assistant message
- */
-export function reorderAttachmentsForAPI(messages: Message[]): Message[] {
-  // We build `result` backwards (push) and reverse once at the end — O(N).
-  // Using unshift inside the loop would be O(N²).
-  const result: Message[] = []
-  // Attachments are pushed as we encounter them scanning bottom-up, so
-  // this buffer holds them in reverse order (relative to the input array).
-  const pendingAttachments: AttachmentMessage[] = []
-
-  // Scan from the bottom up
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]!
-
-    if (message.type === 'attachment') {
-      // Collect attachment to bubble up
-      pendingAttachments.push(message)
-    } else {
-      // Check if this is a stopping point
-      const isStoppingPoint =
-        message.type === 'assistant' ||
-        (message.type === 'user' &&
-          Array.isArray(message.message.content) &&
-          message.message.content[0]?.type === 'tool_result')
-
-      if (isStoppingPoint && pendingAttachments.length > 0) {
-        // Hit a stopping point — attachments stop here (go after the stopping point).
-        // pendingAttachments is already reversed; after the final result.reverse()
-        // they will appear in original order right after `message`.
-        for (let j = 0; j < pendingAttachments.length; j++) {
-          result.push(pendingAttachments[j]!)
-        }
-        result.push(message)
-        pendingAttachments.length = 0
-      } else {
-        // Regular message
-        result.push(message)
-      }
-    }
-  }
-
-  // Any remaining attachments bubble all the way to the top.
-  for (let j = 0; j < pendingAttachments.length; j++) {
-    result.push(pendingAttachments[j]!)
-  }
-
-  result.reverse()
-  return result
-}
-
 export function isSystemLocalCommandMessage(
   message: Message,
 ): message is SystemLocalCommandMessage {
@@ -586,108 +543,6 @@ function appendMessageTagToUserMessage(message: UserMessage): UserMessage {
     message: {
       ...message.message,
       content: newContent as typeof content,
-    },
-  }
-}
-
-/**
- * Strips tool_reference blocks from tool_result content in a user message.
- * tool_reference blocks are only valid when the tool search beta is enabled.
- * When tool search is disabled, we need to remove these blocks to avoid API errors.
- */
-export function stripToolReferenceBlocksFromUserMessage(
-  message: UserMessage,
-): UserMessage {
-  const content = message.message.content
-  if (!Array.isArray(content)) {
-    return message
-  }
-
-  const hasToolReference = content.some(
-    block =>
-      block.type === 'tool_result' &&
-      Array.isArray(block.content) &&
-      block.content.some(isToolReferenceBlock),
-  )
-
-  if (!hasToolReference) {
-    return message
-  }
-
-  return {
-    ...message,
-    message: {
-      ...message.message,
-      content: content.map(block => {
-        if (block.type !== 'tool_result' || !Array.isArray(block.content)) {
-          return block
-        }
-
-        // Filter out tool_reference blocks from tool_result content
-        const filteredContent = block.content.filter(
-          c => !isToolReferenceBlock(c),
-        )
-
-        // If all content was tool_reference blocks, replace with a placeholder
-        if (filteredContent.length === 0) {
-          return {
-            ...block,
-            content: [
-              {
-                type: 'text' as const,
-                text: '[Tool references removed - tool search not enabled]',
-              },
-            ],
-          }
-        }
-
-        return {
-          ...block,
-          content: filteredContent,
-        }
-      }),
-    },
-  }
-}
-
-/**
- * Strips the 'caller' field from tool_use blocks in an assistant message.
- * The 'caller' field is only valid when the tool search beta is enabled.
- * When tool search is disabled, we need to remove this field to avoid API errors.
- *
- * NOTE: This function only strips the 'caller' field - it does NOT normalize
- * tool inputs (that's done by normalizeToolInputForAPI in normalizeMessagesForAPI).
- * This is intentional: this helper is used for model-specific post-processing
- * AFTER normalizeMessagesForAPI has already run, so inputs are already normalized.
- */
-export function stripCallerFieldFromAssistantMessage(
-  message: AssistantMessage,
-): AssistantMessage {
-  const hasCallerField = message.message.content.some(
-    block =>
-      block.type === 'tool_use' && 'caller' in block && block.caller !== null,
-  )
-
-  if (!hasCallerField) {
-    return message
-  }
-
-  return {
-    ...message,
-    message: {
-      ...message.message,
-      content: message.message.content.map(block => {
-        if (block.type !== 'tool_use') {
-          return block
-        }
-        // Explicitly construct with only standard API fields
-        return {
-          type: 'tool_use' as const,
-          id: block.id,
-          name: block.name,
-          input: block.input,
-        }
-      }),
     },
   }
 }

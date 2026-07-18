@@ -73,12 +73,14 @@ import { captureAPIRequest, logError } from '../../utils/log.js'
 import { createAssistantAPIErrorMessage } from '../../infrastructure/messages/createAssistantMessage.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
+  stripCallerFieldFromAssistantMessage,
+  stripToolReferenceBlocksFromUserMessage,
+} from '../../infrastructure/messages/apiMessagePreparation.js'
+import {
   ensureToolResultPairing,
   normalizeContentFromAPI,
   normalizeMessagesForAPI,
   stripAdvisorBlocks,
-  stripCallerFieldFromAssistantMessage,
-  stripToolReferenceBlocksFromUserMessage,
 } from '../../utils/messages.js'
 import {
   getDefaultOpusModel,

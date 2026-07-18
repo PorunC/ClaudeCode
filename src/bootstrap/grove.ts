@@ -14,6 +14,14 @@ import {
   type GroveInteractiveController,
   type GroveInteractiveDependencies,
 } from '../application/grove/interactive.js'
+import {
+  loadPrivacySettings,
+  refreshPrivacySettings,
+  type GrovePrivacySettingsDependencies,
+  type PrivacySettingsRefreshResult,
+  type PrivacySettingsLoadResult,
+} from '../application/grove/privacySettings.js'
+import type { AccountSettings } from '../domain/grove/visibility.js'
 
 export type NonInteractiveGroveRuntimeDependencies = Pick<
   NonInteractiveGrovePresentationDependencies,
@@ -51,6 +59,26 @@ export function createInteractiveGroveController(): GroveInteractiveController {
       loadGroveDialog(dependencies, showIfAlreadyViewed),
     markNoticeViewed: dependencies.markNoticeViewed,
     updateSettings: dependencies.updateSettings,
+  }
+}
+
+export type GrovePrivacySettingsUseCase = {
+  load(): Promise<PrivacySettingsLoadResult>
+  refresh(previousSettings: AccountSettings): Promise<PrivacySettingsRefreshResult>
+}
+
+/** Compose the privacy-settings use cases from the real Grove adapters. */
+export function createPrivacySettingsUseCase(): GrovePrivacySettingsUseCase {
+  const dependencies: GrovePrivacySettingsDependencies = {
+    isQualifiedForGrove,
+    getSettings: getGroveSettings,
+    getConfig: getGroveNoticeConfig,
+  }
+
+  return {
+    load: () => loadPrivacySettings(dependencies),
+    refresh: previousSettings =>
+      refreshPrivacySettings(getGroveSettings, previousSettings),
   }
 }
 

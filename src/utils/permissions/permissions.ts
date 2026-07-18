@@ -1,5 +1,9 @@
 import { feature } from 'bun:bundle'
 import { APIUserAbortError } from '@anthropic-ai/sdk'
+import {
+  getPermissionRules,
+  getRuleByContentsForToolName as getDomainRuleByContentsForToolName,
+} from '../../domain/permissions/ruleSelection.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
 import {
   getToolNameForPermissionCheck,
@@ -19,7 +23,6 @@ import { logError } from '../log.js'
 import { SandboxManager } from '../sandbox/sandbox-adapter.js'
 import {
   getSettingSourceDisplayNameLowercase,
-  SETTING_SOURCES,
 } from '../settings/constants.js'
 import { plural } from '../stringUtils.js'
 import { permissionModeTitle } from './PermissionMode.js'
@@ -106,13 +109,6 @@ import {
 
 const CLASSIFIER_FAIL_CLOSED_REFRESH_MS = 30 * 60 * 1000 // 30 minutes
 
-const PERMISSION_RULE_SOURCES = [
-  ...SETTING_SOURCES,
-  'cliArg',
-  'command',
-  'session',
-] as const satisfies readonly PermissionRuleSource[]
-
 export function permissionRuleSourceDisplayString(
   source: PermissionRuleSource,
 ): string {
@@ -122,12 +118,10 @@ export function permissionRuleSourceDisplayString(
 export function getAllowRules(
   context: ToolPermissionContext,
 ): PermissionRule[] {
-  return PERMISSION_RULE_SOURCES.flatMap(source =>
-    (context.alwaysAllowRules[source] || []).map(ruleString => ({
-      source,
-      ruleBehavior: 'allow',
-      ruleValue: permissionRuleValueFromString(ruleString),
-    })),
+  return getPermissionRules(
+    context,
+    'allow',
+    permissionRuleValueFromString,
   )
 }
 
@@ -211,22 +205,18 @@ export function createPermissionRequestMessage(
 }
 
 export function getDenyRules(context: ToolPermissionContext): PermissionRule[] {
-  return PERMISSION_RULE_SOURCES.flatMap(source =>
-    (context.alwaysDenyRules[source] || []).map(ruleString => ({
-      source,
-      ruleBehavior: 'deny',
-      ruleValue: permissionRuleValueFromString(ruleString),
-    })),
+  return getPermissionRules(
+    context,
+    'deny',
+    permissionRuleValueFromString,
   )
 }
 
 export function getAskRules(context: ToolPermissionContext): PermissionRule[] {
-  return PERMISSION_RULE_SOURCES.flatMap(source =>
-    (context.alwaysAskRules[source] || []).map(ruleString => ({
-      source,
-      ruleBehavior: 'ask',
-      ruleValue: permissionRuleValueFromString(ruleString),
-    })),
+  return getPermissionRules(
+    context,
+    'ask',
+    permissionRuleValueFromString,
   )
 }
 
@@ -364,29 +354,12 @@ export function getRuleByContentsForToolName(
   toolName: string,
   behavior: PermissionBehavior,
 ): Map<string, PermissionRule> {
-  const ruleByContents = new Map<string, PermissionRule>()
-  let rules: PermissionRule[] = []
-  switch (behavior) {
-    case 'allow':
-      rules = getAllowRules(context)
-      break
-    case 'deny':
-      rules = getDenyRules(context)
-      break
-    case 'ask':
-      rules = getAskRules(context)
-      break
-  }
-  for (const rule of rules) {
-    if (
-      rule.ruleValue.toolName === toolName &&
-      rule.ruleValue.ruleContent !== undefined &&
-      rule.ruleBehavior === behavior
-    ) {
-      ruleByContents.set(rule.ruleValue.ruleContent, rule)
-    }
-  }
-  return ruleByContents
+  return getDomainRuleByContentsForToolName(
+    context,
+    toolName,
+    behavior,
+    permissionRuleValueFromString,
+  )
 }
 
 /**

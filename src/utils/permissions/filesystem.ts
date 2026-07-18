@@ -13,6 +13,9 @@ import {
 } from 'src/tools/FileEditTool/constants.js'
 import type { z } from 'zod/v4'
 import { getOriginalCwd, getSessionId } from '../../bootstrap/state.js'
+import { getRuleByContentsForToolName } from '../../domain/permissions/ruleSelection.js'
+/** Compatibility facade for the permission-pattern path adapter. */
+export { toPosixPermissionPath as toPosixPath } from '../../infrastructure/filesystem/permissionPath.js'
 import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import type { AnyObject, Tool, ToolPermissionContext } from '../../Tool.js'
 import { FILE_READ_TOOL_NAME } from '../../tools/FileReadTool/prompt.js'
@@ -46,7 +49,7 @@ import type {
 import type { PermissionRule, PermissionRuleSource } from './PermissionRule.js'
 import { createReadRuleSuggestion } from './PermissionUpdate.js'
 import type { PermissionUpdate } from './PermissionUpdateSchema.js'
-import { getRuleByContentsForToolName } from './permissions.js'
+import { permissionRuleValueFromString } from './permissionRuleParser.js'
 
 declare const MACRO: { VERSION: string }
 
@@ -176,19 +179,6 @@ export function relativePath(from: string, to: string): string {
   }
   // Use POSIX paths directly
   return posix.relative(from, to)
-}
-
-/**
- * Converts a path to POSIX format for pattern matching.
- * Handles Windows path conversion internally.
- * @param path The path to convert
- * @returns A POSIX-style path
- */
-export function toPosixPath(path: string): string {
-  if (getPlatform() === 'windows') {
-    return windowsPathToPosixPath(path)
-  }
-  return path
 }
 
 function getSettingsPaths(): string[] {
@@ -936,6 +926,7 @@ function getPatternsByRoot(
     toolPermissionContext,
     toolName,
     behavior,
+    permissionRuleValueFromString,
   )
   // Resolve rules relative to path based on source
   const patternsByRoot = new Map<string | null, Map<string, PermissionRule>>()

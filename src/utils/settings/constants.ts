@@ -1,27 +1,12 @@
 import { getAllowedSettingSources } from '../../bootstrap/state.js'
-
-/**
- * All possible sources where settings can come from
- * Order matters - later sources override earlier ones
- */
-export const SETTING_SOURCES = [
-  // User settings (global)
-  'userSettings',
-
-  // Project settings (shared per-directory)
-  'projectSettings',
-
-  // Local settings (gitignored)
-  'localSettings',
-
-  // Flag settings (from --settings flag)
-  'flagSettings',
-
-  // Policy settings (managed-settings.json or remote settings from API)
-  'policySettings',
-] as const
-
-export type SettingSource = (typeof SETTING_SOURCES)[number]
+import {
+  SETTING_SOURCES,
+  type SettingSource,
+} from '../../domain/settings/sources.js'
+export {
+  SETTING_SOURCES,
+  type SettingSource,
+} from '../../domain/settings/sources.js'
 
 export function getSettingSourceName(source: SettingSource): string {
   switch (source) {

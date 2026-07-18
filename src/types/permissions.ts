@@ -8,6 +8,20 @@
 
 import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs'
+import type {
+  PermissionBehavior,
+  PermissionRule,
+  PermissionRuleSource,
+  PermissionRuleValue,
+  ToolPermissionRulesBySource,
+} from '../domain/permissions/ruleSelection.js'
+export type {
+  PermissionBehavior,
+  PermissionRule,
+  PermissionRuleSource,
+  PermissionRuleValue,
+  ToolPermissionRulesBySource,
+} from '../domain/permissions/ruleSelection.js'
 
 // ============================================================================
 // Permission Modes
@@ -36,47 +50,6 @@ export const INTERNAL_PERMISSION_MODES = [
 ] as const satisfies readonly PermissionMode[]
 
 export const PERMISSION_MODES = INTERNAL_PERMISSION_MODES
-
-// ============================================================================
-// Permission Behaviors
-// ============================================================================
-
-export type PermissionBehavior = 'allow' | 'deny' | 'ask'
-
-// ============================================================================
-// Permission Rules
-// ============================================================================
-
-/**
- * Where a permission rule originated from.
- * Includes all SettingSource values plus additional rule-specific sources.
- */
-export type PermissionRuleSource =
-  | 'userSettings'
-  | 'projectSettings'
-  | 'localSettings'
-  | 'flagSettings'
-  | 'policySettings'
-  | 'cliArg'
-  | 'command'
-  | 'session'
-
-/**
- * The value of a permission rule - specifies which tool and optional content
- */
-export type PermissionRuleValue = {
-  toolName: string
-  ruleContent?: string
-}
-
-/**
- * A permission rule with its source and behavior
- */
-export type PermissionRule = {
-  source: PermissionRuleSource
-  ruleBehavior: PermissionBehavior
-  ruleValue: PermissionRuleValue
-}
 
 // ============================================================================
 // Permission Updates
@@ -412,13 +385,6 @@ export type PermissionExplanation = {
 // ============================================================================
 // Tool Permission Context
 // ============================================================================
-
-/**
- * Mapping of permission rules by their source
- */
-export type ToolPermissionRulesBySource = {
-  [T in PermissionRuleSource]?: string[]
-}
 
 /**
  * Context needed for permission checking in tools

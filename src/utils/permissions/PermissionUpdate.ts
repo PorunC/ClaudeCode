@@ -1,4 +1,5 @@
 import { posix } from 'path'
+import { toPosixPermissionPath } from '../../infrastructure/filesystem/permissionPath.js'
 import type { ToolPermissionContext } from '../../Tool.js'
 // Types extracted to src/types/permissions.ts to break import cycles
 import type {
@@ -12,7 +13,6 @@ import {
   updateSettingsForSource,
 } from '../settings/settings.js'
 import { jsonStringify } from '../slowOperations.js'
-import { toPosixPath } from './filesystem.js'
 import type { PermissionRuleValue } from './PermissionRule.js'
 import type {
   PermissionUpdate,
@@ -363,7 +363,7 @@ export function createReadRuleSuggestion(
   destination: PermissionUpdateDestination = 'session',
 ): PermissionUpdate | undefined {
   // Convert to POSIX format for pattern matching (handles Windows internally)
-  const pathForPattern = toPosixPath(dirPath)
+  const pathForPattern = toPosixPermissionPath(dirPath)
 
   // Root directory is too broad to be a reasonable permission target
   if (pathForPattern === '/') {

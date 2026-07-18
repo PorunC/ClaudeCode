@@ -103,7 +103,11 @@ import { buildQueryConfig } from './query/config.js'
 import { productionDeps } from './query/deps.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
 import type { QueryConfig } from './application/ports/queryConfig.js'
-import type { Terminal, Continue } from './application/ports/queryTransitions.js'
+import {
+  createQueryState,
+  type QueryState,
+} from './application/ports/queryState.js'
+import type { Terminal } from './application/ports/queryTransitions.js'
 import { feature } from 'bun:bundle'
 import {
   getCurrentTurnTokenBudget,
@@ -204,21 +208,12 @@ export type QueryParams = {
 
 // -- query loop state
 
-// Mutable state carried between loop iterations
-type State = {
-  messages: Message[]
-  toolUseContext: ToolUseContext
-  autoCompactTracking: AutoCompactTrackingState | undefined
-  maxOutputTokensRecoveryCount: number
-  hasAttemptedReactiveCompact: boolean
-  maxOutputTokensOverride: number | undefined
-  pendingToolUseSummary: Promise<ToolUseSummaryMessage | null> | undefined
-  stopHookActive: boolean | undefined
-  turnCount: number
-  // Why the previous iteration continued. Undefined on first iteration.
-  // Lets tests assert recovery paths fired without inspecting message contents.
-  transition: Continue | undefined
-}
+type State = QueryState<
+  Message,
+  ToolUseContext,
+  AutoCompactTrackingState,
+  ToolUseSummaryMessage
+>
 
 export async function* query(
   params: QueryParams,
@@ -269,18 +264,16 @@ async function* queryLoop(
   // Mutable cross-iteration state. The loop body destructures this at the top
   // of each iteration so reads stay bare-name (`messages`, `toolUseContext`).
   // Continue sites write `state = { ... }` instead of 9 separate assignments.
-  let state: State = {
+  let state: State = createQueryState<
+    Message,
+    ToolUseContext,
+    AutoCompactTrackingState,
+    ToolUseSummaryMessage
+  >({
     messages: params.messages,
     toolUseContext: params.toolUseContext,
     maxOutputTokensOverride: params.maxOutputTokensOverride,
-    autoCompactTracking: undefined,
-    stopHookActive: undefined,
-    maxOutputTokensRecoveryCount: 0,
-    hasAttemptedReactiveCompact: false,
-    turnCount: 1,
-    pendingToolUseSummary: undefined,
-    transition: undefined,
-  }
+  })
   const budgetTracker = feature('TOKEN_BUDGET') ? createBudgetTracker() : null
 
   // task_budget.remaining tracking across compaction boundaries. Undefined

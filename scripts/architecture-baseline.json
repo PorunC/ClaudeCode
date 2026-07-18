@@ -3,7 +3,7 @@
   "staticEdges": 11285,
   "allEdges": 11712,
   "staticCycleComponents": 1,
-  "staticLargestCycle": 221,
+  "staticLargestCycle": 204,
   "allCycleComponents": 1,
-  "allLargestCycle": 495
+  "allLargestCycle": 423
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { getIsRemoteMode } from '../../bootstrap/state.js';
 import { useNotifications } from '../../context/notifications.js';
 import { Text } from '../../ink.js';
-import { useAppState } from '../../state/AppState.js';
+import { useAppState } from '../../state/appStateHooks.js';
 import { logForDebugging } from '../../utils/debug.js';
 import { plural } from '../../utils/stringUtils.js';
 export function usePluginInstallationStatus() {

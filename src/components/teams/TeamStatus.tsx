@@ -1,7 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
 import * as React from 'react';
 import { Text } from '../../ink.js';
-import { useAppState } from '../../state/AppState.js';
+import { useAppState } from '../../state/appStateHooks.js';
 type Props = {
   teamsSelected: boolean;
   showHint: boolean;

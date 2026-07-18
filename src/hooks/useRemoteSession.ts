@@ -15,7 +15,7 @@ import {
   convertSDKMessage,
   isSessionEndMessage,
 } from '../remote/sdkMessageAdapter.js'
-import { useSetAppState } from '../state/AppState.js'
+import { useSetAppState } from '../state/appStateHooks.js'
 import type { AppState } from '../state/AppStateStore.js'
 import type { Tool } from '../Tool.js'
 import { findToolByName } from '../Tool.js'

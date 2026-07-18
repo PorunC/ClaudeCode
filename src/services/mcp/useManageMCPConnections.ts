@@ -58,7 +58,7 @@ import {
   useAppState,
   useAppStateStore,
   useSetAppState,
-} from '../../state/AppState.js'
+} from '../../state/appStateHooks.js'
 import { errorMessage } from '../../utils/errors.js'
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { logMCPDebug, logMCPError } from '../../utils/log.js'

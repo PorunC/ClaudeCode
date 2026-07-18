@@ -1,7 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
 import * as React from 'react';
 import { Box, Text } from '../ink.js';
-import { useAppState } from '../state/AppState.js';
+import { useAppState } from '../state/appStateHooks.js';
 import { getViewedTeammateTask } from '../state/selectors.js';
 import { toInkColor } from '../utils/ink.js';
 import { KeyboardShortcutHint } from './design-system/KeyboardShortcutHint.js';

@@ -5,7 +5,7 @@ import { getIsRemoteMode, getIsScrollDraining } from '../../bootstrap/state.js';
 import { useNotifications } from '../../context/notifications.js';
 import { Text } from '../../ink.js';
 import { getInitializationStatus, getLspServerManager } from '../../services/lsp/manager.js';
-import { useSetAppState } from '../../state/AppState.js';
+import { useSetAppState } from '../../state/appStateHooks.js';
 import { logForDebugging } from '../../utils/debug.js';
 import { isEnvTruthy } from '../../utils/envUtils.js';
 const LSP_POLL_INTERVAL_MS = 5000;

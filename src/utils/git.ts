@@ -10,6 +10,7 @@ import { logForDiagnosticsNoPII } from './diagLogs.js'
 import { execFileNoThrow } from './execFileNoThrow.js'
 import { getFsImplementation } from './fsOperations.js'
 import { findGitRoot } from '../infrastructure/git/findGitRoot.js'
+import { parseGitRemote } from '../shared/git/repository.js'
 import {
   getCachedBranch,
   getCachedDefaultBranch,
@@ -419,7 +420,6 @@ export async function getGitState(): Promise<GitRepoState | null> {
 }
 
 export async function getGithubRepo(): Promise<string | null> {
-  const { parseGitRemote } = await import('./detectRepository.js')
   const remoteUrl = await getRemoteUrl()
   if (!remoteUrl) {
     logForDebugging('Local GitHub repo: unknown')

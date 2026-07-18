@@ -6,6 +6,10 @@ import mapValues from 'lodash-es/mapValues.js'
 import { dirname, join } from 'path'
 import { addToTotalSessionCost } from 'src/cost-tracker.js'
 import { calculateUSDCost } from 'src/utils/modelCost.js'
+import {
+  dehydrateVcrValue,
+  hydrateVcrValue,
+} from '../shared/testing/vcrNormalization.js'
 import type {
   AssistantMessage,
   Message,
@@ -32,57 +36,20 @@ function shouldUseVCR(): boolean {
   return false
 }
 
-/**
- * Generic fixture management helper
- * Handles caching, reading, writing fixtures for any data type
- */
-async function withFixture<T>(
-  input: unknown,
-  fixtureName: string,
-  f: () => Promise<T>,
-): Promise<T> {
-  if (!shouldUseVCR()) {
-    return await f()
-  }
-
-  // Create hash of input for fixture filename
-  const hash = createHash('sha1')
-    .update(jsonStringify(input))
-    .digest('hex')
-    .slice(0, 12)
-  const filename = join(
-    process.env.CLAUDE_CODE_TEST_FIXTURES_ROOT ?? getCwd(),
-    `fixtures/${fixtureName}-${hash}.json`,
-  )
-
-  // Fetch cached fixture
-  try {
-    const cached = jsonParse(
-      await readFile(filename, { encoding: 'utf8' }),
-    ) as T
-    return cached
-  } catch (e: unknown) {
-    const code = getErrnoCode(e)
-    if (code !== 'ENOENT') {
-      throw e
-    }
-  }
-
-  if ((env.isCI || process.env.CI) && !isEnvTruthy(process.env.VCR_RECORD)) {
-    throw new Error(
-      `Fixture missing: ${filename}. Re-run tests with VCR_RECORD=1, then commit the result.`,
-    )
-  }
-
-  // Create & write new fixture
-  const result = await f()
-
-  await mkdir(dirname(filename), { recursive: true })
-  await writeFile(filename, jsonStringify(result, null, 2), {
-    encoding: 'utf8',
+function dehydrateValue(value: unknown): unknown {
+  return dehydrateVcrValue(value, {
+    cwd: getCwd(),
+    configHome: getClaudeConfigHomeDir(),
+    platform: process.platform,
+    stringify: jsonStringify,
   })
+}
 
-  return result
+function hydrateValue(value: unknown): unknown {
+  return hydrateVcrValue(value, {
+    cwd: getCwd(),
+    configHome: getClaudeConfigHomeDir(),
+  })
 }
 
 export async function withVCR(
@@ -288,64 +255,6 @@ function mapMessage(
   }
 }
 
-function dehydrateValue(s: unknown): unknown {
-  if (typeof s !== 'string') {
-    return s
-  }
-  const cwd = getCwd()
-  const configHome = getClaudeConfigHomeDir()
-  let s1 = s
-    .replace(/num_files="\d+"/g, 'num_files="[NUM]"')
-    .replace(/duration_ms="\d+"/g, 'duration_ms="[DURATION]"')
-    .replace(/cost_usd="\d+"/g, 'cost_usd="[COST]"')
-    // Note: We intentionally don't replace all forward slashes with path.sep here.
-    // That would corrupt XML-like tags (e.g., </system-reminder> -> <\system-reminder>).
-    // The [CONFIG_HOME] and [CWD] replacements below handle path normalization.
-    .replaceAll(configHome, '[CONFIG_HOME]')
-    .replaceAll(cwd, '[CWD]')
-    .replace(/Available commands:.+/, 'Available commands: [COMMANDS]')
-  // On Windows, paths may appear in multiple forms:
-  // 1. Forward-slash variants (Git, some Node APIs)
-  // 2. JSON-escaped variants (backslashes doubled in serialized JSON within messages)
-  if (process.platform === 'win32') {
-    const cwdFwd = cwd.replaceAll('\\', '/')
-    const configHomeFwd = configHome.replaceAll('\\', '/')
-    // jsonStringify escapes \ to \\ - match paths embedded in JSON strings
-    const cwdJsonEscaped = jsonStringify(cwd).slice(1, -1)
-    const configHomeJsonEscaped = jsonStringify(configHome).slice(1, -1)
-    s1 = s1
-      .replaceAll(cwdJsonEscaped, '[CWD]')
-      .replaceAll(configHomeJsonEscaped, '[CONFIG_HOME]')
-      .replaceAll(cwdFwd, '[CWD]')
-      .replaceAll(configHomeFwd, '[CONFIG_HOME]')
-  }
-  // Normalize backslash path separators after placeholders so VCR fixture
-  // hashes match across platforms (e.g., [CWD]\foo\bar -> [CWD]/foo/bar)
-  // Handle both single backslashes and JSON-escaped double backslashes (\\)
-  s1 = s1
-    .replace(/\[CWD\][^\s"'<>]*/g, match =>
-      match.replaceAll('\\\\', '/').replaceAll('\\', '/'),
-    )
-    .replace(/\[CONFIG_HOME\][^\s"'<>]*/g, match =>
-      match.replaceAll('\\\\', '/').replaceAll('\\', '/'),
-    )
-  if (s1.includes('Files modified by user:')) {
-    return 'Files modified by user: [FILES]'
-  }
-  return s1
-}
-
-function hydrateValue(s: unknown): unknown {
-  if (typeof s !== 'string') {
-    return s
-  }
-  return s
-    .replaceAll('[NUM]', '1')
-    .replaceAll('[DURATION]', '100')
-    .replaceAll('[CONFIG_HOME]', getClaudeConfigHomeDir())
-    .replaceAll('[CWD]', getCwd())
-}
-
 export async function* withStreamingVCR(
   messages: Message[],
   f: () => AsyncGenerator<
@@ -379,28 +288,4 @@ export async function* withStreamingVCR(
   yield* buffer
 }
 
-export async function withTokenCountVCR(
-  messages: unknown[],
-  tools: unknown[],
-  f: () => Promise<number | null>,
-): Promise<number | null> {
-  // Dehydrate before hashing so fixture keys survive cwd/config-home/tempdir
-  // variation and message UUID/timestamp churn. System prompts embed the
-  // working directory (both raw and as a slash→dash project slug in the
-  // auto-memory path) and messages carry fresh UUIDs per run; without this,
-  // every test run produces a new hash and fixtures never hit in CI.
-  const cwdSlug = getCwd().replace(/[^a-zA-Z0-9]/g, '-')
-  const dehydrated = (
-    dehydrateValue(jsonStringify({ messages, tools })) as string
-  )
-    .replaceAll(cwdSlug, '[CWD_SLUG]')
-    .replace(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
-      '[UUID]',
-    )
-    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z?/g, '[TIMESTAMP]')
-  const result = await withFixture(dehydrated, 'token-count', async () => ({
-    tokenCount: await f(),
-  }))
-  return result.tokenCount
-}
+export { withTokenCountVCR } from '../infrastructure/context/tokenCountVcr.js'

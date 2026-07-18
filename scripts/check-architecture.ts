@@ -44,6 +44,7 @@ const STOP_TASK_FACADE = 'src/tasks/stopTask.ts'
 const SHELL_FACADE = 'src/utils/Shell.ts'
 const RENAME_COMMAND_FACADE = 'src/commands/rename/rename.ts'
 const TOOL_SEARCH_UTIL_FACADE = 'src/utils/toolSearch.ts'
+const VCR_FACADE = 'src/services/vcr.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -295,6 +296,9 @@ const RENAME_COMMAND_FACADE_EXPORT_OWNERS = new Map([
 const TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS = new Map([
   ['isToolReferenceBlock', 'domain/conversation/messageRules.ts'],
 ])
+const VCR_FACADE_EXPORT_OWNERS = new Map([
+  ['withTokenCountVCR', 'infrastructure/context/tokenCountVcr.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -312,6 +316,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [SHELL_FACADE, SHELL_FACADE_EXPORT_OWNERS],
   [RENAME_COMMAND_FACADE, RENAME_COMMAND_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_UTIL_FACADE, TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS],
+  [VCR_FACADE, VCR_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

@@ -23,6 +23,12 @@ const GROVE_CACHE_EXPIRATION_MS = 24 * 60 * 60 * 1000
 
 export type { AccountSettings, ApiResult, GroveConfig }
 
+/** Clear memoized Grove reads when credentials or session identity changes. */
+export function clearGroveCaches(): void {
+  getGroveNoticeConfig.cache?.clear?.()
+  getGroveSettings.cache?.clear?.()
+}
+
 /**
  * Get the current Grove settings for the user account.
  * Returns ApiResult to distinguish between API failure and success.

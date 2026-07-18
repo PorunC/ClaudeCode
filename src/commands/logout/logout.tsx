@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { clearTrustedDeviceTokenCache } from '../../bridge/trustedDevice.js';
 import { Text } from '../../ink.js';
+import { clearGroveCaches } from '../../bootstrap/grove.js';
 import { refreshGrowthBookAfterAuthChange } from '../../services/analytics/growthbook.js';
-import { getGroveNoticeConfig, getGroveSettings } from '../../services/api/grove.js';
 import { clearPolicyLimitsCache } from '../../services/policyLimits/index.js';
 // flushTelemetry is loaded lazily to avoid pulling in ~1.1MB of OpenTelemetry at startup
 import { clearRemoteManagedSettingsCache } from '../../services/remoteManagedSettings/index.js';
@@ -60,8 +60,7 @@ export async function clearAuthRelatedCaches(): Promise<void> {
   refreshGrowthBookAfterAuthChange();
 
   // Clear Grove config cache
-  getGroveNoticeConfig.cache?.clear?.();
-  getGroveSettings.cache?.clear?.();
+  clearGroveCaches();
 
   // Clear remotely managed settings cache
   await clearRemoteManagedSettingsCache();

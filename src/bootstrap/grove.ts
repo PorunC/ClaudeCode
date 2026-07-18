@@ -4,6 +4,7 @@ import {
   isQualifiedForGrove,
   markGroveNoticeViewed,
   updateGroveSettings,
+  clearGroveCaches,
 } from '../infrastructure/api/grove.js'
 import {
   presentNonInteractiveGrove,
@@ -82,4 +83,4 @@ export function createPrivacySettingsUseCase(): GrovePrivacySettingsUseCase {
   }
 }
 
-export { isQualifiedForGrove }
+export { clearGroveCaches, isQualifiedForGrove }

@@ -4,6 +4,7 @@ import {
   isQualifiedForGrove,
   markGroveNoticeViewed,
   updateGroveSettings,
+  clearGroveCaches,
 } from '../../infrastructure/api/grove.js'
 import {
   calculateShouldShowGrove as calculateShouldShowGroveRule,
@@ -27,6 +28,7 @@ export {
   isQualifiedForGrove,
   markGroveNoticeViewed,
   updateGroveSettings,
+  clearGroveCaches,
 }
 export type { AccountSettings, ApiResult, GroveConfig }
 

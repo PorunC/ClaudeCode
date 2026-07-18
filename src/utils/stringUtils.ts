@@ -6,9 +6,7 @@
  * Escapes special regex characters in a string so it can be used as a literal
  * pattern in a RegExp constructor.
  */
-export function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+export { escapeRegExp } from '../shared/text/escapeRegExp.js'
 
 /**
  * Uppercases the first character of a string, leaving the rest unchanged.

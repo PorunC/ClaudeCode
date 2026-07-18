@@ -151,6 +151,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['EMPTY_LOOKUPS', 'presentation/messages/messageLookups.ts'],
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
+  ['filterUnresolvedToolUses', 'domain/conversation/recoveryFilters.ts'],
   ['getAssistantMessageText', 'domain/conversation/messageText.ts'],
   ['getContentText', 'domain/conversation/messageText.ts'],
   ['getLastAssistantMessage', 'domain/conversation/messageHistory.ts'],

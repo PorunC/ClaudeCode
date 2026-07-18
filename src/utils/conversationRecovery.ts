@@ -20,6 +20,7 @@ import type {
 import { NO_RESPONSE_REQUESTED } from '../domain/conversation/messageText.js'
 import { isToolUseResultMessage } from '../domain/conversation/messageRules.js'
 import { normalizeMessages } from '../domain/conversation/messageNormalization.js'
+import { filterUnresolvedToolUses } from '../domain/conversation/recoveryFilters.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
@@ -31,7 +32,6 @@ import { logError } from './log.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import {
   filterOrphanedThinkingOnlyMessages,
-  filterUnresolvedToolUses,
   filterWhitespaceOnlyAssistantMessages,
 } from './messages.js'
 import { copyPlanForResume } from './plans.js'

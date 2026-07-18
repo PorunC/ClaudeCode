@@ -11,9 +11,9 @@ import { runWithAgentContext } from '../../utils/agentContext.js'
 import { runWithCwdOverride } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
+import { filterUnresolvedToolUses } from '../../domain/conversation/recoveryFilters.js'
 import {
   filterOrphanedThinkingOnlyMessages,
-  filterUnresolvedToolUses,
   filterWhitespaceOnlyAssistantMessages,
 } from '../../utils/messages.js'
 import { getAgentModel } from '../../utils/model/agent.js'

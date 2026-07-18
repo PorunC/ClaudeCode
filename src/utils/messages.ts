@@ -109,6 +109,11 @@ import { jsonStringify } from './slowOperations.js'
 import {
   isCompactBoundaryMessage,
 } from '../domain/conversation/messageRules.js'
+import {
+  selectNonOrphanedThinkingMessages,
+  selectNonWhitespaceAssistantMessages,
+} from '../domain/conversation/recoveryFilters.js'
+export { filterUnresolvedToolUses } from '../domain/conversation/recoveryFilters.js'
 export {
   isCompactBoundaryMessage,
   isNotEmptyMessage,
@@ -1523,54 +1528,6 @@ export function normalizeContentFromAPI(
       default:
         return contentBlock
     }
-  })
-}
-
-export function filterUnresolvedToolUses(messages: Message[]): Message[] {
-  // Collect all tool_use IDs and tool_result IDs directly from message content blocks.
-  // This avoids calling normalizeMessages() which generates new UUIDs — if those
-  // normalized messages were returned and later recorded to the transcript JSONL,
-  // the UUID dedup would not catch them, causing exponential transcript growth on
-  // every session resume.
-  const toolUseIds = new Set<string>()
-  const toolResultIds = new Set<string>()
-
-  for (const msg of messages) {
-    if (msg.type !== 'user' && msg.type !== 'assistant') continue
-    const content = msg.message.content
-    if (!Array.isArray(content)) continue
-    for (const block of content) {
-      if (block.type === 'tool_use') {
-        toolUseIds.add(block.id)
-      }
-      if (block.type === 'tool_result') {
-        toolResultIds.add(block.tool_use_id)
-      }
-    }
-  }
-
-  const unresolvedIds = new Set(
-    [...toolUseIds].filter(id => !toolResultIds.has(id)),
-  )
-
-  if (unresolvedIds.size === 0) {
-    return messages
-  }
-
-  // Filter out assistant messages whose tool_use blocks are all unresolved
-  return messages.filter(msg => {
-    if (msg.type !== 'assistant') return true
-    const content = msg.message.content
-    if (!Array.isArray(content)) return true
-    const toolUseBlockIds: string[] = []
-    for (const b of content) {
-      if (b.type === 'tool_use') {
-        toolUseBlockIds.push(b.id)
-      }
-    }
-    if (toolUseBlockIds.length === 0) return true
-    // Remove message only if ALL its tool_use blocks are unresolved
-    return !toolUseBlockIds.every(id => unresolvedIds.has(id))
   })
 }
 
@@ -3146,28 +3103,6 @@ function filterTrailingThinkingFromLastAssistant(
  * Returns true if all content blocks are text blocks with only whitespace.
  * Returns false if there are any non-text blocks (like tool_use) or text with actual content.
  */
-function hasOnlyWhitespaceTextContent(
-  content: Array<{ type: string; text?: string }>,
-): boolean {
-  if (content.length === 0) {
-    return false
-  }
-
-  for (const block of content) {
-    // If there's any non-text block (tool_use, thinking, etc.), the message is valid
-    if (block.type !== 'text') {
-      return false
-    }
-    // If there's a text block with non-whitespace content, the message is valid
-    if (block.text !== undefined && block.text.trim() !== '') {
-      return false
-    }
-  }
-
-  // All blocks are text blocks with only whitespace
-  return true
-}
-
 /**
  * Filter out assistant messages with only whitespace-only text content.
  *
@@ -3189,39 +3124,19 @@ export function filterWhitespaceOnlyAssistantMessages(
 export function filterWhitespaceOnlyAssistantMessages(
   messages: Message[],
 ): Message[] {
-  let hasChanges = false
-
-  const filtered = messages.filter(message => {
-    if (message.type !== 'assistant') {
-      return true
-    }
-
-    const content = message.message.content
-    // Keep messages with empty arrays (handled elsewhere) or that have real content
-    if (!Array.isArray(content) || content.length === 0) {
-      return true
-    }
-
-    if (hasOnlyWhitespaceTextContent(content)) {
-      hasChanges = true
-      logEvent('tengu_filtered_whitespace_only_assistant', {
-        messageUUID:
-          message.uuid as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      })
-      return false
-    }
-
-    return true
-  })
-
-  if (!hasChanges) {
-    return messages
+  const result = selectNonWhitespaceAssistantMessages(messages)
+  for (const diagnostic of result.filtered) {
+    logEvent('tengu_filtered_whitespace_only_assistant', {
+      messageUUID:
+        diagnostic.messageUUID as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    })
   }
+  if (result.filtered.length === 0) return messages
 
   // Removing assistant messages may leave adjacent user messages that need
   // merging (the API requires alternating user/assistant roles).
   const merged: Message[] = []
-  for (const message of filtered) {
+  for (const message of result.messages) {
     const prev = merged.at(-1)
     if (message.type === 'user' && prev?.type === 'user') {
       merged[merged.length - 1] = mergeUserMessages(prev, message) // lvalue
@@ -3311,64 +3226,17 @@ export function filterOrphanedThinkingOnlyMessages(
 export function filterOrphanedThinkingOnlyMessages(
   messages: Message[],
 ): Message[] {
-  // First pass: collect message.ids that have non-thinking content
-  // These will be merged later in normalizeMessagesForAPI()
-  const messageIdsWithNonThinkingContent = new Set<string>()
-  for (const msg of messages) {
-    if (msg.type !== 'assistant') continue
-
-    const content = msg.message.content
-    if (!Array.isArray(content)) continue
-
-    const hasNonThinking = content.some(
-      block => block.type !== 'thinking' && block.type !== 'redacted_thinking',
-    )
-    if (hasNonThinking && msg.message.id) {
-      messageIdsWithNonThinkingContent.add(msg.message.id)
-    }
-  }
-
-  // Second pass: filter out thinking-only messages that are truly orphaned
-  const filtered = messages.filter(msg => {
-    if (msg.type !== 'assistant') {
-      return true
-    }
-
-    const content = msg.message.content
-    if (!Array.isArray(content) || content.length === 0) {
-      return true
-    }
-
-    // Check if ALL content blocks are thinking blocks
-    const allThinking = content.every(
-      block => block.type === 'thinking' || block.type === 'redacted_thinking',
-    )
-
-    if (!allThinking) {
-      return true // Has non-thinking content, keep it
-    }
-
-    // It's thinking-only. Keep it if there's another message with same id
-    // that has non-thinking content (they'll be merged later)
-    if (
-      msg.message.id &&
-      messageIdsWithNonThinkingContent.has(msg.message.id)
-    ) {
-      return true
-    }
-
-    // Truly orphaned - no other message with same id has content to merge with
+  const result = selectNonOrphanedThinkingMessages(messages)
+  for (const diagnostic of result.filtered) {
     logEvent('tengu_filtered_orphaned_thinking_message', {
       messageUUID:
-        msg.uuid as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      messageId: msg.message
-        .id as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      blockCount: content.length,
+        diagnostic.messageUUID as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+      messageId:
+        diagnostic.messageId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+      blockCount: diagnostic.blockCount,
     })
-    return false
-  })
-
-  return filtered
+  }
+  return result.messages
 }
 
 /**

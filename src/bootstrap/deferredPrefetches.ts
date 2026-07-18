@@ -13,10 +13,11 @@ import { logForDiagnosticsNoPII } from '../utils/diagLogs.js'
 import { isBareMode, isEnvTruthy } from '../utils/envUtils.js'
 import { refreshModelCapabilities } from '../utils/model/modelCapabilities.js'
 import { countFilesRoundedRg } from '../utils/ripgrep.js'
-import { settingsChangeDetector } from '../utils/settings/changeDetector.js'
+import { executeConfigChangeHooks } from '../utils/hooks.js'
+import { settingsChangeDetector } from '../infrastructure/settings/changeDetector.js'
 import { skillChangeDetector } from '../utils/skills/skillChangeDetector.js'
 import { initUser } from '../utils/user.js'
-import { getIsNonInteractiveSession } from './state.js'
+import { getIsNonInteractiveSession, getIsRemoteMode } from './state.js'
 import { prefetchBedrockIfSafe } from './bedrockPrefetch.js'
 
 function prefetchSystemContextIfSafe(): void {
@@ -55,7 +56,11 @@ const dependencies: DeferredPrefetchDependencies = {
   initializeAnalyticsGates,
   prefetchOfficialMcpUrls,
   refreshModelCapabilities,
-  initializeSettingsChangeDetector: () => settingsChangeDetector.initialize(),
+  initializeSettingsChangeDetector: () =>
+    settingsChangeDetector.initialize({
+      isRemoteMode: getIsRemoteMode,
+      runConfigChangeHooks: executeConfigChangeHooks,
+    }),
   initializeSkillChangeDetector: () => skillChangeDetector.initialize(),
   isAntBuild: "external" === 'ant',
   startEventLoopStallDetector: () =>

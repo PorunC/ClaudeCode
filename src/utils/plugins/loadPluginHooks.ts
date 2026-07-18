@@ -7,7 +7,7 @@ import {
 } from '../../bootstrap/state.js'
 import type { LoadedPlugin } from '../../types/plugin.js'
 import { logForDebugging } from '../debug.js'
-import { settingsChangeDetector } from '../settings/changeDetector.js'
+import { settingsChangeDetector } from '../../infrastructure/settings/changeDetector.js'
 import {
   getSettings_DEPRECATED,
   getSettingsForSource,

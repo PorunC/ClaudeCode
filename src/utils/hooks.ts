@@ -162,6 +162,8 @@ import type { AppState } from '../state/AppState.js'
 import { jsonStringify, jsonParse } from './slowOperations.js'
 import { isEnvTruthy } from './envUtils.js'
 import { errorMessage, getErrnoCode } from './errors.js'
+import type { ConfigChangeSource } from '../domain/settings/configChange.js'
+export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
 const TOOL_HOOK_EXECUTION_TIMEOUT_MS = 10 * 60 * 1000
 
@@ -4190,13 +4192,6 @@ export async function* executePermissionRequestHooks<ToolInput>(
     toolInputSummary,
   })
 }
-
-export type ConfigChangeSource =
-  | 'user_settings'
-  | 'project_settings'
-  | 'local_settings'
-  | 'policy_settings'
-  | 'skills'
 
 /**
  * Execute config change hooks when configuration files change during a session.

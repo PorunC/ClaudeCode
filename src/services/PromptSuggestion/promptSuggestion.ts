@@ -1,4 +1,5 @@
 import { getIsNonInteractiveSession } from '../../bootstrap/state.js'
+import { getCurrentClaudeAiLimits } from '../../application/rateLimits/state.js'
 import type { AppState } from '../../state/AppStateStore.js'
 import type { Message } from '../../types/message.js'
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js'
@@ -23,7 +24,6 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
-import { currentLimits } from '../claudeAiLimits.js'
 import { isSpeculationEnabled, startSpeculation } from './speculation.js'
 
 let currentAbortController: AbortController | null = null
@@ -112,7 +112,7 @@ export function getSuggestionSuppressReason(appState: AppState): string | null {
   if (appState.toolPermissionContext.mode === 'plan') return 'plan_mode'
   if (
     process.env.USER_TYPE === 'external' &&
-    currentLimits.status !== 'allowed'
+    getCurrentClaudeAiLimits().status !== 'allowed'
   )
     return 'rate_limit'
   return null

@@ -1,6 +1,20 @@
 import { APIError } from '@anthropic-ai/sdk'
 import type { MessageParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import isEqual from 'lodash-es/isEqual.js'
+import {
+  type ClaudeAILimits,
+  currentLimits,
+  type OverageDisabledReason,
+  publishClaudeAiLimits,
+  type RateLimitType,
+} from '../application/rateLimits/state.js'
+export {
+  type ClaudeAILimits,
+  currentLimits,
+  type OverageDisabledReason,
+  type RateLimitType,
+  statusListeners,
+} from '../application/rateLimits/state.js'
 import { getIsNonInteractiveSession } from '../bootstrap/state.js'
 import { isClaudeAISubscriber } from '../utils/auth.js'
 import { getModelBetas } from '../utils/betas.js'
@@ -23,17 +37,6 @@ export {
   getRateLimitWarning,
   getUsingOverageText,
 } from './rateLimitMessages.js'
-
-type QuotaStatus = 'allowed' | 'allowed_warning' | 'rejected'
-
-type RateLimitType =
-  | 'five_hour'
-  | 'seven_day'
-  | 'seven_day_opus'
-  | 'seven_day_sonnet'
-  | 'overage'
-
-export type { RateLimitType }
 
 type EarlyWarningThreshold = {
   utilization: number // 0-1 scale: trigger warning when usage >= this
@@ -102,46 +105,6 @@ function computeTimeProgress(resetsAt: number, windowSeconds: number): number {
   return Math.max(0, Math.min(1, elapsed / windowSeconds))
 }
 
-// Reason why overage is disabled/rejected
-// These values come from the API's unified limiter
-export type OverageDisabledReason =
-  | 'overage_not_provisioned' // Overage is not provisioned for this org or seat tier
-  | 'org_level_disabled' // Organization doesn't have overage enabled
-  | 'org_level_disabled_until' // Organization overage temporarily disabled
-  | 'out_of_credits' // Organization has insufficient credits
-  | 'seat_tier_level_disabled' // Seat tier doesn't have overage enabled
-  | 'member_level_disabled' // Account specifically has overage disabled
-  | 'seat_tier_zero_credit_limit' // Seat tier has a zero credit limit
-  | 'group_zero_credit_limit' // Resolved group limit has a zero credit limit
-  | 'member_zero_credit_limit' // Account has a zero credit limit
-  | 'org_service_level_disabled' // Org service specifically has overage disabled
-  | 'org_service_zero_credit_limit' // Org service has a zero credit limit
-  | 'no_limits_configured' // No overage limits configured for account
-  | 'unknown' // Unknown reason, should not happen
-
-export type ClaudeAILimits = {
-  status: QuotaStatus
-  // unifiedRateLimitFallbackAvailable is currently used to warn users that set
-  // their model to Opus whenever they are about to run out of quota. It does
-  // not change the actual model that is used.
-  unifiedRateLimitFallbackAvailable: boolean
-  resetsAt?: number
-  rateLimitType?: RateLimitType
-  utilization?: number
-  overageStatus?: QuotaStatus
-  overageResetsAt?: number
-  overageDisabledReason?: OverageDisabledReason
-  isUsingOverage?: boolean
-  surpassedThreshold?: number
-}
-
-// Exported for testing only
-export let currentLimits: ClaudeAILimits = {
-  status: 'allowed',
-  unifiedRateLimitFallbackAvailable: false,
-  isUsingOverage: false,
-}
-
 /**
  * Raw per-window utilization from response headers, tracked on every API
  * response (unlike currentLimits.utilization which is only set when a warning
@@ -178,12 +141,8 @@ function extractRawUtilization(headers: globalThis.Headers): RawUtilization {
   return result
 }
 
-type StatusChangeListener = (limits: ClaudeAILimits) => void
-export const statusListeners: Set<StatusChangeListener> = new Set()
-
 export function emitStatusChange(limits: ClaudeAILimits) {
-  currentLimits = limits
-  statusListeners.forEach(listener => listener(limits))
+  publishClaudeAiLimits(limits)
   const hoursTillReset = Math.round(
     (limits.resetsAt ? limits.resetsAt - Date.now() / 1000 : 0) / (60 * 60),
   )

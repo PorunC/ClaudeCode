@@ -7,7 +7,7 @@
 
 import type { SubscriptionType } from '../services/oauth/types.js'
 import { setMockBillingAccessOverride } from '../infrastructure/billing/accessOverride.js'
-import type { OverageDisabledReason } from './claudeAiLimits.js'
+import type { OverageDisabledReason } from '../application/rateLimits/state.js'
 
 type MockHeaders = {
   'anthropic-ratelimit-unified-status'?:

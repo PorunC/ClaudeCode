@@ -262,9 +262,9 @@ import { createModelSwitchBreadcrumbs } from 'src/utils/messages.js'
 import { collectContextData } from 'src/commands/context/context-noninteractive.js'
 import { LOCAL_COMMAND_STDOUT_TAG } from 'src/constants/xml.js'
 import {
-  statusListeners,
   type ClaudeAILimits,
-} from 'src/services/claudeAiLimits.js'
+  subscribeClaudeAiLimits,
+} from 'src/application/rateLimits/state.js'
 import {
   getDefaultMainLoopModel,
   getMainLoopModel,
@@ -1149,7 +1149,7 @@ function runHeadlessStreaming(
       })
     }
   }
-  statusListeners.add(rateLimitListener)
+  const unsubscribeRateLimit = subscribeClaudeAiLimits(rateLimitListener)
 
   // Messages for internal tracking, directly mutated by ask(). These messages
   // include Assistant, User, Attachment, and Progress messages.
@@ -2686,7 +2686,7 @@ function runHeadlessStreaming(
         await finalizePendingAsyncHooks()
         unsubscribeSkillChanges()
         unsubscribeAuthStatus?.()
-        statusListeners.delete(rateLimitListener)
+        unsubscribeRateLimit()
         output.done()
       }
     }
@@ -4146,7 +4146,7 @@ function runHeadlessStreaming(
       await finalizePendingAsyncHooks()
       unsubscribeSkillChanges()
       unsubscribeAuthStatus?.()
-      statusListeners.delete(rateLimitListener)
+      unsubscribeRateLimit()
       output.done()
     }
   })()

@@ -1,21 +1,17 @@
 import axios from 'axios';
 import chalk from 'chalk';
 import { randomUUID } from 'crypto';
-import React from 'react';
 import { getOriginalCwd, getSessionId } from 'src/bootstrap/state.js';
 import { checkGate_CACHED_OR_BLOCKING } from 'src/services/analytics/growthbook.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
 import { isPolicyAllowed } from 'src/services/policyLimits/index.js';
 import { z } from 'zod/v4';
-import { getTeleportErrors, TeleportError, type TeleportLocalErrorType } from '../components/TeleportError.js';
+import type { EnsureTeleportPrerequisites, TeleportLocalErrorType } from '../application/teleport/prerequisites.js';
 import { getOauthConfig } from '../constants/oauth.js';
 import type { SDKMessage } from '../entrypoints/agentSdkTypes.js';
-import type { Root } from '../ink.js';
-import { KeybindingSetup } from '../keybindings/KeybindingProviderSetup.js';
 import { queryHaiku } from '../services/api/claude.js';
 import { getSessionLogsViaOAuth, getTeleportEvents } from '../services/api/sessionIngress.js';
 import { getOrganizationUUID } from '../services/oauth/client.js';
-import { AppStateProvider } from '../state/AppState.js';
 import type { Message, SystemMessage } from '../types/message.js';
 import type { PermissionMode } from '../types/permissions.js';
 import { checkAndRefreshOAuthTokenIfNeeded, getClaudeAIOAuthTokens } from './auth.js';
@@ -503,47 +499,17 @@ export async function teleportResumeCodeSession(sessionId: string, onProgress?: 
 }
 
 /**
- * Helper function to handle teleport prerequisites (authentication and git state)
- * Shows TeleportError dialog rendered into the existing root if needed
- */
-async function handleTeleportPrerequisites(root: Root, errorsToIgnore?: Set<TeleportLocalErrorType>): Promise<void> {
-  const errors = await getTeleportErrors();
-  if (errors.size > 0) {
-    // Log teleport errors detected
-    logEvent('tengu_teleport_errors_detected', {
-      error_types: Array.from(errors).join(',') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      errors_ignored: Array.from(errorsToIgnore || []).join(',') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-    });
-
-    // Show TeleportError dialog for user interaction
-    await new Promise<void>(resolve => {
-      root.render(<AppStateProvider>
-          <KeybindingSetup>
-            <TeleportError errorsToIgnore={errorsToIgnore} onComplete={() => {
-            // Log when errors are resolved
-            logEvent('tengu_teleport_errors_resolved', {
-              error_types: Array.from(errors).join(',') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-            });
-            void resolve();
-          }} />
-          </KeybindingSetup>
-        </AppStateProvider>);
-    });
-  }
-}
-
-/**
  * Creates a remote Claude.ai session with error handling and UI feedback.
- * Shows prerequisite error dialog in the existing root if needed.
- * @param root The existing Ink root to render dialogs into
+ * Delegates prerequisite presentation to the composed interactive runtime.
+ * @param ensurePrerequisites Composed prerequisite detector and presenter
  * @param description The description/prompt for the new session (null for no initial prompt)
  * @param signal AbortSignal for cancellation
  * @param branchName Optional branch name for the remote session to use
  * @returns Promise<TeleportToRemoteResponse | null> The created session or null if creation fails
  */
-export async function teleportToRemoteWithErrorHandling(root: Root, description: string | null, signal: AbortSignal, branchName?: string): Promise<TeleportToRemoteResponse | null> {
+export async function teleportToRemoteWithErrorHandling(ensurePrerequisites: EnsureTeleportPrerequisites, description: string | null, signal: AbortSignal, branchName?: string): Promise<TeleportToRemoteResponse | null> {
   const errorsToIgnore = new Set<TeleportLocalErrorType>(['needsGitStash']);
-  await handleTeleportPrerequisites(root, errorsToIgnore);
+  await ensurePrerequisites(errorsToIgnore);
   return teleportToRemote({
     initialMessage: description,
     signal,

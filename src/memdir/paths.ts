@@ -1,11 +1,7 @@
 import memoize from 'lodash-es/memoize.js'
 import { homedir } from 'os'
 import { isAbsolute, join, normalize, sep } from 'path'
-import {
-  getIsNonInteractiveSession,
-  getProjectRoot,
-} from '../bootstrap/state.js'
-import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
+import { getProjectRoot } from '../bootstrap/state.js'
 import {
   getClaudeConfigHomeDir,
   isEnvDefinedFalsy,
@@ -17,6 +13,8 @@ import {
   getInitialSettings,
   getSettingsForSource,
 } from '../utils/settings/settings.js'
+
+export { isExtractModeActive } from '../application/ports/memoryExtraction.js'
 
 /**
  * Whether auto-memory features are enabled (memdir, agent memory, past session search).
@@ -52,28 +50,6 @@ export function isAutoMemoryEnabled(): boolean {
     return settings.autoMemoryEnabled
   }
   return true
-}
-
-/**
- * Whether the extract-memories background agent will run this session.
- *
- * The main agent's prompt always has full save instructions regardless of
- * this gate — when the main agent writes memories, the background agent
- * skips that range (hasMemoryWritesSince in extractMemories.ts); when it
- * doesn't, the background agent catches anything missed.
- *
- * Callers must also gate on feature('EXTRACT_MEMORIES') — that check cannot
- * live inside this helper because feature() only tree-shakes when used
- * directly in an `if` condition.
- */
-export function isExtractModeActive(): boolean {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE('tengu_passport_quail', false)) {
-    return false
-  }
-  return (
-    !getIsNonInteractiveSession() ||
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_slate_thimble', false)
-  )
 }
 
 /**

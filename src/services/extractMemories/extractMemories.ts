@@ -15,6 +15,7 @@
 
 import { feature } from 'bun:bundle'
 import { basename } from 'path'
+import { isMemoryExtractionRolloutEnabled } from '../../application/ports/memoryExtraction.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
 import { ENTRYPOINT_NAME } from '../../memdir/memdir.js'
@@ -533,7 +534,7 @@ export function initExtractMemories(): void {
       return
     }
 
-    if (!getFeatureValue_CACHED_MAY_BE_STALE('tengu_passport_quail', false)) {
+    if (!isMemoryExtractionRolloutEnabled()) {
       if (process.env.USER_TYPE === 'ant' && !hasLoggedGateFailure) {
         hasLoggedGateFailure = true
         logEvent('tengu_extract_memories_gate_disabled', {})

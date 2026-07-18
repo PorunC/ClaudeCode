@@ -6,6 +6,7 @@ import memoize from 'lodash-es/memoize.js'
 import { getIsNonInteractiveSession } from 'src/bootstrap/state.js'
 import { setGrowthBookExposurePort } from '../application/ports/growthBookExposure.js'
 import { configureLineNumberFormatting } from '../bootstrap/fileFormatting.js'
+import { configureMemoryExtractionPolicy } from '../bootstrap/memoryExtraction.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
 import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
@@ -65,6 +66,7 @@ let telemetryInitialized = false
 export const init = memoize(async (): Promise<void> => {
   const initStartTime = Date.now()
   configureLineNumberFormatting()
+  configureMemoryExtractionPolicy()
   logForDiagnosticsNoPII('info', 'init_started')
   profileCheckpoint('init_function_start')
 

@@ -159,6 +159,8 @@ export type CompactProgressEvent =
 export type ToolUseContext = {
   options: {
     commands: Command[]
+    /** Optional command catalog adapter for attachment skill listings. */
+    getSkillToolCommands?: (cwd: string) => Promise<Command[]>
     debug: boolean
     mainLoopModel: string
     tools: Tools

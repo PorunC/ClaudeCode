@@ -79,7 +79,6 @@ import {
   getDefaultOpusModel,
 } from './model/model.js'
 import type { ReadResourceResult } from '@modelcontextprotocol/sdk/types.js'
-import { getSkillToolCommands, getMcpSkillCommands } from '../commands.js'
 import type { Command } from '../types/command.js'
 import uniqBy from 'lodash-es/uniqBy.js'
 import { getProjectRoot } from '../bootstrap/state.js'
@@ -2673,8 +2672,11 @@ async function getSkillListingAttachments(
   }
 
   const cwd = getProjectRoot()
-  const localCommands = await getSkillToolCommands(cwd)
-  const mcpSkills = getMcpSkillCommands(
+  const localCommands = await getSkillToolCommandsForContext(
+    toolUseContext,
+    cwd,
+  )
+  const mcpSkills = getMcpSkillCommandsForContext(
     toolUseContext.getAppState().mcp.commands,
   )
   let allCommands =
@@ -2748,6 +2750,41 @@ async function getSkillListingAttachments(
       isInitial,
     },
   ]
+}
+
+function getSkillToolCommandsForContext(
+  toolUseContext: ToolUseContext,
+  cwd: string,
+): Promise<Command[]> {
+  if (toolUseContext.options.getSkillToolCommands) {
+    return toolUseContext.options.getSkillToolCommands(cwd)
+  }
+
+  return Promise.resolve(
+    toolUseContext.options.commands.filter(
+      cmd =>
+        cmd.type === 'prompt' &&
+        !cmd.disableModelInvocation &&
+        cmd.source !== 'builtin' &&
+        (cmd.loadedFrom === 'bundled' ||
+          cmd.loadedFrom === 'skills' ||
+          cmd.loadedFrom === 'commands_DEPRECATED' ||
+          cmd.hasUserSpecifiedDescription ||
+          cmd.whenToUse),
+    ),
+  )
+}
+
+function getMcpSkillCommandsForContext(
+  mcpCommands: readonly Command[],
+): readonly Command[] {
+  if (!feature('MCP_SKILLS')) return []
+  return mcpCommands.filter(
+    cmd =>
+      cmd.type === 'prompt' &&
+      cmd.loadedFrom === 'mcp' &&
+      !cmd.disableModelInvocation,
+  )
 }
 
 // getSkillDiscoveryAttachment moved to skillSearch/prefetch.ts as

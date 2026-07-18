@@ -32,6 +32,7 @@ import { createFileStateCacheWithSizeLimit, mergeFileStateCaches, READ_FILE_STAT
 import { updateLastInteractionTime, getLastInteractionTime, getOriginalCwd, getProjectRoot, getSessionId, switchSession, setCostStateForRestore, getTurnHookDurationMs, getTurnHookCount, resetTurnHookDuration, getTurnToolDurationMs, getTurnToolCount, resetTurnToolDuration, getTurnClassifierDurationMs, getTurnClassifierCount, resetTurnClassifierDuration } from '../bootstrap/state.js';
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js';
 import { spawnTeammate } from '../bootstrap/teammateSpawning.js';
+import { stopTask } from '../bootstrap/taskStopping.js';
 import { createIt2SetupRequester } from '../presentation/teammate/requestIt2Setup.js';
 import { asSessionId, asAgentId } from '../types/ids.js';
 import { logForDebugging } from '../utils/debug.js';
@@ -2510,6 +2511,7 @@ export function REPL({
       setToolJSX,
       requestIt2Setup: createIt2SetupRequester(setToolJSX),
       spawnTeammate,
+      stopTask,
       addNotification,
       appendSystemMessage: msg => setMessages(prev => [...prev, msg]),
       sendOSNotification: opts => {

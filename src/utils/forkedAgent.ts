@@ -425,6 +425,7 @@ export function createSubagentContext(
     setInProgressToolUseIDs: () => {},
     toolExecutionMetrics: parentContext.toolExecutionMetrics,
     spawnTeammate: parentContext.spawnTeammate,
+    stopTask: parentContext.stopTask,
     setResponseLength: overrides?.shareSetResponseLength
       ? parentContext.setResponseLength
       : () => {},

@@ -12,6 +12,7 @@ import review from '../commands/review.js'
 import type { Command } from '../commands.js'
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
 import { spawnTeammate } from '../bootstrap/teammateSpawning.js'
+import { stopTask } from '../bootstrap/taskStopping.js'
 import {
   findToolByName,
   getEmptyToolPermissionContext,
@@ -131,6 +132,7 @@ export async function startMCPServer(
         readFileState: readFileStateCache,
         toolExecutionMetrics: createToolExecutionMetrics(),
         spawnTeammate,
+        stopTask,
         setInProgressToolUseIDs: () => {},
         setResponseLength: () => {},
         updateFileHistoryState: () => {},

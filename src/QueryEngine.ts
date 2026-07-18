@@ -8,6 +8,7 @@ import {
 } from 'src/bootstrap/state.js'
 import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
 import { spawnTeammate } from './bootstrap/teammateSpawning.js'
+import { stopTask } from './bootstrap/taskStopping.js'
 import type {
   PermissionMode,
   SDKCompactBoundaryMessage,
@@ -385,6 +386,7 @@ export class QueryEngine {
       setInProgressToolUseIDs: () => {},
       toolExecutionMetrics,
       spawnTeammate,
+      stopTask,
       setResponseLength: () => {},
       updateFileHistoryState: (
         updater: (prev: FileHistoryState) => FileHistoryState,
@@ -535,6 +537,7 @@ export class QueryEngine {
       setInProgressToolUseIDs: () => {},
       toolExecutionMetrics,
       spawnTeammate,
+      stopTask,
       setResponseLength: () => {},
       updateFileHistoryState: processUserInputContext.updateFileHistoryState,
       updateAttributionState: processUserInputContext.updateAttributionState,

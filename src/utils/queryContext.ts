@@ -12,6 +12,7 @@
 import type { Command } from '../commands.js'
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
 import { spawnTeammate } from '../bootstrap/teammateSpawning.js'
+import { stopTask } from '../bootstrap/taskStopping.js'
 import { getSystemPrompt } from '../constants/prompts.js'
 import { getSystemContext, getUserContext } from '../context.js'
 import type { MCPServerConnection } from '../services/mcp/types.js'
@@ -164,6 +165,7 @@ export async function buildSideQuestionFallbackParams({
     readFileState,
     toolExecutionMetrics: createToolExecutionMetrics(),
     spawnTeammate,
+    stopTask,
     getAppState,
     setAppState,
     messages: forkContextMessages,

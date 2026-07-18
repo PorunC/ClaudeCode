@@ -6,10 +6,7 @@ import {
 import { initializeAnalyticsGates } from '../services/analytics/sink.js'
 import { prefetchOfficialMcpUrls } from '../services/mcp/officialRegistry.js'
 import { getRelevantTips } from '../services/tips/tipRegistry.js'
-import {
-  prefetchAwsCredentialsAndBedRockInfoIfSafe,
-  prefetchGcpCredentialsIfSafe,
-} from '../utils/auth.js'
+import { prefetchGcpCredentialsIfSafe } from '../utils/auth.js'
 import { checkHasTrustDialogAccepted } from '../utils/config.js'
 import { getCwd } from '../utils/cwd.js'
 import { logForDiagnosticsNoPII } from '../utils/diagLogs.js'
@@ -20,6 +17,7 @@ import { settingsChangeDetector } from '../utils/settings/changeDetector.js'
 import { skillChangeDetector } from '../utils/skills/skillChangeDetector.js'
 import { initUser } from '../utils/user.js'
 import { getIsNonInteractiveSession } from './state.js'
+import { prefetchBedrockIfSafe } from './bedrockPrefetch.js'
 
 function prefetchSystemContextIfSafe(): void {
   if (getIsNonInteractiveSession()) {
@@ -47,7 +45,7 @@ const dependencies: DeferredPrefetchDependencies = {
   shouldPrefetchBedrock: () =>
     isEnvTruthy(process.env.CLAUDE_CODE_USE_BEDROCK) &&
     !isEnvTruthy(process.env.CLAUDE_CODE_SKIP_BEDROCK_AUTH),
-  prefetchBedrock: prefetchAwsCredentialsAndBedRockInfoIfSafe,
+  prefetchBedrock: prefetchBedrockIfSafe,
   shouldPrefetchVertex: () =>
     isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) &&
     !isEnvTruthy(process.env.CLAUDE_CODE_SKIP_VERTEX_AUTH),

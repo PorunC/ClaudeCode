@@ -2,6 +2,10 @@ import { feature } from 'bun:bundle'
 import { APIUserAbortError } from '@anthropic-ai/sdk'
 import type { z } from 'zod/v4'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
+import type {
+  CommandPrefixResult,
+  CommandSubcommandPrefixExtractor,
+} from '../../application/ports/commandPrefix.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -18,11 +22,9 @@ import {
   type SimpleCommand,
 } from '../../utils/bash/ast.js'
 import {
-  type CommandPrefixResult,
   extractOutputRedirections,
-  getCommandSubcommandPrefix,
   splitCommand_DEPRECATED,
-} from '../../utils/bash/commands.js'
+} from '../../infrastructure/shell/bashCommandParsing.js'
 import { parseCommandRaw } from '../../utils/bash/parser.js'
 import { tryParseShellCommand } from '../../utils/bash/shellQuote.js'
 import { getCwd } from '../../utils/cwd.js'
@@ -192,7 +194,7 @@ export function getSimpleCommandPrefix(command: string): string | null {
 // `env` is NOT in SAFE_WRAPPER_PATTERNS, so `env bash -c "evil"` survives
 // stripSafeWrappers unchanged and hits the startsWith("env ") check at
 // the prefix-rule matcher. Shell list mirrors DANGEROUS_SHELL_PREFIXES in
-// src/utils/shell/prefix.ts which guarded the old Haiku extractor.
+// commandPrefixExtractor.ts, which guards the API-backed extractor.
 const BARE_SHELL_PREFIXES = new Set([
   'sh',
   'bash',
@@ -1663,7 +1665,7 @@ export async function executeAsyncClassifierCheck(
 export async function bashToolHasPermission(
   input: z.infer<typeof BashTool.inputSchema>,
   context: ToolUseContext,
-  getCommandSubcommandPrefixFn = getCommandSubcommandPrefix,
+  getCommandSubcommandPrefixFn?: CommandSubcommandPrefixExtractor,
 ): Promise<PermissionResult> {
   let appState = context.getAppState()
 
@@ -1934,7 +1936,10 @@ export async function bashToolHasPermission(
         // and lets the user edit it. Still call the injected function
         // when tests override it.
         let suggestions: PermissionUpdate[]
-        if (getCommandSubcommandPrefixFn === getCommandSubcommandPrefix) {
+        if (
+          !getCommandSubcommandPrefixFn ||
+          getCommandSubcommandPrefixFn.usesLocalPermissionSuggestions
+        ) {
           suggestions = suggestionForExactCommand(input.command)
         } else {
           const commandPrefixResult = await getCommandSubcommandPrefixFn(
@@ -2388,9 +2393,12 @@ export async function bashToolHasPermission(
   // Skip the Haiku call — the UI computes the prefix locally and
   // lets the user edit it. Still call when a custom fn is injected (tests).
   let commandSubcommandPrefix: Awaited<
-    ReturnType<typeof getCommandSubcommandPrefixFn>
+    ReturnType<CommandSubcommandPrefixExtractor>
   > = null
-  if (getCommandSubcommandPrefixFn !== getCommandSubcommandPrefix) {
+  if (
+    getCommandSubcommandPrefixFn &&
+    !getCommandSubcommandPrefixFn.usesLocalPermissionSuggestions
+  ) {
     commandSubcommandPrefix = await getCommandSubcommandPrefixFn(
       input.command,
       context.abortController.signal,

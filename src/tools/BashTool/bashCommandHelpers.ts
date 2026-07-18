@@ -2,7 +2,7 @@ import type { z } from 'zod/v4'
 import {
   isUnsafeCompoundCommand_DEPRECATED,
   splitCommand_DEPRECATED,
-} from '../../utils/bash/commands.js'
+} from '../../infrastructure/shell/bashCommandParsing.js'
 import {
   buildParsedCommandFromRoot,
   type IParsedCommand,

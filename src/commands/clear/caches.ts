@@ -3,6 +3,7 @@
  * This module is imported at startup by main.tsx, so keep imports minimal.
  */
 import { feature } from 'bun:bundle'
+import { clearCommandPrefixCaches } from '../../bootstrap/bashCommandPrefix.js'
 import {
   clearInvokedSkills,
   setLastEmittedDate,
@@ -25,7 +26,6 @@ import { resetAllLSPDiagnosticState } from '../../services/lsp/LSPDiagnosticRegi
 import { clearTrackedMagicDocs } from '../../services/MagicDocs/magicDocs.js'
 import { clearDynamicSkills } from '../../skills/loadSkillsDir.js'
 import { resetSentSkillNames } from '../../utils/attachments.js'
-import { clearCommandPrefixCaches } from '../../utils/bash/commands.js'
 import { resetGetMemoryFilesCache } from '../../utils/claudemd.js'
 import { clearRepositoryCaches } from '../../utils/detectRepository.js'
 import { clearResolveGitDirCache } from '../../utils/git/gitFilesystem.js'

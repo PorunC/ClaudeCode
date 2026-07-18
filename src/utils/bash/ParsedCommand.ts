@@ -2,7 +2,7 @@ import memoize from 'lodash-es/memoize.js'
 import {
   extractOutputRedirections,
   splitCommandWithOperators,
-} from './commands.js'
+} from '../../infrastructure/shell/bashCommandParsing.js'
 import type { Node } from './parser.js'
 import {
   analyzeCommand,

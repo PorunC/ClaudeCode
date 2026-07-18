@@ -1,5 +1,5 @@
 import { BASH_TOOL_NAME } from '../../../tools/BashTool/toolName.js';
-import { extractOutputRedirections } from '../../../utils/bash/commands.js';
+import { extractOutputRedirections } from '../../../infrastructure/shell/bashCommandParsing.js';
 import { isClassifierPermissionsEnabled } from '../../../utils/permissions/bashClassifier.js';
 import type { PermissionDecisionReason } from '../../../utils/permissions/PermissionResult.js';
 import type { PermissionUpdate } from '../../../utils/permissions/PermissionUpdateSchema.js';

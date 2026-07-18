@@ -10,6 +10,7 @@ import {
   CLAUDE_AI_OAUTH_SCOPES,
   getOauthConfig,
 } from '../../constants/oauth.js'
+import { getOauthProfileFromOauthToken } from '../../infrastructure/auth/oauthProfileClient.js'
 import {
   checkAndRefreshOAuthTokenIfNeeded,
   getClaudeAIOAuthTokens,
@@ -20,7 +21,6 @@ import {
 import type { AccountInfo } from '../../utils/config.js'
 import { getGlobalConfig, saveGlobalConfig } from '../../utils/config.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { getOauthProfileFromOauthToken } from './getOauthProfile.js'
 import type {
   BillingType,
   OAuthProfileResponse,

@@ -14,6 +14,7 @@ import {
   getIsNonInteractiveSession,
   preferThirdPartyAuthentication,
 } from '../bootstrap/state.js'
+import { getOauthProfileFromOauthToken } from '../infrastructure/auth/oauthProfileClient.js'
 import { clearBetaHeaderCaches } from '../infrastructure/cache/betaHeaders.js'
 import {
   getMockSubscriptionType,
@@ -24,7 +25,6 @@ import {
   refreshOAuthToken,
   shouldUseClaudeAIAuth,
 } from '../services/oauth/client.js'
-import { getOauthProfileFromOauthToken } from '../services/oauth/getOauthProfile.js'
 import type { OAuthTokens, SubscriptionType } from '../services/oauth/types.js'
 import {
   getApiKeyFromFileDescriptor,

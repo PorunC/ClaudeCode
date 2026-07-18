@@ -4,6 +4,9 @@ import type { OAuthProfileResponse } from 'src/services/oauth/types.js'
 import { getAnthropicApiKey } from 'src/utils/auth.js'
 import { getGlobalConfig } from 'src/utils/config.js'
 import { logError } from 'src/utils/log.js'
+
+export { getOauthProfileFromOauthToken } from '../../infrastructure/auth/oauthProfileClient.js'
+
 export async function getOauthProfileFromApiKey(): Promise<
   OAuthProfileResponse | undefined
 > {
@@ -25,24 +28,6 @@ export async function getOauthProfileFromApiKey(): Promise<
       },
       params: {
         account_uuid: accountUuid,
-      },
-      timeout: 10000,
-    })
-    return response.data
-  } catch (error) {
-    logError(error as Error)
-  }
-}
-
-export async function getOauthProfileFromOauthToken(
-  accessToken: string,
-): Promise<OAuthProfileResponse | undefined> {
-  const endpoint = `${getOauthConfig().BASE_API_URL}/api/oauth/profile`
-  try {
-    const response = await axios.get<OAuthProfileResponse>(endpoint, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
       },
       timeout: 10000,
     })

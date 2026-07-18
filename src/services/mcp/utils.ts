@@ -13,6 +13,19 @@ import {
   hasSkipDangerousModePermissionPrompt,
 } from '../../utils/settings/settings.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
+import {
+  commandBelongsToServer,
+  excludeCommandsByServer,
+  excludeResourcesByServer,
+  excludeToolsByServer,
+  filterCommandsByServer,
+  filterMcpPromptsByServer,
+  filterResourcesByServer,
+  filterToolsByServer,
+  isMcpCommand,
+  isMcpTool,
+  isToolFromMcpServer,
+} from '../../shared/mcp/filters.js'
 import { getEnterpriseMcpFilePath, getMcpConfigByName } from './config.js'
 import { mcpInfoFromString } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
@@ -29,123 +42,19 @@ import {
   type ServerResource,
 } from './types.js'
 
-/**
- * Filters tools by MCP server name
- *
- * @param tools Array of tools to filter
- * @param serverName Name of the MCP server
- * @returns Tools belonging to the specified server
- */
-export function filterToolsByServer(tools: Tool[], serverName: string): Tool[] {
-  const prefix = `mcp__${normalizeNameForMCP(serverName)}__`
-  return tools.filter(tool => tool.name?.startsWith(prefix))
-}
-
-/**
- * True when a command belongs to the given MCP server.
- *
- * MCP **prompts** are named `mcp__<server>__<prompt>` (wire-format constraint);
- * MCP **skills** are named `<server>:<skill>` (matching plugin/nested-dir skill
- * naming). Both live in `mcp.commands`, so cleanup and filtering must match
- * either shape.
- */
-export function commandBelongsToServer(
-  command: Command,
-  serverName: string,
-): boolean {
-  const normalized = normalizeNameForMCP(serverName)
-  const name = command.name
-  if (!name) return false
-  return (
-    name.startsWith(`mcp__${normalized}__`) || name.startsWith(`${normalized}:`)
-  )
-}
-
-/**
- * Filters commands by MCP server name
- * @param commands Array of commands to filter
- * @param serverName Name of the MCP server
- * @returns Commands belonging to the specified server
- */
-export function filterCommandsByServer(
-  commands: Command[],
-  serverName: string,
-): Command[] {
-  return commands.filter(c => commandBelongsToServer(c, serverName))
-}
-
-/**
- * Filters MCP **prompts** (not skills) by server. Used by the `/mcp` menu
- * capabilities display — skills are a separate feature shown in `/skills`,
- * so they mustn't inflate the "prompts" capability badge.
- *
- * The distinguisher is `loadedFrom === 'mcp'`: MCP skills set it, MCP
- * prompts don't (they use `isMcp: true` instead).
- */
-export function filterMcpPromptsByServer(
-  commands: Command[],
-  serverName: string,
-): Command[] {
-  return commands.filter(
-    c =>
-      commandBelongsToServer(c, serverName) &&
-      !(c.type === 'prompt' && c.loadedFrom === 'mcp'),
-  )
-}
-
-/**
- * Filters resources by MCP server name
- * @param resources Array of resources to filter
- * @param serverName Name of the MCP server
- * @returns Resources belonging to the specified server
- */
-export function filterResourcesByServer(
-  resources: ServerResource[],
-  serverName: string,
-): ServerResource[] {
-  return resources.filter(resource => resource.server === serverName)
-}
-
-/**
- * Removes tools belonging to a specific MCP server
- * @param tools Array of tools
- * @param serverName Name of the MCP server to exclude
- * @returns Tools not belonging to the specified server
- */
-export function excludeToolsByServer(
-  tools: Tool[],
-  serverName: string,
-): Tool[] {
-  const prefix = `mcp__${normalizeNameForMCP(serverName)}__`
-  return tools.filter(tool => !tool.name?.startsWith(prefix))
-}
-
-/**
- * Removes commands belonging to a specific MCP server
- * @param commands Array of commands
- * @param serverName Name of the MCP server to exclude
- * @returns Commands not belonging to the specified server
- */
-export function excludeCommandsByServer(
-  commands: Command[],
-  serverName: string,
-): Command[] {
-  return commands.filter(c => !commandBelongsToServer(c, serverName))
-}
-
-/**
- * Removes resources belonging to a specific MCP server
- * @param resources Map of server resources
- * @param serverName Name of the MCP server to exclude
- * @returns Resources map without the specified server
- */
-export function excludeResourcesByServer(
-  resources: Record<string, ServerResource[]>,
-  serverName: string,
-): Record<string, ServerResource[]> {
-  const result = { ...resources }
-  delete result[serverName]
-  return result
+// Keep the legacy service import path stable while the pure rules live in Shared.
+export {
+  commandBelongsToServer,
+  excludeCommandsByServer,
+  excludeResourcesByServer,
+  excludeToolsByServer,
+  filterCommandsByServer,
+  filterMcpPromptsByServer,
+  filterResourcesByServer,
+  filterToolsByServer,
+  isMcpCommand,
+  isMcpTool,
+  isToolFromMcpServer,
 }
 
 /**
@@ -221,38 +130,6 @@ export function excludeStalePluginClients(
     resources,
     stale,
   }
-}
-
-/**
- * Checks if a tool name belongs to a specific MCP server
- * @param toolName The tool name to check
- * @param serverName The server name to match against
- * @returns True if the tool belongs to the specified server
- */
-export function isToolFromMcpServer(
-  toolName: string,
-  serverName: string,
-): boolean {
-  const info = mcpInfoFromString(toolName)
-  return info?.serverName === serverName
-}
-
-/**
- * Checks if a tool belongs to any MCP server
- * @param tool The tool to check
- * @returns True if the tool is from an MCP server
- */
-export function isMcpTool(tool: Tool): boolean {
-  return tool.name?.startsWith('mcp__') || tool.isMcp === true
-}
-
-/**
- * Checks if a command belongs to any MCP server
- * @param command The command to check
- * @returns True if the command is from an MCP server
- */
-export function isMcpCommand(command: Command): boolean {
-  return command.name?.startsWith('mcp__') || command.isMcp === true
 }
 
 /**

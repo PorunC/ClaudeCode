@@ -9,6 +9,7 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
+import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
   extractMcpToolDetails,
   extractSkillName,
@@ -117,7 +118,6 @@ import type { MCPServerConnection } from '../../services/mcp/types.js'
 import {
   getLoggingSafeMcpBaseUrl,
   getMcpServerScopeFromToolName,
-  isMcpTool,
 } from '../../services/mcp/utils.js'
 import {
   resolveHookPermissionDecision,

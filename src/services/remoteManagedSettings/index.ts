@@ -33,10 +33,10 @@ import { sleep } from '../../utils/sleep.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import { getClaudeCodeUserAgent } from '../../utils/userAgent.js'
 import { getRetryDelay } from '../../shared/retry/backoff.js'
-import {
-  checkManagedSettingsSecurity,
-  handleSecurityCheckResult,
-} from './securityCheck.jsx'
+import type {
+  ManagedSettingsSecurityCheck,
+  SecurityCheckResult,
+} from '../../application/remoteManagedSettings/security.js'
 import { isRemoteManagedSettingsEligible, resetSyncCache } from './syncCache.js'
 import {
   getRemoteManagedSettingsSyncFromCache,
@@ -60,6 +60,17 @@ let pollingIntervalId: ReturnType<typeof setInterval> | null = null
 // This allows other systems to wait for remote settings before initializing
 let loadingCompletePromise: Promise<void> | null = null
 let loadingCompleteResolve: (() => void) | null = null
+
+/** Runtime ports supplied by Bootstrap; the default preserves the .jsx shim contract. */
+export type RemoteManagedSettingsSecurity = {
+  check: ManagedSettingsSecurityCheck
+  onRejected(): void
+}
+
+const legacySecurity: RemoteManagedSettingsSecurity = {
+  check: async (): Promise<SecurityCheckResult> => 'rejected',
+  onRejected: () => {},
+}
 
 // Timeout for the loading promise to prevent deadlocks if loadRemoteManagedSettings() is never called
 // (e.g., in Agent SDK tests that don't go through main.tsx)
@@ -412,7 +423,9 @@ export async function clearRemoteManagedSettingsCache(): Promise<void> {
  * Internal function that handles the full load/fetch logic
  * Fails open - returns null if fetch fails and no cache exists
  */
-async function fetchAndLoadRemoteManagedSettings(): Promise<SettingsJson | null> {
+async function fetchAndLoadRemoteManagedSettings(
+  security: RemoteManagedSettingsSecurity,
+): Promise<SettingsJson | null> {
   if (!isRemoteManagedSettingsEligible()) {
     return null
   }
@@ -455,11 +468,12 @@ async function fetchAndLoadRemoteManagedSettings(): Promise<SettingsJson | null>
 
     if (hasContent) {
       // Check for dangerous settings changes before applying
-      const securityResult = await checkManagedSettingsSecurity(
+      const securityResult = await security.check(
         cachedSettings,
         newSettings,
       )
-      if (!handleSecurityCheckResult(securityResult)) {
+      if (securityResult === 'rejected') {
+        security.onRejected()
         // User rejected - don't apply settings, return cached or null
         logForDebugging(
           'Remote settings: User rejected new settings, using cached settings',
@@ -511,7 +525,9 @@ async function fetchAndLoadRemoteManagedSettings(): Promise<SettingsJson | null>
  * waitForRemoteManagedSettingsToLoad() to ensure they don't initialize
  * until remote settings have been fetched.
  */
-export async function loadRemoteManagedSettings(): Promise<void> {
+export async function loadRemoteManagedSettings(
+  security: RemoteManagedSettingsSecurity = legacySecurity,
+): Promise<void> {
   // Set up the promise for other systems to wait on
   // Only if the user is eligible for remote settings AND promise not already set up
   // (initializeRemoteManagedSettingsLoadingPromise may have been called earlier)
@@ -532,11 +548,11 @@ export async function loadRemoteManagedSettings(): Promise<void> {
   }
 
   try {
-    const settings = await fetchAndLoadRemoteManagedSettings()
+    const settings = await fetchAndLoadRemoteManagedSettings(security)
 
     // Start background polling to pick up settings changes mid-session
     if (isRemoteManagedSettingsEligible()) {
-      startBackgroundPolling()
+      startBackgroundPolling(security)
     }
 
     // Trigger hot-reload if settings were loaded (new or from cache).
@@ -559,7 +575,9 @@ export async function loadRemoteManagedSettings(): Promise<void> {
  * This is used when login/logout occurs
  * Fails open - if fetch fails, continues without remote settings
  */
-export async function refreshRemoteManagedSettings(): Promise<void> {
+export async function refreshRemoteManagedSettings(
+  security: RemoteManagedSettingsSecurity = legacySecurity,
+): Promise<void> {
   // Clear caches first
   await clearRemoteManagedSettingsCache()
 
@@ -570,7 +588,7 @@ export async function refreshRemoteManagedSettings(): Promise<void> {
   }
 
   // Try to load new settings (fails open if fetch fails)
-  await fetchAndLoadRemoteManagedSettings()
+  await fetchAndLoadRemoteManagedSettings(security)
   logForDebugging('Remote settings: Refreshed after auth change')
 
   // Notify listeners. notifyChange resets the settings cache internally;
@@ -581,7 +599,9 @@ export async function refreshRemoteManagedSettings(): Promise<void> {
 /**
  * Background polling callback - fetches settings and triggers hot-reload if changed
  */
-async function pollRemoteSettings(): Promise<void> {
+async function pollRemoteSettings(
+  security: RemoteManagedSettingsSecurity,
+): Promise<void> {
   if (!isRemoteManagedSettingsEligible()) {
     return
   }
@@ -591,7 +611,7 @@ async function pollRemoteSettings(): Promise<void> {
   const previousSettings = prevCache ? jsonStringify(prevCache) : null
 
   try {
-    await fetchAndLoadRemoteManagedSettings()
+    await fetchAndLoadRemoteManagedSettings(security)
 
     // Check if settings actually changed
     const newCache = getRemoteManagedSettingsSyncFromCache()
@@ -609,7 +629,9 @@ async function pollRemoteSettings(): Promise<void> {
  * Start background polling for remote settings
  * Polls every hour to pick up settings changes mid-session
  */
-export function startBackgroundPolling(): void {
+export function startBackgroundPolling(
+  security: RemoteManagedSettingsSecurity = legacySecurity,
+): void {
   if (pollingIntervalId !== null) {
     return
   }
@@ -619,7 +641,7 @@ export function startBackgroundPolling(): void {
   }
 
   pollingIntervalId = setInterval(() => {
-    void pollRemoteSettings()
+    void pollRemoteSettings(security)
   }, POLLING_INTERVAL_MS)
   pollingIntervalId.unref()
 

@@ -21,7 +21,10 @@ import { CLI_SYSPROMPT_PREFIXES } from '../constants/system.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { Tool, ToolPermissionContext, Tools } from '../Tool.js'
 import { AGENT_TOOL_NAME } from '../tools/AgentTool/constants.js'
-import type { AgentDefinition } from '../tools/AgentTool/loadAgentsDir.js'
+import type {
+  AgentDefinition,
+  AgentDefinitionsResult,
+} from '../tools/AgentTool/loadAgentsDir.js'
 import { EXIT_PLAN_MODE_V2_TOOL_NAME } from '../tools/ExitPlanModeTool/constants.js'
 import type { Message } from '../types/message.js'
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
@@ -47,6 +50,8 @@ import { jsonStringify } from './slowOperations.js'
 import type { SystemPrompt } from './systemPromptType.js'
 import { getToolSchemaCache } from './toolSchemaCache.js'
 import { zodToJsonSchema } from './zodToJsonSchema.js'
+import { countToolDefinitionTokens as countToolDefinitions } from '../application/context/tokenCounting.js'
+import { countTokensWithFallback } from '../bootstrap/contextTokenCounting.js'
 
 export {
   normalizeToolInput,
@@ -251,6 +256,29 @@ export async function toolToAPISchema(
   // and will be serialized in the API request, even though they're not in the SDK's
   // BetaTool type definition. This is intentional for beta features.
   return schema as BetaTool
+}
+
+// This legacy API module remains the schema-count composition point until the
+// restored tool/command registry cycle can be split without adding an SCC node.
+export function countToolDefinitionTokens(
+  tools: Tools,
+  getToolPermissionContext: () => Promise<ToolPermissionContext>,
+  agentInfo: AgentDefinitionsResult | null,
+  model?: string,
+): Promise<number> {
+  return countToolDefinitions(
+    {
+      tools,
+      getToolPermissionContext,
+      agents: agentInfo?.activeAgents ?? [],
+      model,
+    },
+    {
+      projectToolSchema: toolToAPISchema,
+      countSchemas: schemas => countTokensWithFallback([], schemas),
+      logDebug: logForDebugging,
+    },
+  )
 }
 
 let loggedStrip = false

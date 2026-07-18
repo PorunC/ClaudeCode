@@ -12,10 +12,8 @@ import {
   isAutoCompactEnabled,
   MANUAL_COMPACT_BUFFER_TOKENS,
 } from '../services/compact/autoCompact.js'
-import {
-  countMessagesTokensWithAPI,
-  countTokensViaHaikuFallback,
-} from '../bootstrap/apiTokenCounting.js'
+import { countTokensWithFallback } from '../bootstrap/contextTokenCounting.js'
+import { removeToolTokenCountOverhead } from '../domain/tools/tokenCounting.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import { estimateSkillFrontmatterTokens } from '../skills/loadSkillsDir.js'
 import {
@@ -35,6 +33,7 @@ import {
   getLimitedSkillToolCommands,
   getSkillToolInfo as getSlashCommandInfo,
 } from '../tools/SkillTool/prompt.js'
+import { isDeferredTool } from '../tools/ToolSearchTool/prompt.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
@@ -44,13 +43,13 @@ import type {
   UserMessage,
 } from '../types/message.js'
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
-import { toolToAPISchema } from './api.js'
+import { countToolDefinitionTokens } from './api.js'
 import { filterInjectedMemoryFiles, getMemoryFiles } from './claudemd.js'
 import { getContextWindowForModel } from './context.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
 import { isEnvTruthy } from './envUtils.js'
-import { errorMessage, toError } from './errors.js'
+import { toError } from './errors.js'
 import { logError } from './log.js'
 import { normalizeMessagesForAPI } from './messages.js'
 import { getRuntimeMainLoopModel } from './model/model.js'
@@ -59,52 +58,13 @@ import { jsonStringify } from './slowOperations.js'
 import { buildEffectiveSystemPrompt } from './systemPrompt.js'
 import type { Theme } from './theme.js'
 import { getCurrentUsage } from './tokens.js'
+import { isToolSearchEnabled } from './toolSearch.js'
 
 const RESERVED_CATEGORY_NAME = 'Autocompact buffer'
 const MANUAL_COMPACT_BUFFER_NAME = 'Compact buffer'
 
-/**
- * Fixed token overhead added by the API when tools are present.
- * The API adds a tool prompt preamble (~500 tokens) once per API call when tools are present.
- * When we count tools individually via the token counting API, each call includes this overhead,
- * leading to N × overhead instead of 1 × overhead for N tools.
- * We subtract this overhead from per-tool counts to show accurate tool content sizes.
- */
-export const TOOL_TOKEN_COUNT_OVERHEAD = 500
-
-async function countTokensWithFallback(
-  messages: Anthropic.Beta.Messages.BetaMessageParam[],
-  tools: Anthropic.Beta.Messages.BetaToolUnion[],
-): Promise<number | null> {
-  try {
-    const result = await countMessagesTokensWithAPI(messages, tools)
-    if (result !== null) {
-      return result
-    }
-    logForDebugging(
-      `countTokensWithFallback: API returned null, trying haiku fallback (${tools.length} tools)`,
-    )
-  } catch (err) {
-    logForDebugging(`countTokensWithFallback: API failed: ${errorMessage(err)}`)
-    logError(err)
-  }
-
-  try {
-    const fallbackResult = await countTokensViaHaikuFallback(messages, tools)
-    if (fallbackResult === null) {
-      logForDebugging(
-        `countTokensWithFallback: haiku fallback also returned null (${tools.length} tools)`,
-      )
-    }
-    return fallbackResult
-  } catch (err) {
-    logForDebugging(
-      `countTokensWithFallback: haiku fallback failed: ${errorMessage(err)}`,
-    )
-    logError(err)
-    return null
-  }
-}
+export { countToolDefinitionTokens }
+export { TOOL_TOKEN_COUNT_OVERHEAD } from '../domain/tools/tokenCounting.js'
 
 interface ContextCategory {
   name: string
@@ -227,32 +187,6 @@ export interface ContextData {
     cache_creation_input_tokens: number
     cache_read_input_tokens: number
   } | null
-}
-
-export async function countToolDefinitionTokens(
-  tools: Tools,
-  getToolPermissionContext: () => Promise<ToolPermissionContext>,
-  agentInfo: AgentDefinitionsResult | null,
-  model?: string,
-): Promise<number> {
-  const toolSchemas = await Promise.all(
-    tools.map(tool =>
-      toolToAPISchema(tool, {
-        getToolPermissionContext,
-        tools,
-        agents: agentInfo?.activeAgents ?? [],
-        model,
-      }),
-    ),
-  )
-  const result = await countTokensWithFallback([], toolSchemas)
-  if (result === null || result === 0) {
-    const toolNames = tools.map(t => t.name).join(', ')
-    logForDebugging(
-      `countToolDefinitionTokens returned ${result} for ${tools.length} tools: ${toolNames.slice(0, 100)}${toolNames.length > 100 ? '...' : ''}`,
-    )
-  }
-  return result ?? 0
 }
 
 /** Extract a human-readable name from a system prompt section's content */
@@ -381,8 +315,6 @@ async function countBuiltInToolTokens(
   }
 
   // Check if tool search is enabled
-  const { isToolSearchEnabled } = await import('./toolSearch.js')
-  const { isDeferredTool } = await import('../tools/ToolSearchTool/prompt.js')
   const isDeferred = await isToolSearchEnabled(
     model ?? '',
     tools,
@@ -419,10 +351,7 @@ async function countBuiltInToolTokens(
         roughTokenCountEstimation(jsonStringify(t.inputSchema ?? {})),
       )
       const estimateTotal = estimates.reduce((s, e) => s + e, 0) || 1
-      const distributable = Math.max(
-        0,
-        alwaysLoadedTokens - TOOL_TOKEN_COUNT_OVERHEAD,
-      )
+      const distributable = removeToolTokenCountOverhead(alwaysLoadedTokens)
       systemToolDetails = toolsForBreakdown
         .map((t, i) => ({
           name: t.name,
@@ -472,10 +401,7 @@ async function countBuiltInToolTokens(
     )
 
     for (const [i, tool] of deferredBuiltinTools.entries()) {
-      const tokens = Math.max(
-        0,
-        (tokensByTool[i] || 0) - TOOL_TOKEN_COUNT_OVERHEAD,
-      )
+      const tokens = removeToolTokenCountOverhead(tokensByTool[i] || 0)
       const isLoaded = loadedToolNames.has(tool.name)
       deferredBuiltinDetails.push({
         name: tool.name,
@@ -633,10 +559,7 @@ export async function countMcpToolTokens(
     model,
   )
   // Subtract the single overhead since we made one bulk call
-  const totalTokens = Math.max(
-    0,
-    (totalTokensRaw || 0) - TOOL_TOKEN_COUNT_OVERHEAD,
-  )
+  const totalTokens = removeToolTokenCountOverhead(totalTokensRaw || 0)
 
   // Estimate per-tool proportions for display using local estimation.
   // Include name + description + input schema to match what toolToAPISchema
@@ -664,9 +587,6 @@ export async function countMcpToolTokens(
 
   // Check if tool search is enabled - if so, MCP tools are deferred
   // isToolSearchEnabled handles threshold calculation internally for TstAuto mode
-  const { isToolSearchEnabled } = await import('./toolSearch.js')
-  const { isDeferredTool } = await import('../tools/ToolSearchTool/prompt.js')
-
   const isDeferred = await isToolSearchEnabled(
     model,
     tools,

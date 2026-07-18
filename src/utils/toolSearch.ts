@@ -8,6 +8,7 @@
 
 import memoize from 'lodash-es/memoize.js'
 import { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
+import { removeToolTokenCountOverhead } from '../domain/tools/tokenCounting.js'
 export { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
@@ -27,10 +28,7 @@ import {
 } from '../tools/ToolSearchTool/prompt.js'
 import { TOOL_SEARCH_TOOL_NAME } from '../tools/ToolSearchTool/constants.js'
 import type { Message } from '../types/message.js'
-import {
-  countToolDefinitionTokens,
-  TOOL_TOKEN_COUNT_OVERHEAD,
-} from './analyzeContext.js'
+import { countToolDefinitionTokens } from './api.js'
 import { count } from './array.js'
 import { getMergedBetas } from './betas.js'
 import { getContextWindowForModel } from './context.js'
@@ -141,7 +139,7 @@ const getDeferredToolTokenCount = memoize(
         model,
       )
       if (total === 0) return null // API unavailable
-      return Math.max(0, total - TOOL_TOKEN_COUNT_OVERHEAD)
+      return removeToolTokenCountOverhead(total)
     } catch {
       return null // Fall back to char heuristic
     }

@@ -1,4 +1,4 @@
-import type { SessionId } from '../../types/ids.js'
+import type { SessionId } from '../../domain/conversation/ids.js'
 
 /** Immutable runtime inputs captured once for an application query. */
 export type QueryConfig = {

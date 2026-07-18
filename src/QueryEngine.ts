@@ -33,6 +33,7 @@ import type { CanUseToolFn } from './hooks/useCanUseTool.js'
 import { loadMemoryPrompt } from './memdir/memdir.js'
 import { hasAutoMemPathOverride } from './memdir/paths.js'
 import { query } from './query.js'
+import type { QueryDeps } from './application/ports/queryDeps.js'
 import { categorizeRetryableAPIError } from './services/api/errors.js'
 import type { MCPServerConnection } from './services/mcp/types.js'
 import type { AppState } from './state/AppState.js'
@@ -128,6 +129,8 @@ const snipProjection = feature('HISTORY_SNIP')
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 export type QueryEngineConfig = {
+  /** Optional application query dependencies; productionDeps remains the fallback. */
+  deps?: QueryDeps
   cwd: string
   tools: Tools
   commands: Command[]
@@ -683,6 +686,7 @@ export class QueryEngine {
       querySource: 'sdk',
       maxTurns,
       taskBudget,
+      deps: this.config.deps,
     })) {
       // Record assistant, user, and compact boundary messages
       if (

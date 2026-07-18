@@ -28,6 +28,7 @@ const ROOT = process.cwd()
 const BASELINE_PATH = join(ROOT, 'scripts', 'architecture-baseline.json')
 const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
+const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -36,11 +37,17 @@ const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['useSetAppState', 'appStateHooks.ts'],
   ['AppState', 'AppStateStore.ts'],
   ['AppStateStore', 'AppStateStore.ts'],
-  ['CompletionBoundary', 'AppStateStore.ts'],
+  ['CompletionBoundary', 'application/promptSuggestion/state.ts'],
   ['getDefaultAppState', 'AppStateStore.ts'],
-  ['IDLE_SPECULATION_STATE', 'AppStateStore.ts'],
-  ['SpeculationResult', 'AppStateStore.ts'],
-  ['SpeculationState', 'AppStateStore.ts'],
+  ['IDLE_SPECULATION_STATE', 'application/promptSuggestion/state.ts'],
+  ['SpeculationResult', 'application/promptSuggestion/state.ts'],
+  ['SpeculationState', 'application/promptSuggestion/state.ts'],
+])
+const APP_STATE_STORE_FACADE_EXPORT_OWNERS = new Map([
+  ['CompletionBoundary', 'application/promptSuggestion/state.ts'],
+  ['IDLE_SPECULATION_STATE', 'application/promptSuggestion/state.ts'],
+  ['SpeculationResult', 'application/promptSuggestion/state.ts'],
+  ['SpeculationState', 'application/promptSuggestion/state.ts'],
 ])
 const LAYER_NAMES = new Set([
   'bootstrap',
@@ -231,13 +238,21 @@ async function buildGraph(): Promise<{
     const source = await Bun.file(join(ROOT, importer)).text()
     for (const imported of findNamedImports(source)) {
       const target = resolveLocalImport(importer, imported.specifier, sourceSet)
-      const dedicatedImports = imported.names.flatMap(name => {
-        const owner = APP_STATE_FACADE_EXPORT_OWNERS.get(name)
-        return owner ? [`${name} -> ${owner}`] : []
-      })
-      if (target === APP_STATE_FACADE && dedicatedImports.length > 0) {
+      const exportOwners =
+        target === APP_STATE_FACADE
+          ? APP_STATE_FACADE_EXPORT_OWNERS
+          : target === APP_STATE_STORE_FACADE
+            ? APP_STATE_STORE_FACADE_EXPORT_OWNERS
+            : null
+      const dedicatedImports = exportOwners
+        ? imported.names.flatMap(name => {
+            const owner = exportOwners.get(name)
+            return owner ? [`${name} -> ${owner}`] : []
+          })
+        : []
+      if (target && exportOwners && dedicatedImports.length > 0) {
         legacyAppStateFacadeImports.push(
-          `${importer} imports ${dedicatedImports.join(', ')} from ${APP_STATE_FACADE}`,
+          `${importer} imports ${dedicatedImports.join(', ')} from ${target}`,
         )
       }
     }
@@ -337,7 +352,7 @@ if (layerViolations.length > 0) {
 
 if (legacyAppStateFacadeImports.length > 0) {
   throw new Error(
-    `AppState facade imports must use their owning modules:\n- ${legacyAppStateFacadeImports.join('\n- ')}`,
+    `AppState compatibility imports must use their owning modules:\n- ${legacyAppStateFacadeImports.join('\n- ')}`,
   )
 }
 

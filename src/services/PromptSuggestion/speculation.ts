@@ -2,14 +2,13 @@ import { randomUUID } from 'crypto'
 import { rm } from 'fs'
 import { appendFile, copyFile, mkdir } from 'fs/promises'
 import { dirname, isAbsolute, join, relative } from 'path'
-import { getCwdState } from '../../bootstrap/state.js'
-import type { CompletionBoundary } from '../../state/AppStateStore.js'
 import {
-  type AppState,
+  type CompletionBoundary,
   IDLE_SPECULATION_STATE,
   type SpeculationResult,
   type SpeculationState,
-} from '../../state/AppStateStore.js'
+} from '../../application/promptSuggestion/state.js'
+import { getCwdState } from '../../bootstrap/state.js'
 import { commandHasAnyCd } from '../../tools/BashTool/bashPermissions.js'
 import { checkReadOnlyConstraints } from '../../tools/BashTool/readOnlyValidation.js'
 import type { SpeculationAcceptMessage } from '../../types/logs.js'
@@ -402,7 +401,7 @@ async function generatePipelinedSuggestion(
 export async function startSpeculation(
   suggestionText: string,
   context: REPLHookContext,
-  setAppState: (f: (prev: AppState) => AppState) => void,
+  setAppState: SetAppState,
   isPipelined = false,
   cacheSafeParams?: CacheSafeParams,
 ): Promise<void> {
@@ -716,7 +715,7 @@ export async function startSpeculation(
 
 export async function acceptSpeculation(
   state: SpeculationState,
-  setAppState: (f: (prev: AppState) => AppState) => void,
+  setAppState: SetAppState,
   cleanMessageCount: number,
 ): Promise<SpeculationResult | null> {
   if (state.status !== 'active') return null

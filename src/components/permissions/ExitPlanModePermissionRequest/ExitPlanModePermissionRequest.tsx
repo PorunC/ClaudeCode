@@ -8,6 +8,7 @@ import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanA
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
+import { rejectPlan } from '../../../bootstrap/planRejection.js';
 import { getSdkBetas, setHasExitedPlanMode, setNeedsAutoModeExitAttachment, setNeedsPlanModeExitAttachment } from '../../../bootstrap/state.js';
 import { launchUltraplan } from '../../../commands/ultraplan.js';
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
@@ -36,11 +37,9 @@ import { PermissionRuleExplanation } from '../PermissionRuleExplanation.js';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER') ? require('../../../utils/permissions/autoModeState.js') as typeof import('../../../utils/permissions/autoModeState.js') : null;
-import type { Base64ImageSource, ImageBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs';
 /* eslint-enable @typescript-eslint/no-require-imports */
 import type { PastedContent } from '../../../utils/config.js';
 import type { ImageDimensions } from '../../../utils/imageResizer.js';
-import { maybeResizeAndDownsampleImageBlock } from '../../../utils/imageResizer.js';
 import { cacheImagePath, storeImage } from '../../../utils/imageStore.js';
 type ResponseValue = 'yes-bypass-permissions' | 'yes-accept-edits' | 'yes-accept-edits-keep-context' | 'yes-default-keep-context' | 'yes-resume-auto-mode' | 'yes-auto-clear-context' | 'ultraplan' | 'no';
 
@@ -135,7 +134,6 @@ export function ExitPlanModePermissionRequest({
     });
   }, []);
   const imageAttachments = Object.values(pastedContents).filter(c => c.type === 'image');
-  const hasImages = imageAttachments.length > 0;
 
   // TODO: Delete the branch after moving to V2
   // Use tool name to detect V2 instead of checking input.plan, because PR #10394
@@ -349,36 +347,19 @@ export function ExitPlanModePermissionRequest({
 
     // Handle 'no' - stay in plan mode
     if (value === 'no') {
-      if (!trimmedFeedback && !hasImages) {
-        // No feedback yet - user is still on the input field
-        return;
-      }
-      logEvent('tengu_plan_exit', {
-        planLengthChars: currentPlan.length,
-        outcome: 'no' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-        planStructureVariant
+      await rejectPlan({
+        plan: currentPlan,
+        feedback: planFeedback,
+        planStructureVariant,
+        images: imageAttachments.map(image => ({
+          content: image.content,
+          mediaType: image.mediaType
+        })),
+        onDone,
+        onReject,
+        rejectToolUse: (feedback, imageBlocks) => toolUseConfirm.onReject(feedback, imageBlocks)
       });
-
-      // Convert pasted images to ImageBlockParam[] with resizing
-      let imageBlocks: ImageBlockParam[] | undefined;
-      if (hasImages) {
-        imageBlocks = await Promise.all(imageAttachments.map(async img => {
-          const block: ImageBlockParam = {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: (img.mediaType || 'image/png') as Base64ImageSource['media_type'],
-              data: img.content
-            }
-          };
-          const resized = await maybeResizeAndDownsampleImageBlock(block);
-          return resized.block;
-        }));
-      }
-      onDone();
-      onReject();
-      toolUseConfirm.onReject(trimmedFeedback || (hasImages ? '(See attached image)' : undefined), imageBlocks && imageBlocks.length > 0 ? imageBlocks : undefined);
+      return;
     }
   }
   const editor = getExternalEditor();

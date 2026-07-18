@@ -24,6 +24,7 @@ import type { AgentId } from 'src/types/ids.js'
 import { companionIntroText } from '../buddy/prompt.js'
 import {
   CANCEL_MESSAGE,
+  extractTextContent,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -35,6 +36,7 @@ import {
 } from '../domain/conversation/messageText.js'
 export {
   CANCEL_MESSAGE,
+  extractTextContent,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -2761,21 +2763,6 @@ export function textForResubmit(
     return { text: `${cmd} ${args}`, mode: 'prompt' }
   }
   return { text: stripIdeContextTags(content), mode: 'prompt' }
-}
-
-/**
- * Extract text from an array of content blocks, joining text blocks with the
- * given separator. Works with ContentBlock, ContentBlockParam, BetaContentBlock,
- * and their readonly/DeepImmutable variants via structural typing.
- */
-export function extractTextContent(
-  blocks: readonly { readonly type: string }[],
-  separator = '',
-): string {
-  return blocks
-    .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-    .map(b => b.text)
-    .join(separator)
 }
 
 export function getContentText(

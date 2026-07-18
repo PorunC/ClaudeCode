@@ -1,5 +1,6 @@
 import { feature } from 'bun:bundle'
 import { getInvokedSkillsForAgent } from '../../bootstrap/state.js'
+import { extractTextContent } from '../../domain/conversation/messageText.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -14,10 +15,7 @@ import { count } from '../array.js'
 import { getCwd } from '../cwd.js'
 import { toError } from '../errors.js'
 import { logError } from '../log.js'
-import {
-  createUserMessage,
-  extractTextContent,
-} from '../messages.js'
+import { createUserMessage } from '../messages.js'
 import { extractTag } from '../../shared/text/extractTag.js'
 import { getSmallFastModel } from '../model/model.js'
 import { jsonParse } from '../slowOperations.js'

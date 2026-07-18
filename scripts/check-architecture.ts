@@ -56,6 +56,7 @@ const APP_STATE_STORE_FACADE_EXPORT_OWNERS = new Map([
 ])
 const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['INTERRUPT_MESSAGE', 'domain/conversation/messageText.ts'],
   ['INTERRUPT_MESSAGE_FOR_TOOL_USE', 'domain/conversation/messageText.ts'],
   ['isEmptyMessageText', 'domain/conversation/messageText.ts'],

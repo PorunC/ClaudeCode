@@ -29,3 +29,19 @@ export function isEmptyMessageText(text: string): boolean {
     stripPromptXMLTags(text).trim() === '' || text.trim() === NO_CONTENT_MESSAGE
   )
 }
+
+/**
+ * Extract text from structurally typed content blocks without depending on an
+ * API SDK representation. Non-text blocks are intentionally ignored.
+ */
+export function extractTextContent(
+  blocks: readonly { readonly type: string }[],
+  separator = '',
+): string {
+  return blocks
+    .filter((block): block is { type: 'text'; text: string } =>
+      block.type === 'text',
+    )
+    .map(block => block.text)
+    .join(separator)
+}

@@ -130,10 +130,10 @@ import {
 import { logError } from './log.js'
 import { createCombinedAbortSignal } from './combinedAbortSignal.js'
 import type { PermissionResult } from './permissions/PermissionResult.js'
+import { extractTextContent } from '../domain/conversation/messageText.js'
 import { registerPendingAsyncHook } from './hooks/AsyncHookRegistry.js'
 import { enqueuePendingNotification } from './messageQueueManager.js'
 import {
-  extractTextContent,
   getLastAssistantMessage,
   wrapInSystemReminder,
 } from './messages.js'

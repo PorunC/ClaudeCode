@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { BoundedUUIDSet } from '../bridge/bridgeMessaging.js'
 import type { ToolUseConfirm } from '../components/permissions/PermissionRequest.js'
 import type { SpinnerMode } from '../components/Spinner/types.js'
+import { extractTextContent } from '../domain/conversation/messageText.js'
 import {
   type RemotePermissionResponse,
   type RemoteSessionConfig,
@@ -25,7 +26,6 @@ import { logForDebugging } from '../utils/debug.js'
 import { truncateToWidth } from '../utils/format.js'
 import {
   createSystemMessage,
-  extractTextContent,
   handleMessageFromStream,
   type StreamingToolUse,
 } from '../utils/messages.js'

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   CANCEL_MESSAGE,
+  extractTextContent,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -54,10 +55,25 @@ describe('conversation message text rules', () => {
     expect(isEmptyMessageText('visible')).toBe(false)
   })
 
+  test('extracts only text blocks with the requested separator', () => {
+    expect(
+      extractTextContent(
+        [
+          { type: 'text', text: 'first' },
+          { type: 'tool_use' },
+          { type: 'text', text: 'second' },
+        ],
+        '\n',
+      ),
+    ).toBe('first\nsecond')
+    expect(extractTextContent([{ type: 'image' }])).toBe('')
+  })
+
   test('keeps the legacy message facade exports identical', async () => {
     const legacy = await import('../../utils/messages.js')
 
     expect(legacy.CANCEL_MESSAGE).toBe(CANCEL_MESSAGE)
+    expect(legacy.extractTextContent).toBe(extractTextContent)
     expect(legacy.INTERRUPT_MESSAGE).toBe(INTERRUPT_MESSAGE)
     expect(legacy.INTERRUPT_MESSAGE_FOR_TOOL_USE).toBe(
       INTERRUPT_MESSAGE_FOR_TOOL_USE,

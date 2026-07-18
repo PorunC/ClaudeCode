@@ -108,6 +108,7 @@ import { getPewterLedgerVariant } from './planModeV2.js'
 import { jsonStringify } from './slowOperations.js'
 import {
   isCompactBoundaryMessage,
+  isToolReferenceBlock,
 } from '../domain/conversation/messageRules.js'
 import {
   selectNonOrphanedThinkingMessages,
@@ -260,10 +261,7 @@ function getTeammateMailbox(): typeof import('./teammateMailbox.js') {
   return require('./teammateMailbox.js')
 }
 
-import {
-  isToolReferenceBlock,
-  isToolSearchEnabledOptimistic,
-} from './toolSearch.js'
+import { isToolSearchEnabledOptimistic } from './toolSearch.js'
 
 const MEMORY_CORRECTION_HINT =
   "\n\nNote: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions."

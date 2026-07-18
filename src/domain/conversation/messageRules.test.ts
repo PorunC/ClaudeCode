@@ -12,6 +12,7 @@ import {
   isNotEmptyMessage,
   isSyntheticMessage,
   isThinkingMessage,
+  isToolReferenceBlock,
   isToolUseRequestMessage,
   isToolUseResultMessage,
 } from './messageRules.js'
@@ -178,6 +179,17 @@ describe('conversation message rules', () => {
     ).toBe(true)
   })
 
+  test('recognizes beta tool-reference blocks by protocol shape', () => {
+    expect(
+      isToolReferenceBlock({
+        type: 'tool_reference',
+        tool_name: 'mcp__server__tool',
+      }),
+    ).toBe(true)
+    expect(isToolReferenceBlock({ type: 'tool_result' })).toBe(false)
+    expect(isToolReferenceBlock(null)).toBe(false)
+  })
+
   test('recognizes thinking-only assistant messages', () => {
     expect(
       isThinkingMessage(
@@ -213,6 +225,7 @@ describe('conversation message rules', () => {
   test('preserves both legacy facade identities', async () => {
     const legacyMessages = await import('../../utils/messages.js')
     const legacyPredicates = await import('../../utils/messagePredicates.js')
+    const legacyToolSearch = await import('../../utils/toolSearch.js')
 
     expect(legacyMessages.isCompactBoundaryMessage).toBe(
       isCompactBoundaryMessage,
@@ -225,5 +238,6 @@ describe('conversation message rules', () => {
     )
     expect(legacyMessages.isToolUseResultMessage).toBe(isToolUseResultMessage)
     expect(legacyPredicates.isHumanTurn).toBe(isHumanTurn)
+    expect(legacyToolSearch.isToolReferenceBlock).toBe(isToolReferenceBlock)
   })
 })

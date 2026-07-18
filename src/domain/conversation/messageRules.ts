@@ -54,6 +54,23 @@ export type ToolUseResultMessage = NormalizedUserMessage & {
   message: { content: [ToolResultBlock] }
 }
 
+export type ToolReferenceBlock = {
+  type: 'tool_reference'
+  [key: string]: unknown
+}
+
+/** Recognize beta tool-reference blocks without depending on SDK beta types. */
+export function isToolReferenceBlock(
+  value: unknown,
+): value is ToolReferenceBlock {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    (value as { type: unknown }).type === 'tool_reference'
+  )
+}
+
 /** Return whether a message marks the start of a compacted conversation segment. */
 export function isCompactBoundaryMessage(
   message: Message | NormalizedMessage,

@@ -4,15 +4,7 @@ import type {
   Message,
   UserMessage,
 } from '../../types/message.js'
-
-function isToolReferenceBlock(value: unknown): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    (value as { type: unknown }).type === 'tool_reference'
-  )
-}
+import { isToolReferenceBlock } from '../../domain/conversation/messageRules.js'
 
 /** Move attachments to the API position associated with the following turn. */
 export function reorderAttachmentsForAPI(messages: Message[]): Message[] {

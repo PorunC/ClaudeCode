@@ -43,6 +43,7 @@ const TEAMMATE_LAYOUT_FACADE = 'src/utils/swarm/teammateLayoutManager.ts'
 const STOP_TASK_FACADE = 'src/tasks/stopTask.ts'
 const SHELL_FACADE = 'src/utils/Shell.ts'
 const RENAME_COMMAND_FACADE = 'src/commands/rename/rename.ts'
+const TOOL_SEARCH_UTIL_FACADE = 'src/utils/toolSearch.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -290,6 +291,9 @@ const SHELL_FACADE_EXPORT_OWNERS = new Map([['setCwd', 'utils/cwd.ts']])
 const RENAME_COMMAND_FACADE_EXPORT_OWNERS = new Map([
   ['call', 'compatibility/commands/rename.ts'],
 ])
+const TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS = new Map([
+  ['isToolReferenceBlock', 'domain/conversation/messageRules.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -306,6 +310,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [STOP_TASK_FACADE, STOP_TASK_FACADE_EXPORT_OWNERS],
   [SHELL_FACADE, SHELL_FACADE_EXPORT_OWNERS],
   [RENAME_COMMAND_FACADE, RENAME_COMMAND_FACADE_EXPORT_OWNERS],
+  [TOOL_SEARCH_UTIL_FACADE, TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

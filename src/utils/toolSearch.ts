@@ -7,6 +7,8 @@
  */
 
 import memoize from 'lodash-es/memoize.js'
+import { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
+export { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -470,19 +472,6 @@ export async function isToolSearchEnabled(
       logModeDecision(false, mode, 'standard_mode')
       return false
   }
-}
-
-/**
- * Check if an object is a tool_reference block.
- * tool_reference is a beta feature not in the SDK types, so we need runtime checks.
- */
-export function isToolReferenceBlock(obj: unknown): boolean {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    'type' in obj &&
-    (obj as { type: unknown }).type === 'tool_reference'
-  )
 }
 
 /**

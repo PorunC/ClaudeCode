@@ -49,10 +49,12 @@ import {
 } from '../api/overageCreditGrant.js'
 import { getCachedOverageCreditGrant } from '../../infrastructure/api/overageCreditGrant.js'
 import {
-  checkCachedPassesEligibility,
   formatCreditAmount,
-  getCachedReferrerReward,
 } from '../api/referral.js'
+import {
+  checkCachedPassesEligibility,
+  getCachedReferrerReward,
+} from '../../infrastructure/api/referral.js'
 import { getSessionsSinceLastShown } from './tipHistory.js'
 import type { Tip, TipContext } from './types.js'
 

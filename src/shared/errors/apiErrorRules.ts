@@ -31,3 +31,47 @@ export function isMediaSizeError(raw: string): boolean {
     /maximum of \d+ PDF pages/.test(raw)
   )
 }
+
+export type ContextOverflowErrorLike = {
+  status?: number
+  message?: string
+}
+
+export type MaxTokensContextOverflow = {
+  inputTokens: number
+  maxTokens: number
+  contextLimit: number
+}
+
+/** Parse token counts from the legacy max_tokens context overflow response. */
+export function parseMaxTokensContextOverflowError(
+  error: ContextOverflowErrorLike,
+): MaxTokensContextOverflow | undefined {
+  if (error.status !== 400 || !error.message) {
+    return undefined
+  }
+
+  if (
+    !error.message.includes(
+      'input length and `max_tokens` exceed context limit',
+    )
+  ) {
+    return undefined
+  }
+
+  const match = error.message.match(
+    /input length and `max_tokens` exceed context limit: (\d+) \+ (\d+) > (\d+)/,
+  )
+  if (!match || !match[1] || !match[2] || !match[3]) {
+    return undefined
+  }
+
+  const inputTokens = parseInt(match[1], 10)
+  const maxTokens = parseInt(match[2], 10)
+  const contextLimit = parseInt(match[3], 10)
+  if (isNaN(inputTokens) || isNaN(maxTokens) || isNaN(contextLimit)) {
+    return undefined
+  }
+
+  return { inputTokens, maxTokens, contextLimit }
+}

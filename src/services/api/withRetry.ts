@@ -47,9 +47,13 @@ import {
 import { REPEATED_529_ERROR_MESSAGE } from './errors.js'
 import { extractConnectionErrorDetails } from './errorUtils.js'
 import { getRetryDelay } from '../../shared/retry/backoff.js'
+import {
+  parseMaxTokensContextOverflowError,
+} from '../../shared/errors/apiErrorRules.js'
 
 // Keep retry policy exports available from the legacy API service path.
 export { BASE_DELAY_MS, getRetryDelay } from '../../shared/retry/backoff.js'
+export { parseMaxTokensContextOverflowError } from '../../shared/errors/apiErrorRules.js'
 
 const abortError = () => new APIUserAbortError()
 
@@ -528,53 +532,6 @@ function getRetryAfter(error: unknown): string | null {
       ((error as APIError).headers as Headers)?.get?.('retry-after')) ??
     null
   )
-}
-
-export function parseMaxTokensContextOverflowError(error: APIError):
-  | {
-      inputTokens: number
-      maxTokens: number
-      contextLimit: number
-    }
-  | undefined {
-  if (error.status !== 400 || !error.message) {
-    return undefined
-  }
-
-  if (
-    !error.message.includes(
-      'input length and `max_tokens` exceed context limit',
-    )
-  ) {
-    return undefined
-  }
-
-  // Example format: "input length and `max_tokens` exceed context limit: 188059 + 20000 > 200000"
-  const regex =
-    /input length and `max_tokens` exceed context limit: (\d+) \+ (\d+) > (\d+)/
-  const match = error.message.match(regex)
-
-  if (!match || match.length !== 4) {
-    return undefined
-  }
-
-  if (!match[1] || !match[2] || !match[3]) {
-    logError(
-      new Error(
-        'Unable to parse max_tokens from max_tokens exceed context limit error message',
-      ),
-    )
-    return undefined
-  }
-  const inputTokens = parseInt(match[1], 10)
-  const maxTokens = parseInt(match[2], 10)
-  const contextLimit = parseInt(match[3], 10)
-
-  if (isNaN(inputTokens) || isNaN(maxTokens) || isNaN(contextLimit)) {
-    return undefined
-  }
-
-  return { inputTokens, maxTokens, contextLimit }
 }
 
 // TODO: Replace with a response header check once the API adds a dedicated

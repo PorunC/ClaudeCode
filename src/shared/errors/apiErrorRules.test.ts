@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   API_ERROR_MESSAGE_PREFIX,
   isMediaSizeError,
+  parseMaxTokensContextOverflowError,
   parsePromptTooLongTokenCounts,
   PROMPT_TOO_LONG_ERROR_MESSAGE,
   startsWithApiErrorPrefix,
@@ -32,5 +33,18 @@ describe('API error text rules', () => {
     expect(isMediaSizeError('image exceeds maximum size')).toBe(true)
     expect(isMediaSizeError('maximum of 100 PDF pages')).toBe(true)
     expect(isMediaSizeError('authentication failed')).toBe(false)
+  })
+
+  test('parses legacy max_tokens context overflow responses', () => {
+    expect(
+      parseMaxTokensContextOverflowError({
+        status: 400,
+        message:
+          'input length and `max_tokens` exceed context limit: 188059 + 20000 > 200000',
+      }),
+    ).toEqual({ inputTokens: 188059, maxTokens: 20000, contextLimit: 200000 })
+    expect(
+      parseMaxTokensContextOverflowError({ status: 400, message: 'other' }),
+    ).toBeUndefined()
   })
 })

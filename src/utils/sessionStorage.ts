@@ -31,6 +31,10 @@ import {
   switchSession,
 } from '../bootstrap/state.js'
 import { isBuiltInCommandName } from '../application/ports/builtInCommandNames.js'
+import {
+  isSessionShuttingDown,
+  requestGracefulShutdown,
+} from '../application/ports/sessionShutdown.js'
 import { COMMAND_NAME_TAG, TICK_TAG } from '../constants/xml.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import * as sessionIngress from '../services/api/sessionIngress.js'
@@ -78,7 +82,6 @@ import { formatFileSize } from './format.js'
 import { getFsImplementation } from './fsOperations.js'
 import { getWorktreePaths } from './getWorktreePaths.js'
 import { getBranch } from './git.js'
-import { gracefulShutdownSync, isShuttingDown } from './gracefulShutdown.js'
 import { parseJSONL } from './json.js'
 import { logError } from './log.js'
 import { sanitizePath } from './path.js'
@@ -1301,7 +1304,7 @@ class Project {
   }
 
   private async persistToRemote(sessionId: UUID, entry: TranscriptMessage) {
-    if (isShuttingDown()) {
+    if (isSessionShuttingDown()) {
       return
     }
 
@@ -1339,7 +1342,7 @@ class Project {
 
     if (!success) {
       logEvent('tengu_session_persistence_failed', {})
-      gracefulShutdownSync(1, 'other')
+      requestGracefulShutdown(1, 'other')
     }
   }
 

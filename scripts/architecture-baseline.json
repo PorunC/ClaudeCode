@@ -4,6 +4,6 @@
   "allEdges": 11449,
   "staticCycleComponents": 7,
   "staticLargestCycle": 306,
-  "allCycleComponents": 6,
-  "allLargestCycle": 591
+  "allCycleComponents": 7,
+  "allLargestCycle": 567
 }

@@ -6,6 +6,7 @@ import memoize from 'lodash-es/memoize.js'
 import { getIsNonInteractiveSession } from 'src/bootstrap/state.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
+import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
 import { shutdownLspServerManager } from '../services/lsp/manager.js'
 import { populateOAuthAccountInfoIfNeeded } from '../services/oauth/client.js'
 import {
@@ -30,6 +31,7 @@ import { ConfigParseError, errorMessage } from '../utils/errors.js'
 // showInvalidConfigDialog is dynamically imported in the error path to avoid loading React at init
 import {
   gracefulShutdownSync,
+  isShuttingDown,
   setupGracefulShutdown,
 } from '../utils/gracefulShutdown.js'
 import {
@@ -88,6 +90,10 @@ export const init = memoize(async (): Promise<void> => {
     profileCheckpoint('init_safe_env_vars_applied')
 
     // Make sure things get flushed on exit
+    setSessionShutdownPort({
+      requestGracefulShutdown: gracefulShutdownSync,
+      isShuttingDown,
+    })
     setupGracefulShutdown({
       getCurrentSessionTitle,
       sessionIdExists,

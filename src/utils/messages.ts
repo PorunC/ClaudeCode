@@ -148,7 +148,10 @@ import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
 import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 export { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
-import { normalizeToolInput, normalizeToolInputForAPI } from './api.js'
+import {
+  normalizeToolInput,
+  normalizeToolInputForAPI,
+} from '../infrastructure/tools/toolInputNormalization.js'
 import { getCurrentProjectConfig } from './config.js'
 import { logAntError, logForDebugging } from './debug.js'
 import { stripIdeContextTags } from './displayTags.js'

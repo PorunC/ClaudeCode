@@ -7,12 +7,12 @@ import { useAppState } from '../../../state/appStateHooks.js';
 import { filterToolProgressMessages, type Tool, type Tools } from '../../../Tool.js';
 import type { NormalizedUserMessage, ProgressMessage } from '../../../types/message.js';
 import { deleteClassifierApproval, getClassifierApproval, getYoloClassifierApproval } from '../../../utils/classifierApprovals.js';
-import type { buildMessageLookups } from '../../../utils/messages.js';
+import type { MessageLookups } from '../../../presentation/messages/messageLookups.js';
 import { MessageResponse } from '../../MessageResponse.js';
 import { HookProgressMessage } from '../HookProgressMessage.js';
 type Props = {
   message: NormalizedUserMessage;
-  lookups: ReturnType<typeof buildMessageLookups>;
+  lookups: MessageLookups;
   toolUseID: string;
   progressMessagesForMessage: ProgressMessage[];
   style?: 'condensed';

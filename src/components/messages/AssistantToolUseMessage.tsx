@@ -12,7 +12,7 @@ import { findToolByName, type Tool, type ToolProgressData, type Tools } from '..
 import type { ProgressMessage } from '../../types/message.js';
 import { useIsClassifierChecking } from '../../utils/classifierApprovalsHook.js';
 import { logError } from '../../utils/log.js';
-import type { buildMessageLookups } from '../../utils/messages.js';
+import type { MessageLookups } from '../../presentation/messages/messageLookups.js';
 import { MessageResponse } from '../MessageResponse.js';
 import { useSelectedMessageBg } from '../messageActions.js';
 import { SentryErrorBoundary } from '../SentryErrorBoundary.js';
@@ -29,7 +29,7 @@ type Props = {
   shouldAnimate: boolean;
   shouldShowDot: boolean;
   inProgressToolCallCount?: number;
-  lookups: ReturnType<typeof buildMessageLookups>;
+  lookups: MessageLookups;
   isTranscriptMode?: boolean;
 };
 export function AssistantToolUseMessage(t0) {
@@ -325,7 +325,7 @@ function renderToolUseMessage(tool: Tool, input: unknown, {
     return '';
   }
 }
-function renderToolUseProgressMessage(tool: Tool, tools: Tools, lookups: ReturnType<typeof buildMessageLookups>, toolUseID: string, progressMessagesForMessage: ProgressMessage[], {
+function renderToolUseProgressMessage(tool: Tool, tools: Tools, lookups: MessageLookups, toolUseID: string, progressMessagesForMessage: ProgressMessage[], {
   verbose,
   inProgressToolCallCount,
   isTranscriptMode

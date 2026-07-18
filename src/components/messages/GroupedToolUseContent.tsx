@@ -2,11 +2,11 @@ import type { ToolResultBlockParam, ToolUseBlockParam } from '@anthropic-ai/sdk/
 import * as React from 'react';
 import { filterToolProgressMessages, findToolByName, type Tools } from '../../Tool.js';
 import type { GroupedToolUseMessage } from '../../types/message.js';
-import type { buildMessageLookups } from '../../utils/messages.js';
+import type { MessageLookups } from '../../presentation/messages/messageLookups.js';
 type Props = {
   message: GroupedToolUseMessage;
   tools: Tools;
-  lookups: ReturnType<typeof buildMessageLookups>;
+  lookups: MessageLookups;
   inProgressToolUseIDs: Set<string>;
   shouldAnimate: boolean;
 };

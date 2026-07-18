@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { HookEvent } from '../entrypoints/agentSdkTypes.js'
 import type { RenderableMessage } from '../types/message.js'
-import type { MessageLookups } from '../utils/messages.js'
+import type { MessageLookups } from '../presentation/messages/messageLookups.js'
 import { shouldRenderStatically } from './MessageRow.js'
 
 function createLookups(): MessageLookups {

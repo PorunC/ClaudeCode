@@ -46,13 +46,16 @@ import {
 } from '../rateLimitMocking.js'
 import { REPEATED_529_ERROR_MESSAGE } from './errors.js'
 import { extractConnectionErrorDetails } from './errorUtils.js'
+import { getRetryDelay } from '../../shared/retry/backoff.js'
+
+// Keep retry policy exports available from the legacy API service path.
+export { BASE_DELAY_MS, getRetryDelay } from '../../shared/retry/backoff.js'
 
 const abortError = () => new APIUserAbortError()
 
 const DEFAULT_MAX_RETRIES = 10
 const FLOOR_OUTPUT_TOKENS = 3000
 const MAX_529_RETRIES = 3
-export const BASE_DELAY_MS = 500
 
 // Foreground query sources where the user IS blocking on the result — these
 // retry on 529. Everything else (summaries, titles, suggestions, classifiers)
@@ -525,26 +528,6 @@ function getRetryAfter(error: unknown): string | null {
       ((error as APIError).headers as Headers)?.get?.('retry-after')) ??
     null
   )
-}
-
-export function getRetryDelay(
-  attempt: number,
-  retryAfterHeader?: string | null,
-  maxDelayMs = 32000,
-): number {
-  if (retryAfterHeader) {
-    const seconds = parseInt(retryAfterHeader, 10)
-    if (!isNaN(seconds)) {
-      return seconds * 1000
-    }
-  }
-
-  const baseDelay = Math.min(
-    BASE_DELAY_MS * Math.pow(2, attempt - 1),
-    maxDelayMs,
-  )
-  const jitter = Math.random() * 0.25 * baseDelay
-  return baseDelay + jitter
 }
 
 export function parseMaxTokensContextOverflowError(error: APIError):

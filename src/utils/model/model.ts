@@ -18,9 +18,13 @@ import {
   is1mContextDisabled,
   modelSupports1M,
 } from '../context.js'
+import {
+  formatModelPricing,
+  selectOpus46CostTier,
+} from '../../domain/model/pricing.js'
+import { isFastModeEnabled } from '../../infrastructure/environment/fastMode.js'
 import { isEnvTruthy } from '../envUtils.js'
 import { getModelStrings, resolveOverriddenModel } from './modelStrings.js'
-import { formatModelPricing, getOpus46CostTier } from '../modelCost.js'
 import { getSettings_DEPRECATED } from '../settings/settings.js'
 import type { PermissionMode } from '../permissions/PermissionMode.js'
 import { getAPIProvider } from './providers.js'
@@ -306,7 +310,9 @@ export function renderDefaultModelSetting(
 
 export function getOpus46PricingSuffix(fastMode: boolean): string {
   if (getAPIProvider() !== 'firstParty') return ''
-  const pricing = formatModelPricing(getOpus46CostTier(fastMode))
+  const pricing = formatModelPricing(
+    selectOpus46CostTier(fastMode && isFastModeEnabled()),
+  )
   const fastModeIndicator = fastMode ? ` (${LIGHTNING_BOLT})` : ''
   return ` ·${fastModeIndicator} ${pricing}`
 }

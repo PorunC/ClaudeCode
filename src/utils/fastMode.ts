@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { getOauthConfig, OAUTH_BETA_HEADER } from 'src/constants/oauth.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js'
+import { isFastModeEnabled } from '../infrastructure/environment/fastMode.js'
 import {
   getIsNonInteractiveSession,
   getKairosActive,
@@ -35,9 +36,7 @@ import {
 } from './settings/settings.js'
 import { createSignal } from './signal.js'
 
-export function isFastModeEnabled(): boolean {
-  return !isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_FAST_MODE)
-}
+export { isFastModeEnabled } from '../infrastructure/environment/fastMode.js'
 
 export function isFastModeAvailable(): boolean {
   if (!isFastModeEnabled()) {

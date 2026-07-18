@@ -44,7 +44,6 @@ import { createAgentWorktree, hasWorktreeChanges, removeAgentWorktree } from '..
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
 import { BackgroundHint } from '../BashTool/UI.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
-import { spawnTeammate } from '../shared/spawnMultiAgentCore.js';
 import { setAgentColor } from './agentColorManager.js';
 import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, finalizeAgentTool, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
@@ -288,7 +287,7 @@ export const AgentTool = buildTool({
       if (agentDef?.color) {
         setAgentColor(subagent_type!, agentDef.color);
       }
-      const result = await spawnTeammate({
+      const result = await toolUseContext.spawnTeammate({
         name,
         prompt,
         description,
@@ -298,7 +297,7 @@ export const AgentTool = buildTool({
         model: model ?? agentDef?.model,
         agent_type: subagent_type,
         invokingRequestId: assistantMessage?.requestId
-      }, toolUseContext, toolUseContext.requestIt2Setup);
+      }, toolUseContext);
 
       // Type assertion uses TeammateSpawnedOutput (defined above) instead of any.
       // This type is excluded from the exported outputSchema for dead code elimination.

@@ -11,6 +11,7 @@ import { getDefaultAppState } from 'src/state/AppStateStore.js'
 import review from '../commands/review.js'
 import type { Command } from '../commands.js'
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
+import { spawnTeammate } from '../bootstrap/teammateSpawning.js'
 import {
   findToolByName,
   getEmptyToolPermissionContext,
@@ -129,6 +130,7 @@ export async function startMCPServer(
         messages: [],
         readFileState: readFileStateCache,
         toolExecutionMetrics: createToolExecutionMetrics(),
+        spawnTeammate,
         setInProgressToolUseIDs: () => {},
         setResponseLength: () => {},
         updateFileHistoryState: () => {},

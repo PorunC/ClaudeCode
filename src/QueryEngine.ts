@@ -7,6 +7,7 @@ import {
   isSessionPersistenceDisabled,
 } from 'src/bootstrap/state.js'
 import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
+import { spawnTeammate } from './bootstrap/teammateSpawning.js'
 import type {
   PermissionMode,
   SDKCompactBoundaryMessage,
@@ -383,6 +384,7 @@ export class QueryEngine {
       discoveredSkillNames: this.discoveredSkillNames,
       setInProgressToolUseIDs: () => {},
       toolExecutionMetrics,
+      spawnTeammate,
       setResponseLength: () => {},
       updateFileHistoryState: (
         updater: (prev: FileHistoryState) => FileHistoryState,
@@ -532,6 +534,7 @@ export class QueryEngine {
       discoveredSkillNames: this.discoveredSkillNames,
       setInProgressToolUseIDs: () => {},
       toolExecutionMetrics,
+      spawnTeammate,
       setResponseLength: () => {},
       updateFileHistoryState: processUserInputContext.updateFileHistoryState,
       updateAttributionState: processUserInputContext.updateAttributionState,

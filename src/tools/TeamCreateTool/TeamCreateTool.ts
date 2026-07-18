@@ -23,7 +23,7 @@ import {
   sanitizeName,
   writeTeamFileAsync,
 } from '../../utils/swarm/teamHelpers.js'
-import { assignTeammateColor } from '../../utils/swarm/teammateLayoutManager.js'
+import { assignTeammateColor } from '../../application/teammates/colorAssignments.js'
 import {
   ensureTasksDir,
   resetTaskList,

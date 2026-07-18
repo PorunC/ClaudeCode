@@ -8,6 +8,7 @@ import type {
 } from '@modelcontextprotocol/sdk/types.js'
 import type { UUID } from 'crypto'
 import type { z } from 'zod/v4'
+import type { SpawnTeammate } from './application/ports/teammateSpawn.js'
 import type { RequestIt2Setup } from './application/ports/teammateSetup.js'
 import type { Command } from './commands.js'
 import type { ToolExecutionMetrics } from './application/ports/toolExecutionMetrics.js'
@@ -206,6 +207,7 @@ export type ToolUseContext = {
   ) => Promise<ElicitResult>
   setToolJSX?: SetToolJSXFn
   requestIt2Setup?: RequestIt2Setup
+  spawnTeammate: SpawnTeammate<ToolUseContext>
   addNotification?: (notif: Notification) => void
   /** Append a UI-only system message to the REPL message list. Stripped at the
    *  normalizeMessagesForAPI boundary — the Exclude<> makes that type-enforced. */

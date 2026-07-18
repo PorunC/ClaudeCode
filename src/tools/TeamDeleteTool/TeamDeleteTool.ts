@@ -12,7 +12,7 @@ import {
   readTeamFile,
   unregisterTeamForSessionCleanup,
 } from '../../utils/swarm/teamHelpers.js'
-import { clearTeammateColors } from '../../utils/swarm/teammateLayoutManager.js'
+import { clearTeammateColors } from '../../application/teammates/colorAssignments.js'
 import { clearLeaderTeamName } from '../../utils/tasks.js'
 import { TEAM_DELETE_TOOL_NAME } from './constants.js'
 import { getPrompt } from './prompt.js'

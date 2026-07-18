@@ -1,26 +1,12 @@
 import { getAgentColorMap } from '../../bootstrap/state.js'
+import {
+  AGENT_COLORS,
+  type AgentColorName,
+} from '../../domain/agents/colors.js'
 import type { Theme } from '../../utils/theme.js'
 
-export type AgentColorName =
-  | 'red'
-  | 'blue'
-  | 'green'
-  | 'yellow'
-  | 'purple'
-  | 'orange'
-  | 'pink'
-  | 'cyan'
-
-export const AGENT_COLORS: readonly AgentColorName[] = [
-  'red',
-  'blue',
-  'green',
-  'yellow',
-  'purple',
-  'orange',
-  'pink',
-  'cyan',
-] as const
+export { AGENT_COLORS } from '../../domain/agents/colors.js'
+export type { AgentColorName } from '../../domain/agents/colors.js'
 
 export const AGENT_COLOR_TO_THEME_COLOR = {
   red: 'red_FOR_SUBAGENTS_ONLY',

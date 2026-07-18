@@ -37,6 +37,7 @@ const CLAUDE_API_FACADE = 'src/services/api/claude.ts'
 const BASH_COMMANDS_FACADE = 'src/utils/bash/commands.ts'
 const SHELL_PREFIX_FACADE = 'src/utils/shell/prefix.ts'
 const SPAWN_MULTI_AGENT_FACADE = 'src/tools/shared/spawnMultiAgent.ts'
+const TEAMMATE_LAYOUT_FACADE = 'src/utils/swarm/teammateLayoutManager.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -116,9 +117,14 @@ const SHELL_PREFIX_FACADE_EXPORT_OWNERS = new Map([
 const SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS = new Map([
   ['generateUniqueTeammateName', 'tools/shared/spawnMultiAgentCore.ts'],
   ['resolveTeammateModel', 'tools/shared/spawnMultiAgentCore.ts'],
-  ['SpawnOutput', 'tools/shared/spawnMultiAgentCore.ts'],
-  ['SpawnTeammateConfig', 'tools/shared/spawnMultiAgentCore.ts'],
-  ['spawnTeammate', 'tools/shared/spawnMultiAgentCore.ts'],
+  ['SpawnOutput', 'application/ports/teammateSpawn.ts'],
+  ['SpawnTeammateConfig', 'application/ports/teammateSpawn.ts'],
+  ['spawnTeammate', 'bootstrap/teammateSpawning.ts'],
+])
+const TEAMMATE_LAYOUT_FACADE_EXPORT_OWNERS = new Map([
+  ['assignTeammateColor', 'application/teammates/colorAssignments.ts'],
+  ['clearTeammateColors', 'application/teammates/colorAssignments.ts'],
+  ['getTeammateColor', 'application/teammates/colorAssignments.ts'],
 ])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
@@ -130,6 +136,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [BASH_COMMANDS_FACADE, BASH_COMMANDS_FACADE_EXPORT_OWNERS],
   [SHELL_PREFIX_FACADE, SHELL_PREFIX_FACADE_EXPORT_OWNERS],
   [SPAWN_MULTI_AGENT_FACADE, SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS],
+  [TEAMMATE_LAYOUT_FACADE, TEAMMATE_LAYOUT_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

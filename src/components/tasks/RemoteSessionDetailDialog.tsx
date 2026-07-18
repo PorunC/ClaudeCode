@@ -19,7 +19,7 @@ import { errorMessage } from '../../utils/errors.js';
 import { formatDuration, truncateToWidth } from '../../utils/format.js';
 import { toInternalMessages } from '../../utils/messages/mappers.js';
 import { EMPTY_LOOKUPS } from '../../presentation/messages/messageLookups.js';
-import { normalizeMessages } from '../../utils/messages.js';
+import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
 import { plural } from '../../utils/stringUtils.js';
 import { teleportResumeCodeSession } from '../../utils/teleport.js';
 import { Select } from '../CustomSelect/select.js';

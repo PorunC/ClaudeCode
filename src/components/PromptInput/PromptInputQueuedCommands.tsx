@@ -10,7 +10,7 @@ import type { QueuedCommand } from '../../types/textInputTypes.js';
 import { isQueuedCommandVisible } from '../../utils/messageQueueManager.js';
 import { EMPTY_LOOKUPS } from '../../presentation/messages/messageLookups.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
-import { normalizeMessages } from '../../utils/messages.js';
+import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
 import { jsonParse } from '../../utils/slowOperations.js';
 import { Message } from '../Message.js';
 const EMPTY_SET = new Set<string>();

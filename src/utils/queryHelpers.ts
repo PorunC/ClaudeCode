@@ -28,7 +28,7 @@ import {
   createFileStateCacheWithSizeLimit,
   type FileStateCache,
 } from './fileStateCache.js'
-import { normalizeMessages } from './messages.js'
+import { normalizeMessages } from '../domain/conversation/messageNormalization.js'
 import { expandPath } from './path.js'
 import type {
   inputSchema as permissionToolInputSchema,

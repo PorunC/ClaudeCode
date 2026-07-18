@@ -19,6 +19,7 @@ import type {
 } from '../types/message.js'
 import { NO_RESPONSE_REQUESTED } from '../domain/conversation/messageText.js'
 import { isToolUseResultMessage } from '../domain/conversation/messageRules.js'
+import { normalizeMessages } from '../domain/conversation/messageNormalization.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
@@ -32,7 +33,6 @@ import {
   filterOrphanedThinkingOnlyMessages,
   filterUnresolvedToolUses,
   filterWhitespaceOnlyAssistantMessages,
-  normalizeMessages,
 } from './messages.js'
 import { copyPlanForResume } from './plans.js'
 import { processSessionStartHooks } from './sessionStart.js'

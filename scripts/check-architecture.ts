@@ -138,6 +138,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['createUserMessage', 'infrastructure/messages/createUserMessage.ts'],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
+  ['deriveUUID', 'domain/conversation/messageNormalization.ts'],
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['EMPTY_LOOKUPS', 'presentation/messages/messageLookups.ts'],
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
@@ -179,6 +180,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['isToolUseResultMessage', 'domain/conversation/messageRules.ts'],
   ['MessageLookups', 'presentation/messages/messageLookups.ts'],
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
+  ['normalizeMessages', 'domain/conversation/messageNormalization.ts'],
   ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
   ['REJECT_MESSAGE', 'domain/conversation/messageText.ts'],
   [

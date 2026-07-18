@@ -8,6 +8,7 @@ import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanA
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
 import { editPlanExternally } from '../../../bootstrap/planExternalEditor.js';
+import { loadInitialPlanApprovalContent, loadPlanApprovalView } from '../../../bootstrap/planApprovalLoading.js';
 import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { rejectPlan } from '../../../bootstrap/planRejection.js';
@@ -16,7 +17,6 @@ import { refinePlanWithUltraplan } from '../../../bootstrap/ultraplanRefinement.
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
 import { Box, Text } from '../../../ink.js';
 import type { AppState } from '../../../state/AppStateStore.js';
-import { EXIT_PLAN_MODE_V2_TOOL_NAME } from '../../../tools/ExitPlanModeTool/constants.js';
 import type { AllowedPrompt } from '../../../tools/ExitPlanModeTool/ExitPlanModeV2Tool.js';
 import { calculateContextPercentages, getContextWindowForModel } from '../../../utils/context.js';
 import { getExternalEditor } from '../../../utils/editor.js';
@@ -27,7 +27,6 @@ import { isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/pe
 import { type PermissionMode } from '../../../utils/permissions/PermissionMode.js';
 import { isAutoModeGateEnabled, restoreDangerousPermissions } from '../../../utils/permissions/permissionSetup.js';
 import { getPewterLedgerVariant, isPlanModeInterviewPhaseEnabled } from '../../../utils/planModeV2.js';
-import { getPlan, getPlanFilePath } from '../../../utils/plans.js';
 import { type OptionWithDescription, Select } from '../../CustomSelect/index.js';
 import { Markdown } from '../../Markdown.js';
 import { PermissionDialog } from '../PermissionDialog.js';
@@ -134,27 +133,28 @@ export function ExitPlanModePermissionRequest({
   // Use tool name to detect V2 instead of checking input.plan, because PR #10394
   // injects plan content into input.plan for hooks/SDK, which broke the old detection
   // (see issue #10878)
-  const isV2 = toolUseConfirm.tool.name === EXIT_PLAN_MODE_V2_TOOL_NAME;
-  const inputPlan = isV2 ? undefined : toolUseConfirm.input.plan as string | undefined;
-  const planFilePath = isV2 ? getPlanFilePath() : undefined;
+  const {
+    isFileBacked: isV2,
+    inputPlan,
+    planFilePath,
+    isEmpty
+  } = loadPlanApprovalView({
+    toolName: toolUseConfirm.tool.name,
+    submittedPlan: toolUseConfirm.input.plan as string | undefined
+  });
 
   // Extract allowed prompts requested by the plan (Ant-only feature)
   const allowedPrompts = toolUseConfirm.input.allowedPrompts as AllowedPrompt[] | undefined;
-
-  // Get the raw plan to check if it's empty
-  const rawPlan = inputPlan ?? getPlan();
-  const isEmpty = !rawPlan || rawPlan.trim() === '';
 
   // Capture the variant once on mount. GrowthBook reads from a disk cache
   // so the value is stable across a single planning session. undefined =
   // control arm. The variant is a fixed 3-value enum of short literals,
   // not user input.
   const [planStructureVariant] = useState(() => (getPewterLedgerVariant() ?? undefined) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS);
-  const [currentPlan, setCurrentPlan] = useState(() => {
-    if (inputPlan) return inputPlan;
-    const plan = getPlan();
-    return plan ?? 'No plan found. Please write your plan to the plan file first.';
-  });
+  const [currentPlan, setCurrentPlan] = useState(() => loadInitialPlanApprovalContent({
+    inputPlan,
+    missingPlanContent: 'No plan found. Please write your plan to the plan file first.'
+  }));
   const [showSaveMessage, setShowSaveMessage] = useState(false);
   // Track Ctrl+G local edits so updatedInput can include the plan (the tool
   // only echoes the plan in tool_result when input.plan is set — otherwise

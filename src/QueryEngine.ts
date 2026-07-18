@@ -34,6 +34,7 @@ import { loadMemoryPrompt } from './memdir/memdir.js'
 import { hasAutoMemPathOverride } from './memdir/paths.js'
 import { query } from './query.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
+import type { QueryConfig } from './application/ports/queryConfig.js'
 import { categorizeRetryableAPIError } from './services/api/errors.js'
 import type { MCPServerConnection } from './services/mcp/types.js'
 import type { AppState } from './state/AppState.js'
@@ -131,6 +132,8 @@ const snipProjection = feature('HISTORY_SNIP')
 export type QueryEngineConfig = {
   /** Optional application query dependencies; productionDeps remains the fallback. */
   deps?: QueryDeps
+  /** Optional runtime gate snapshot; the legacy query builder remains the fallback. */
+  queryConfig?: QueryConfig
   cwd: string
   tools: Tools
   commands: Command[]
@@ -686,6 +689,7 @@ export class QueryEngine {
       querySource: 'sdk',
       maxTurns,
       taskBudget,
+      config: this.config.queryConfig,
       deps: this.config.deps,
     })) {
       // Record assistant, user, and compact boundary messages

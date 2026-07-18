@@ -1,6 +1,6 @@
 import { getSessionId } from '../bootstrap/state.js'
 import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
-import type { SessionId } from '../types/ids.js'
+import type { QueryConfig } from '../application/ports/queryConfig.js'
 import { isEnvTruthy } from '../utils/envUtils.js'
 
 // -- config
@@ -12,19 +12,9 @@ import { isEnvTruthy } from '../utils/envUtils.js'
 //
 // Intentionally excludes feature() gates — those are tree-shaking boundaries
 // and must stay inline at the guarded blocks for dead-code elimination.
-export type QueryConfig = {
-  sessionId: SessionId
-
-  // Runtime gates (env/statsig). NOT feature() gates — see above.
-  gates: {
-    // Statsig — CACHED_MAY_BE_STALE already admits staleness, so snapshotting
-    // once per query() call stays within the existing contract.
-    streamingToolExecution: boolean
-    emitToolUseSummaries: boolean
-    isAnt: boolean
-    fastModeEnabled: boolean
-  }
-}
+// Compatibility facade. New application callers should depend on the port and
+// receive a composition-created value instead of importing this builder.
+export type { QueryConfig } from '../application/ports/queryConfig.js'
 
 export function buildQueryConfig(): QueryConfig {
   return {

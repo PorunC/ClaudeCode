@@ -102,6 +102,7 @@ import { handleStopHooks } from './query/stopHooks.js'
 import { buildQueryConfig } from './query/config.js'
 import { productionDeps } from './query/deps.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
+import type { QueryConfig } from './application/ports/queryConfig.js'
 import type { Terminal, Continue } from './query/transitions.js'
 import { feature } from 'bun:bundle'
 import {
@@ -196,6 +197,8 @@ export type QueryParams = {
   // budget for the whole agentic turn; `remaining` is computed per iteration
   // from cumulative API usage. See configureTaskBudgetParams in claude.ts.
   taskBudget?: { total: number }
+  /** Runtime gate snapshot; the legacy builder remains the default. */
+  config?: QueryConfig
   deps?: QueryDeps
 }
 
@@ -293,7 +296,7 @@ async function* queryLoop(
 
   // Snapshot immutable env/statsig/session state once at entry. See QueryConfig
   // for what's included and why feature() gates are intentionally excluded.
-  const config = buildQueryConfig()
+  const config = params.config ?? buildQueryConfig()
 
   // Fired once per user turn — the prompt is invariant across loop iterations,
   // so per-iteration firing would ask sideQuery the same question N times.

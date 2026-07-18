@@ -1,5 +1,5 @@
 import { HOOK_EVENTS, type HookEvent } from 'src/entrypoints/agentSdkTypes.js'
-import type { AppState } from 'src/state/AppState.js'
+import type { AppState } from 'src/state/AppStateStore.js'
 import type { Message } from 'src/types/message.js'
 import { isHookEqual } from '../../domain/hooks/identity.js'
 import { logForDebugging } from '../debug.js'

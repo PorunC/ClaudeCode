@@ -3,7 +3,8 @@ import React from 'react';
 import { Box, Text } from '../ink.js';
 import { FpsMetricsProvider } from '../context/fpsMetrics.js';
 import { StatsProvider, type StatsStore } from '../context/stats.js';
-import { type AppState, AppStateProvider } from '../state/AppState.js';
+import { AppStateProvider } from '../state/AppState.js';
+import type { AppState } from '../state/AppStateStore.js';
 import { onChangeAppState } from '../state/onChangeAppState.js';
 import type { FpsMetrics } from '../utils/fpsTracker.js';
 type Props = {

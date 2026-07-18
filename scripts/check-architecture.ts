@@ -28,12 +28,19 @@ const ROOT = process.cwd()
 const BASELINE_PATH = join(ROOT, 'scripts', 'architecture-baseline.json')
 const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
-const APP_STATE_HOOK_EXPORTS = new Set([
-  'AppStoreContext',
-  'useAppState',
-  'useAppStateMaybeOutsideOfProvider',
-  'useAppStateStore',
-  'useSetAppState',
+const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
+  ['AppStoreContext', 'appStateHooks.ts'],
+  ['useAppState', 'appStateHooks.ts'],
+  ['useAppStateMaybeOutsideOfProvider', 'appStateHooks.ts'],
+  ['useAppStateStore', 'appStateHooks.ts'],
+  ['useSetAppState', 'appStateHooks.ts'],
+  ['AppState', 'AppStateStore.ts'],
+  ['AppStateStore', 'AppStateStore.ts'],
+  ['CompletionBoundary', 'AppStateStore.ts'],
+  ['getDefaultAppState', 'AppStateStore.ts'],
+  ['IDLE_SPECULATION_STATE', 'AppStateStore.ts'],
+  ['SpeculationResult', 'AppStateStore.ts'],
+  ['SpeculationState', 'AppStateStore.ts'],
 ])
 const LAYER_NAMES = new Set([
   'bootstrap',
@@ -204,7 +211,7 @@ function stronglyConnectedComponents(
 async function buildGraph(): Promise<{
   stats: GraphStats
   layerViolations: string[]
-  legacyAppStateHookImports: string[]
+  legacyAppStateFacadeImports: string[]
 }> {
   const sourceFiles = [
     ...new Bun.Glob(SOURCE_GLOB).scanSync({ cwd: ROOT, absolute: false }),
@@ -217,19 +224,20 @@ async function buildGraph(): Promise<{
     sourceFiles.map(file => [file, new Set<string>()]),
   )
   const layerViolations: string[] = []
-  const legacyAppStateHookImports: string[] = []
+  const legacyAppStateFacadeImports: string[] = []
   let unresolvedLocalImports = 0
 
   for (const importer of sourceFiles) {
     const source = await Bun.file(join(ROOT, importer)).text()
     for (const imported of findNamedImports(source)) {
       const target = resolveLocalImport(importer, imported.specifier, sourceSet)
-      const legacyHooks = imported.names.filter(name =>
-        APP_STATE_HOOK_EXPORTS.has(name),
-      )
-      if (target === APP_STATE_FACADE && legacyHooks.length > 0) {
-        legacyAppStateHookImports.push(
-          `${importer} imports ${legacyHooks.join(', ')} from ${APP_STATE_FACADE}`,
+      const dedicatedImports = imported.names.flatMap(name => {
+        const owner = APP_STATE_FACADE_EXPORT_OWNERS.get(name)
+        return owner ? [`${name} -> ${owner}`] : []
+      })
+      if (target === APP_STATE_FACADE && dedicatedImports.length > 0) {
+        legacyAppStateFacadeImports.push(
+          `${importer} imports ${dedicatedImports.join(', ')} from ${APP_STATE_FACADE}`,
         )
       }
     }
@@ -282,7 +290,7 @@ async function buildGraph(): Promise<{
       unresolvedLocalImports,
     },
     layerViolations,
-    legacyAppStateHookImports,
+    legacyAppStateFacadeImports,
   }
 }
 
@@ -317,7 +325,7 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
   }
 }
 
-const { stats, layerViolations, legacyAppStateHookImports } = await buildGraph()
+const { stats, layerViolations, legacyAppStateFacadeImports } = await buildGraph()
 const baseline = loadBaseline()
 reportAndValidate(stats, baseline)
 
@@ -327,9 +335,9 @@ if (layerViolations.length > 0) {
   )
 }
 
-if (legacyAppStateHookImports.length > 0) {
+if (legacyAppStateFacadeImports.length > 0) {
   throw new Error(
-    `AppState hook facade imports must use appStateHooks.ts:\n- ${legacyAppStateHookImports.join('\n- ')}`,
+    `AppState facade imports must use their owning modules:\n- ${legacyAppStateFacadeImports.join('\n- ')}`,
   )
 }
 

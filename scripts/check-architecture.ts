@@ -229,6 +229,9 @@ const TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS = new Map([
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],
+  ['countMessagesTokensWithAPI', 'bootstrap/apiTokenCounting.ts'],
+  ['countTokensViaHaikuFallback', 'bootstrap/apiTokenCounting.ts'],
+  ['countTokensWithAPI', 'bootstrap/apiTokenCounting.ts'],
   ['roughTokenCountEstimation', 'shared/text/tokenEstimation.ts'],
   ['roughTokenCountEstimationForFileType', 'shared/text/tokenEstimation.ts'],
 ])

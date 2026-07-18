@@ -15,7 +15,7 @@ import {
 import {
   countMessagesTokensWithAPI,
   countTokensViaHaikuFallback,
-} from '../services/tokenEstimation.js'
+} from '../bootstrap/apiTokenCounting.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import { estimateSkillFrontmatterTokens } from '../skills/loadSkillsDir.js'
 import {

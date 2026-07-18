@@ -16,7 +16,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   getFileExtensionForAnalytics,
 } from '../../services/analytics/metadata.js'
-import { countTokensWithAPI } from '../../services/tokenEstimation.js'
+import { countTokensWithAPI } from '../../bootstrap/apiTokenCounting.js'
 import { roughTokenCountEstimationForFileType } from '../../shared/text/tokenEstimation.js'
 import {
   activateConditionalSkillsForPaths,

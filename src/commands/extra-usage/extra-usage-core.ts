@@ -2,7 +2,7 @@ import {
   checkAdminRequestEligibility,
   createAdminRequest,
   getMyAdminRequests,
-} from '../../services/api/adminRequests.js'
+} from '../../infrastructure/api/adminRequests.js'
 import { invalidateOverageCreditGrantCache } from '../../services/api/overageCreditGrant.js'
 import {
   type ExtraUsage,

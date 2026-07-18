@@ -16,6 +16,7 @@ import { logForDebugging } from '../../utils/debug.js'
 import { toError } from '../../utils/errors.js'
 import { truncate } from '../../utils/format.js'
 import { logError } from '../../utils/log.js'
+export { formatCommandsWithinBudget } from '../../utils/skillListingFormatter.js'
 
 // Skill listing gets 1% of the context window (in characters)
 export const SKILL_BUDGET_CONTEXT_PERCENT = 0.01
@@ -67,7 +68,7 @@ function formatCommandDescription(cmd: Command): string {
 
 const MIN_DESC_LENGTH = 20
 
-export function formatCommandsWithinBudget(
+function legacyFormatCommandsWithinBudget(
   commands: Command[],
   contextWindowTokens?: number,
 ): string {

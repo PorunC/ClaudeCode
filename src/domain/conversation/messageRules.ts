@@ -1,8 +1,16 @@
 import type {
   Message,
+  NormalizedAssistantMessage,
   NormalizedMessage,
+  NormalizedUserMessage,
   SystemCompactBoundaryMessage,
+  UserMessage,
 } from '../../types/message.js'
+import {
+  INTERRUPT_MESSAGE_FOR_TOOL_USE,
+  NO_CONTENT_MESSAGE,
+  SYNTHETIC_MESSAGES,
+} from './messageText.js'
 
 const HOOK_ATTACHMENT_TYPES = new Set([
   'hook_blocking_error',
@@ -25,6 +33,27 @@ export type HookAttachmentMessage = {
   }
 }
 
+type ToolUseBlock = {
+  type: 'tool_use'
+  id: string
+  name: string
+  [key: string]: unknown
+}
+
+type ToolResultBlock = {
+  type: 'tool_result'
+  tool_use_id: string
+  [key: string]: unknown
+}
+
+export type ToolUseRequestMessage = NormalizedAssistantMessage & {
+  message: { content: [ToolUseBlock] }
+}
+
+export type ToolUseResultMessage = NormalizedUserMessage & {
+  message: { content: [ToolResultBlock] }
+}
+
 /** Return whether a message marks the start of a compacted conversation segment. */
 export function isCompactBoundaryMessage(
   message: Message | NormalizedMessage,
@@ -44,5 +73,87 @@ export function isHookAttachmentMessage<T extends { type: string }>(
     HOOK_ATTACHMENT_TYPES.has(
       (message as { attachment: { type: string } }).attachment.type,
     )
+  )
+}
+
+export function isHumanTurn(message: Message): message is UserMessage {
+  // tool_result messages share type: 'user' with human turns; checking the
+  // discriminant avoids counting meta and tool-result messages as user input.
+  return (
+    message.type === 'user' &&
+    !message.isMeta &&
+    message.toolUseResult === undefined
+  )
+}
+
+export function isSyntheticMessage(message: Message): boolean {
+  return (
+    message.type !== 'progress' &&
+    message.type !== 'attachment' &&
+    message.type !== 'system' &&
+    Array.isArray(message.message.content) &&
+    message.message.content[0]?.type === 'text' &&
+    SYNTHETIC_MESSAGES.has(message.message.content[0].text)
+  )
+}
+
+export function isNotEmptyMessage(message: Message): boolean {
+  if (
+    message.type === 'progress' ||
+    message.type === 'attachment' ||
+    message.type === 'system'
+  ) {
+    return true
+  }
+
+  if (typeof message.message.content === 'string') {
+    return message.message.content.trim().length > 0
+  }
+
+  if (message.message.content.length === 0) {
+    return false
+  }
+
+  if (message.message.content.length > 1) {
+    return true
+  }
+
+  if (message.message.content[0]!.type !== 'text') {
+    return true
+  }
+
+  return (
+    message.message.content[0]!.text.trim().length > 0 &&
+    message.message.content[0]!.text !== NO_CONTENT_MESSAGE &&
+    message.message.content[0]!.text !== INTERRUPT_MESSAGE_FOR_TOOL_USE
+  )
+}
+
+export function isToolUseRequestMessage(
+  message: Message,
+): message is ToolUseRequestMessage {
+  return (
+    message.type === 'assistant' &&
+    // stop_reason === 'tool_use' is not reliably present.
+    message.message.content.some(content => content.type === 'tool_use')
+  )
+}
+
+export function isToolUseResultMessage(
+  message: Message,
+): message is ToolUseResultMessage {
+  return (
+    message.type === 'user' &&
+    ((Array.isArray(message.message.content) &&
+      message.message.content[0]?.type === 'tool_result') ||
+      Boolean(message.toolUseResult))
+  )
+}
+
+export function isThinkingMessage(message: Message): boolean {
+  if (message.type !== 'assistant') return false
+  if (!Array.isArray(message.message.content)) return false
+  return message.message.content.every(
+    block => block.type === 'thinking' || block.type === 'redacted_thinking',
   )
 }

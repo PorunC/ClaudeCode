@@ -94,11 +94,10 @@ export function isEligibleBridgeMessage(m: Message): boolean {
  * notifications, channel messages), or pure display-tag content
  * (<ide_opened_file>, <session-start-hook>, etc.).
  *
- * Synthetic interrupts ([Request interrupted by user]) are NOT filtered here —
- * isSyntheticMessage lives in messages.ts (heavy import, pulls command
- * registry). The initialMessages path in initReplBridge checks it; the
- * writeMessages path reaching an interrupt as the *first* message is
- * implausible (an interrupt implies a prior prompt already flowed through).
+ * Synthetic interrupts ([Request interrupted by user]) are NOT filtered here.
+ * The initialMessages path in initReplBridge checks the Domain rule; the
+ * writeMessages path reaching an interrupt as the *first* message is implausible
+ * (an interrupt implies a prior prompt already flowed through).
  */
 export function extractTitleText(m: Message): string | undefined {
   if (m.type !== 'user' || m.isMeta || m.toolUseResult || m.isCompactSummary)

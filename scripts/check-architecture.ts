@@ -30,6 +30,7 @@ const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const MESSAGE_FACADE = 'src/utils/messages.ts'
+const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
 const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
@@ -106,6 +107,11 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['INTERRUPT_MESSAGE_FOR_TOOL_USE', 'domain/conversation/messageText.ts'],
   ['isEmptyMessageText', 'domain/conversation/messageText.ts'],
   ['isClassifierDenial', 'domain/permissions/rejectionMessages.ts'],
+  ['isNotEmptyMessage', 'domain/conversation/messageRules.ts'],
+  ['isSyntheticMessage', 'domain/conversation/messageRules.ts'],
+  ['isThinkingMessage', 'domain/conversation/messageRules.ts'],
+  ['isToolUseRequestMessage', 'domain/conversation/messageRules.ts'],
+  ['isToolUseResultMessage', 'domain/conversation/messageRules.ts'],
   ['MessageLookups', 'presentation/messages/messageLookups.ts'],
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
   ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
@@ -122,6 +128,9 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
   ['SYNTHETIC_MODEL', 'domain/model/identity.ts'],
+])
+const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
+  ['isHumanTurn', 'domain/conversation/messageRules.ts'],
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],
@@ -189,6 +198,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
+  [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
   [CLAUDE_AI_LIMITS_FACADE, CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS],
   [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],

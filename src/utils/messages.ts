@@ -34,7 +34,6 @@ import {
   NO_RESPONSE_REQUESTED,
   REJECT_MESSAGE,
   stripPromptXMLTags,
-  SYNTHETIC_MESSAGES,
 } from '../domain/conversation/messageText.js'
 import {
   buildYoloRejectionMessage as buildYoloRejectionMessageText,
@@ -126,8 +125,17 @@ import { jsonStringify } from './slowOperations.js'
 import {
   isCompactBoundaryMessage,
   isHookAttachmentMessage,
+  isToolUseRequestMessage,
+  type ToolUseRequestMessage,
 } from '../domain/conversation/messageRules.js'
-export { isCompactBoundaryMessage } from '../domain/conversation/messageRules.js'
+export {
+  isCompactBoundaryMessage,
+  isNotEmptyMessage,
+  isSyntheticMessage,
+  isThinkingMessage,
+  isToolUseRequestMessage,
+  isToolUseResultMessage,
+} from '../domain/conversation/messageRules.js'
 
 import type { APIError } from '@anthropic-ai/sdk'
 import type {
@@ -276,17 +284,6 @@ export function buildYoloRejectionMessage(reason: string): string {
   )
 }
 
-export function isSyntheticMessage(message: Message): boolean {
-  return (
-    message.type !== 'progress' &&
-    message.type !== 'attachment' &&
-    message.type !== 'system' &&
-    Array.isArray(message.message.content) &&
-    message.message.content[0]?.type === 'text' &&
-    SYNTHETIC_MESSAGES.has(message.message.content[0].text)
-  )
-}
-
 function isSyntheticApiErrorMessage(
   message: Message,
 ): message is AssistantMessage & { isApiErrorMessage: true } {
@@ -429,39 +426,6 @@ export function createToolResultStopMessage(
   }
 }
 
-export function isNotEmptyMessage(message: Message): boolean {
-  if (
-    message.type === 'progress' ||
-    message.type === 'attachment' ||
-    message.type === 'system'
-  ) {
-    return true
-  }
-
-  if (typeof message.message.content === 'string') {
-    return message.message.content.trim().length > 0
-  }
-
-  if (message.message.content.length === 0) {
-    return false
-  }
-
-  // Skip multi-block messages for now
-  if (message.message.content.length > 1) {
-    return true
-  }
-
-  if (message.message.content[0]!.type !== 'text') {
-    return true
-  }
-
-  return (
-    message.message.content[0]!.text.trim().length > 0 &&
-    message.message.content[0]!.text !== NO_CONTENT_MESSAGE &&
-    message.message.content[0]!.text !== INTERRUPT_MESSAGE_FOR_TOOL_USE
-  )
-}
-
 // Deterministic UUID derivation. Produces a stable UUID-shaped string from a
 // parent UUID + content block index so that the same input always produces the
 // same key across calls. Used by normalizeMessages and synthetic message creation.
@@ -563,35 +527,6 @@ export function normalizeMessages(messages: Message[]): NormalizedMessage[] {
       }
     }
   })
-}
-
-type ToolUseRequestMessage = NormalizedAssistantMessage & {
-  message: { content: [ToolUseBlock] }
-}
-
-export function isToolUseRequestMessage(
-  message: Message,
-): message is ToolUseRequestMessage {
-  return (
-    message.type === 'assistant' &&
-    // Note: stop_reason === 'tool_use' is unreliable -- it's not always set correctly
-    message.message.content.some(_ => _.type === 'tool_use')
-  )
-}
-
-type ToolUseResultMessage = NormalizedUserMessage & {
-  message: { content: [ToolResultBlockParam] }
-}
-
-export function isToolUseResultMessage(
-  message: Message,
-): message is ToolUseResultMessage {
-  return (
-    message.type === 'user' &&
-    ((Array.isArray(message.message.content) &&
-      message.message.content[0]?.type === 'tool_result') ||
-      Boolean(message.toolUseResult))
-  )
 }
 
 // Re-order, to move result messages to be after their tool use messages
@@ -3861,14 +3796,6 @@ export function shouldShowUserMessage(
   }
   if (message.isVisibleInTranscriptOnly && !isTranscriptMode) return false
   return true
-}
-
-export function isThinkingMessage(message: Message): boolean {
-  if (message.type !== 'assistant') return false
-  if (!Array.isArray(message.message.content)) return false
-  return message.message.content.every(
-    block => block.type === 'thinking' || block.type === 'redacted_thinking',
-  )
 }
 
 /**

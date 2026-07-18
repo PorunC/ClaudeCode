@@ -191,8 +191,10 @@ import {
   extractTextContent,
   getUserMessageText,
 } from '../domain/conversation/messageText.js'
-import { isThinkingMessage } from './messages.js'
-import { isHumanTurn } from './messagePredicates.js'
+import {
+  isHumanTurn,
+  isThinkingMessage,
+} from '../domain/conversation/messageRules.js'
 import { isEnvTruthy, getClaudeConfigHomeDir } from './envUtils.js'
 import { feature } from 'bun:bundle'
 /* eslint-disable @typescript-eslint/no-require-imports */

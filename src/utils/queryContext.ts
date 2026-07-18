@@ -10,6 +10,7 @@
  */
 
 import type { Command } from '../commands.js'
+import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
 import { getSystemPrompt } from '../constants/prompts.js'
 import { getSystemContext, getUserContext } from '../context.js'
 import type { MCPServerConnection } from '../services/mcp/types.js'
@@ -160,6 +161,7 @@ export async function buildSideQuestionFallbackParams({
     },
     abortController: createAbortController(),
     readFileState,
+    toolExecutionMetrics: createToolExecutionMetrics(),
     getAppState,
     setAppState,
     messages: forkContextMessages,

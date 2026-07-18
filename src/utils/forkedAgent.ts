@@ -423,6 +423,7 @@ export function createSubagentContext(
 
     // Mutation callbacks - no-op by default
     setInProgressToolUseIDs: () => {},
+    toolExecutionMetrics: parentContext.toolExecutionMetrics,
     setResponseLength: overrides?.shareSetResponseLength
       ? parentContext.setResponseLength
       : () => {},

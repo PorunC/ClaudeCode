@@ -10,6 +10,7 @@ import {
 import { getDefaultAppState } from 'src/state/AppStateStore.js'
 import review from '../commands/review.js'
 import type { Command } from '../commands.js'
+import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
 import {
   findToolByName,
   getEmptyToolPermissionContext,
@@ -127,6 +128,7 @@ export async function startMCPServer(
         setAppState: () => {},
         messages: [],
         readFileState: readFileStateCache,
+        toolExecutionMetrics: createToolExecutionMetrics(),
         setInProgressToolUseIDs: () => {},
         setResponseLength: () => {},
         updateFileHistoryState: () => {},

@@ -5,7 +5,9 @@ import { useNotifications } from 'src/context/notifications.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
 import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStateHooks.js';
 import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
+import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
+import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { getSdkBetas, setHasExitedPlanMode, setNeedsAutoModeExitAttachment, setNeedsPlanModeExitAttachment } from '../../../bootstrap/state.js';
 import { launchUltraplan } from '../../../commands/ultraplan.js';
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
@@ -20,10 +22,9 @@ import { toIDEDisplayName } from '../../../utils/ide.js';
 import { logError } from '../../../utils/log.js';
 import { enqueuePendingNotification } from '../../../utils/messageQueueManager.js';
 import { getMainLoopModel, getRuntimeMainLoopModel } from '../../../utils/model/model.js';
-import { createPromptRuleContent, isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/permissions/bashClassifier.js';
-import { type PermissionMode, toExternalPermissionMode } from '../../../utils/permissions/PermissionMode.js';
-import type { PermissionUpdate } from '../../../utils/permissions/PermissionUpdateSchema.js';
-import { isAutoModeGateEnabled, restoreDangerousPermissions, stripDangerousPermissionsForAutoMode } from '../../../utils/permissions/permissionSetup.js';
+import { isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/permissions/bashClassifier.js';
+import { type PermissionMode } from '../../../utils/permissions/PermissionMode.js';
+import { isAutoModeGateEnabled, restoreDangerousPermissions } from '../../../utils/permissions/permissionSetup.js';
 import { getPewterLedgerVariant, isPlanModeInterviewPhaseEnabled } from '../../../utils/planModeV2.js';
 import { getPlan, getPlanFilePath } from '../../../utils/plans.js';
 import { editFileInEditor, editPromptInEditor } from '../../../utils/promptEditor.js';
@@ -43,31 +44,7 @@ import { maybeResizeAndDownsampleImageBlock } from '../../../utils/imageResizer.
 import { cacheImagePath, storeImage } from '../../../utils/imageStore.js';
 type ResponseValue = 'yes-bypass-permissions' | 'yes-accept-edits' | 'yes-accept-edits-keep-context' | 'yes-default-keep-context' | 'yes-resume-auto-mode' | 'yes-auto-clear-context' | 'ultraplan' | 'no';
 
-/**
- * Build permission updates for plan approval, including prompt-based rules if provided.
- * Prompt-based rules are only added when classifier permissions are enabled (Ant-only).
- */
-export function buildPermissionUpdates(mode: PermissionMode, allowedPrompts?: AllowedPrompt[]): PermissionUpdate[] {
-  const updates: PermissionUpdate[] = [{
-    type: 'setMode',
-    mode: toExternalPermissionMode(mode),
-    destination: 'session'
-  }];
-
-  // Add prompt-based permission rules if provided (Ant-only feature)
-  if (isClassifierPermissionsEnabled() && allowedPrompts && allowedPrompts.length > 0) {
-    updates.push({
-      type: 'addRules',
-      rules: allowedPrompts.map(p => ({
-        toolName: p.tool,
-        ruleContent: createPromptRuleContent(p.prompt)
-      })),
-      behavior: 'allow',
-      destination: 'session'
-    });
-  }
-  return updates;
-}
+export { buildPermissionUpdates };
 
 /**
  * Auto-name the session from the plan content when the user accepts a plan,
@@ -330,60 +307,22 @@ export function ExitPlanModePermissionRequest({
       return;
     }
 
-    // Handle auto keep-context option — needs special handling because
-    // buildPermissionUpdates maps auto to 'default' via toExternalPermissionMode.
-    // We set the mode directly via setAppState and sync the bootstrap state.
-    if (feature('TRANSCRIPT_CLASSIFIER') && value === 'yes-resume-auto-mode' && isAutoModeGateEnabled()) {
-      logEvent('tengu_plan_exit', {
-        planLengthChars: currentPlan.length,
-        outcome: value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        clearContext: false,
-        interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-        planStructureVariant,
-        hasFeedback: !!acceptFeedback
-      });
-      setHasExitedPlanMode(true);
-      setNeedsPlanModeExitAttachment(true);
-      autoModeStateModule?.setAutoModeActive(true);
-      setAppState(prev => ({
+    const handledCurrentContext = acceptPlanWithCurrentContext({
+      outcome: value,
+      plan: currentPlan,
+      feedback: acceptFeedback,
+      planStructureVariant,
+      allowedPrompts,
+      bypassPermissionsAvailable: toolPermissionContext.isBypassPermissionsModeAvailable,
+      toolInput: updatedInput,
+      updateToolPermissionContext: update => setAppState(prev => ({
         ...prev,
-        toolPermissionContext: stripDangerousPermissionsForAutoMode({
-          ...prev.toolPermissionContext,
-          mode: 'auto',
-          prePlanMode: undefined
-        })
-      }));
-      onDone();
-      toolUseConfirm.onAllow(updatedInput, [], acceptFeedback);
-      return;
-    }
-
-    // Handle keep-context options (goes through normal onAllow flow)
-    // yes-resume-auto-mode falls through here when the auto mode gate is
-    // disabled (e.g. circuit breaker fired after the dialog rendered).
-    // Without this fallback the function would return without resolving the
-    // dialog, leaving the query loop blocked and safety state corrupted.
-    const keepContextModes: Record<string, PermissionMode> = {
-      'yes-accept-edits-keep-context': toolPermissionContext.isBypassPermissionsModeAvailable ? 'bypassPermissions' : 'acceptEdits',
-      'yes-default-keep-context': 'default',
-      ...(feature('TRANSCRIPT_CLASSIFIER') ? {
-        'yes-resume-auto-mode': 'default' as const
-      } : {})
-    };
-    const keepContextMode = keepContextModes[value];
-    if (keepContextMode) {
-      logEvent('tengu_plan_exit', {
-        planLengthChars: currentPlan.length,
-        outcome: value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        clearContext: false,
-        interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-        planStructureVariant,
-        hasFeedback: !!acceptFeedback
-      });
-      setHasExitedPlanMode(true);
-      setNeedsPlanModeExitAttachment(true);
-      onDone();
-      toolUseConfirm.onAllow(updatedInput, buildPermissionUpdates(keepContextMode, allowedPrompts), acceptFeedback);
+        toolPermissionContext: update(prev.toolPermissionContext)
+      })),
+      onDone,
+      allowToolUse: (input, permissionUpdates, feedback) => toolUseConfirm.onAllow(input, permissionUpdates, feedback)
+    });
+    if (handledCurrentContext) {
       return;
     }
 

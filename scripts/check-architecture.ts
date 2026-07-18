@@ -49,6 +49,8 @@ const ANALYZE_CONTEXT_FACADE = 'src/utils/analyzeContext.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
+const EXIT_PLAN_PERMISSION_FACADE =
+  'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -324,6 +326,9 @@ const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
 const SESSION_TITLE_FACADE_EXPORT_OWNERS = new Map([
   ['extractConversationText', 'domain/session/sessionName.ts'],
 ])
+const EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS = new Map([
+  ['buildPermissionUpdates', 'bootstrap/planPermissionUpdates.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -348,6 +353,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,
   ],
   [SESSION_TITLE_FACADE, SESSION_TITLE_FACADE_EXPORT_OWNERS],
+  [EXIT_PLAN_PERMISSION_FACADE, EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

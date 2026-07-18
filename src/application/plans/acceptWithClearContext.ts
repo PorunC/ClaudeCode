@@ -3,11 +3,9 @@ import {
   getClearContextPermissionMode,
   type ClearContextPermissionMode,
 } from '../../domain/plans/clearContextAcceptance.js'
+import type { PlanAllowedPrompt } from './types.js'
 
-export type PlanAllowedPrompt = {
-  tool: 'Bash'
-  prompt: string
-}
+export type { PlanAllowedPrompt } from './types.js'
 
 export type PendingPlanImplementation = {
   content: string

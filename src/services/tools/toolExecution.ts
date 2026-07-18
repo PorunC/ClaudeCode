@@ -8,6 +8,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from 'src/services/analytics/index.js'
+import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import {
   extractMcpToolDetails,
   extractSkillName,
@@ -148,26 +149,16 @@ const SLOW_PHASE_LOG_THRESHOLD_MS = 2000
  * - Fallback: "Error" (better than a mangled 3-char identifier)
  */
 export function classifyToolError(error: unknown): string {
-  if (
-    error instanceof TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-  ) {
-    return error.telemetryMessage.slice(0, 200)
-  }
-  if (error instanceof Error) {
-    // Node.js filesystem errors have a `code` property (ENOENT, EACCES, etc.)
-    // These are safe to log and much more useful than the constructor name.
-    const errnoCode = getErrnoCode(error)
-    if (typeof errnoCode === 'string') {
-      return `Error:${errnoCode}`
-    }
-    // ShellError, ImageSizeError, etc. have stable `.name` properties
-    // that survive minification (they're set in the constructor).
-    if (error.name && error.name !== 'Error' && error.name.length > 3) {
-      return error.name.slice(0, 60)
-    }
-    return 'Error'
-  }
-  return 'UnknownError'
+  const isError = error instanceof Error
+  return classifyErrorDescriptor({
+    isError,
+    telemetryMessage:
+      error instanceof TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
+        ? error.telemetryMessage
+        : undefined,
+    errnoCode: isError ? getErrnoCode(error) : undefined,
+    name: isError ? error.name : undefined,
+  })
 }
 
 /**

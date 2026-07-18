@@ -24,7 +24,7 @@ import {
 import { registerCleanup } from '../../utils/cleanupRegistry.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { classifyAxiosError, getErrnoCode } from '../../utils/errors.js'
-import { settingsChangeDetector } from '../../utils/settings/changeDetector.js'
+import { notifySettingsChanged } from '../../utils/settings/changeSignal.js'
 import {
   type SettingsJson,
   SettingsSchema,
@@ -543,7 +543,7 @@ export async function loadRemoteManagedSettings(): Promise<void> {
     // notifyChange resets the settings cache internally before iterating
     // listeners — env vars, telemetry, and permissions update on next read.
     if (settings !== null) {
-      settingsChangeDetector.notifyChange('policySettings')
+      notifySettingsChanged('policySettings')
     }
   } finally {
     // Always resolve the promise, even if fetch failed (fail-open)
@@ -565,7 +565,7 @@ export async function refreshRemoteManagedSettings(): Promise<void> {
 
   // If not enabled, notify that policy settings changed (to empty)
   if (!isRemoteManagedSettingsEligible()) {
-    settingsChangeDetector.notifyChange('policySettings')
+    notifySettingsChanged('policySettings')
     return
   }
 
@@ -575,7 +575,7 @@ export async function refreshRemoteManagedSettings(): Promise<void> {
 
   // Notify listeners. notifyChange resets the settings cache internally;
   // this triggers hot-reload (AppState update, env var application, etc.)
-  settingsChangeDetector.notifyChange('policySettings')
+  notifySettingsChanged('policySettings')
 }
 
 /**
@@ -598,7 +598,7 @@ async function pollRemoteSettings(): Promise<void> {
     const newSettings = newCache ? jsonStringify(newCache) : null
     if (newSettings !== previousSettings) {
       logForDebugging('Remote settings: Changed during background poll')
-      settingsChangeDetector.notifyChange('policySettings')
+      notifySettingsChanged('policySettings')
     }
   } catch {
     // Don't fail closed for background polling - just continue

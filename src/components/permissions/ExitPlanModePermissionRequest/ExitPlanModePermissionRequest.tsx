@@ -7,6 +7,7 @@ import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStat
 import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
+import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { rejectPlan } from '../../../bootstrap/planRejection.js';
 import { getSdkBetas, setHasExitedPlanMode, setNeedsAutoModeExitAttachment, setNeedsPlanModeExitAttachment } from '../../../bootstrap/state.js';
@@ -40,7 +41,6 @@ const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER') ? require('../../..
 /* eslint-enable @typescript-eslint/no-require-imports */
 import type { PastedContent } from '../../../utils/config.js';
 import type { ImageDimensions } from '../../../utils/imageResizer.js';
-import { cacheImagePath, storeImage } from '../../../utils/imageStore.js';
 type ResponseValue = 'yes-bypass-permissions' | 'yes-accept-edits' | 'yes-accept-edits-keep-context' | 'yes-default-keep-context' | 'yes-resume-auto-mode' | 'yes-auto-clear-context' | 'ultraplan' | 'no';
 
 export { buildPermissionUpdates };
@@ -109,20 +109,17 @@ export function ExitPlanModePermissionRequest({
   }), [showClearContext, showUltraplan, usage, mode, isAutoModeAvailable, isBypassPermissionsModeAvailable]);
   function onImagePaste(base64Image: string, mediaType?: string, filename?: string, dimensions?: ImageDimensions, _sourcePath?: string) {
     const pasteId = nextPasteIdRef.current++;
-    const newContent: PastedContent = {
+    addPlanFeedbackImage({
       id: pasteId,
-      type: 'image',
       content: base64Image,
-      mediaType: mediaType || 'image/png',
-      filename: filename || 'Pasted image',
-      dimensions
-    };
-    cacheImagePath(newContent);
-    void storeImage(newContent);
-    setPastedContents(prev => ({
-      ...prev,
-      [pasteId]: newContent
-    }));
+      mediaType,
+      filename,
+      dimensions,
+      publishImage: image => setPastedContents(prev => ({
+        ...prev,
+        [pasteId]: image
+      }))
+    });
   }
   const onRemoveImage = useCallback((id: number) => {
     setPastedContents(prev => {

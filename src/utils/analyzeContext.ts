@@ -15,8 +15,8 @@ import {
 import {
   countMessagesTokensWithAPI,
   countTokensViaHaikuFallback,
-  roughTokenCountEstimation,
 } from '../services/tokenEstimation.js'
+import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import { estimateSkillFrontmatterTokens } from '../skills/loadSkillsDir.js'
 import {
   findToolByName,

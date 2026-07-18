@@ -30,6 +30,7 @@ const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const MESSAGE_FACADE = 'src/utils/messages.ts'
+const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -60,10 +61,16 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
 ])
+const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
+  ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],
+  ['roughTokenCountEstimation', 'shared/text/tokenEstimation.ts'],
+  ['roughTokenCountEstimationForFileType', 'shared/text/tokenEstimation.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
+  [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
 ])
 const LAYER_NAMES = new Set([
   'bootstrap',

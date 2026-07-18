@@ -1,4 +1,4 @@
-import { roughTokenCountEstimation } from '../services/tokenEstimation.js'
+import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { AgentDefinitionsResult } from '../tools/AgentTool/loadAgentsDir.js'
 
 export const AGENT_DESCRIPTIONS_THRESHOLD = 15_000

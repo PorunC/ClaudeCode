@@ -12,4 +12,14 @@ describe('shared token estimation', () => {
     expect(bytesPerTokenForFileType('jsonl')).toBe(2)
     expect(roughTokenCountEstimationForFileType('12345678', 'json')).toBe(4)
   })
+
+  test('keeps the legacy service exports identical', async () => {
+    const legacy = await import('../../services/tokenEstimation.js')
+
+    expect(legacy.bytesPerTokenForFileType).toBe(bytesPerTokenForFileType)
+    expect(legacy.roughTokenCountEstimation).toBe(roughTokenCountEstimation)
+    expect(legacy.roughTokenCountEstimationForFileType).toBe(
+      roughTokenCountEstimationForFileType,
+    )
+  })
 })

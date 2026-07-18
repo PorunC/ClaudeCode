@@ -1,7 +1,9 @@
+import { appendFileSync, mkdirSync } from 'fs'
 import { appendFile, mkdir, symlink, unlink } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
 import { dirname, join } from 'path'
 import { getSessionId } from 'src/bootstrap/state.js'
+import { getFsImplementationIfInitialized } from '../infrastructure/filesystem/fsProvider.js'
 
 import { type BufferedWriter, createBufferedWriter } from './bufferedWriter.js'
 import { registerCleanup } from './cleanupRegistry.js'
@@ -11,9 +13,7 @@ import {
   shouldShowDebugMessage,
 } from './debugFilter.js'
 import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
-import { getFsImplementation } from './fsOperations.js'
 import { writeToStderr } from './process.js'
-import { jsonStringify } from './slowOperations.js'
 
 export type DebugLogLevel = 'verbose' | 'debug' | 'info' | 'warn' | 'error'
 
@@ -165,14 +165,23 @@ function getDebugWriter(): BufferedWriter {
           // immediateMode: must stay sync. Async writes are lost on direct
           // process.exit() and keep the event loop alive in beforeExit
           // handlers (infinite loop with Perfetto tracing). See #22257.
+          const fsImplementation = getFsImplementationIfInitialized()
           if (needMkdir) {
             try {
-              getFsImplementation().mkdirSync(dir)
+              if (fsImplementation) {
+                fsImplementation.mkdirSync(dir)
+              } else {
+                mkdirSync(dir, { recursive: true })
+              }
             } catch {
               // Directory already exists
             }
           }
-          getFsImplementation().appendFileSync(path, content)
+          if (fsImplementation) {
+            fsImplementation.appendFileSync(path, content)
+          } else {
+            appendFileSync(path, content)
+          }
           void updateLatestDebugLogSymlink()
           return
         }
@@ -214,8 +223,9 @@ export function logForDebugging(
   }
 
   // Multiline messages break the jsonl output format, so make any multiline messages JSON.
+  // Use the raw primitive here so the debug sink does not instrument itself.
   if (hasFormattedOutput && message.includes('\n')) {
-    message = jsonStringify(message)
+    message = JSON.stringify(message)
   }
   const timestamp = new Date().toISOString()
   const output = `${timestamp} [${level.toUpperCase()}] ${message.trim()}\n`

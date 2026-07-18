@@ -15,7 +15,7 @@ import { execFileNoThrow } from '../../utils/execFileNoThrow.js'
 import { updateHooksConfigSnapshot } from '../../utils/hooks/hooksConfigSnapshot.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { getPlansDirectory } from '../../utils/plans.js'
-import { setCwd } from '../../utils/Shell.js'
+import { setCwd } from '../../utils/cwd.js'
 import { saveWorktreeState } from '../../utils/sessionStorage.js'
 import {
   cleanupWorktree,

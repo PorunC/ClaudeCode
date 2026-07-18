@@ -39,6 +39,7 @@ const SHELL_PREFIX_FACADE = 'src/utils/shell/prefix.ts'
 const SPAWN_MULTI_AGENT_FACADE = 'src/tools/shared/spawnMultiAgent.ts'
 const TEAMMATE_LAYOUT_FACADE = 'src/utils/swarm/teammateLayoutManager.ts'
 const STOP_TASK_FACADE = 'src/tasks/stopTask.ts'
+const SHELL_FACADE = 'src/utils/Shell.ts'
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -131,6 +132,7 @@ const STOP_TASK_FACADE_EXPORT_OWNERS = new Map([
   ['StopTaskError', 'application/tasks/stopTask.ts'],
   ['stopTask', 'bootstrap/taskStopping.ts'],
 ])
+const SHELL_FACADE_EXPORT_OWNERS = new Map([['setCwd', 'utils/cwd.ts']])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -143,6 +145,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [SPAWN_MULTI_AGENT_FACADE, SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS],
   [TEAMMATE_LAYOUT_FACADE, TEAMMATE_LAYOUT_FACADE_EXPORT_OWNERS],
   [STOP_TASK_FACADE, STOP_TASK_FACADE_EXPORT_OWNERS],
+  [SHELL_FACADE, SHELL_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

@@ -2,7 +2,6 @@ import { execFileSync, spawn } from 'child_process'
 import { constants as fsConstants, readFileSync, unlinkSync } from 'fs'
 import { type FileHandle, mkdir, open, realpath } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
-import { isAbsolute, resolve } from 'path'
 import { join as posixJoin } from 'path/posix'
 import { logEvent } from 'src/services/analytics/index.js'
 import {
@@ -11,9 +10,9 @@ import {
   setCwdState,
 } from '../bootstrap/state.js'
 import { generateTaskId } from '../Task.js'
-import { pwd } from './cwd.js'
+import { pwd, setCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
-import { errorMessage, isENOENT } from './errors.js'
+import { errorMessage } from './errors.js'
 import { getFsImplementation } from './fsOperations.js'
 import { logError } from './log.js'
 import {
@@ -27,6 +26,7 @@ import { TaskOutput } from './task/TaskOutput.js'
 import { which } from './which.js'
 
 export type { ExecResult } from './ShellCommand.js'
+export { setCwd } from './cwd.js'
 
 import { accessSync } from 'fs'
 import { onCwdChangedForHooks } from './hooks/fileChangedWatcher.js'
@@ -438,37 +438,5 @@ export async function exec(
       code: 126, // Standard Unix code for execution errors
       stderr: errorMessage(error),
     })
-  }
-}
-
-/**
- * Set the current working directory
- */
-export function setCwd(path: string, relativeTo?: string): void {
-  const resolved = isAbsolute(path)
-    ? path
-    : resolve(relativeTo || getFsImplementation().cwd(), path)
-  // Resolve symlinks to match the behavior of pwd -P.
-  // realpathSync throws ENOENT if the path doesn't exist - convert to a
-  // friendlier error message instead of a separate existsSync pre-check (TOCTOU).
-  let physicalPath: string
-  try {
-    physicalPath = getFsImplementation().realpathSync(resolved)
-  } catch (e) {
-    if (isENOENT(e)) {
-      throw new Error(`Path "${resolved}" does not exist`)
-    }
-    throw e
-  }
-
-  setCwdState(physicalPath)
-  if (process.env.NODE_ENV !== 'test') {
-    try {
-      logEvent('tengu_shell_set_cwd', {
-        success: true,
-      })
-    } catch (_error) {
-      // Ignore logging errors to prevent test failures
-    }
   }
 }

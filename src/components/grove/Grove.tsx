@@ -2,7 +2,9 @@ import { c as _c } from "react/compiler-runtime";
 import React, { useEffect, useState } from 'react';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
 import { Box, Link, Text, useInput } from '../../ink.js';
-import { type AccountSettings, calculateShouldShowGrove, type GroveConfig, getGroveNoticeConfig, getGroveSettings, markGroveNoticeViewed, updateGroveSettings } from '../../services/api/grove.js';
+import { createInteractiveGroveController } from '../../bootstrap/grove.js';
+import type { GroveInteractiveController } from '../../application/grove/interactive.js';
+import type { AccountSettings } from '../../domain/grove/visibility.js';
 import { Select } from '../CustomSelect/index.js';
 import { Byline } from '../design-system/Byline.js';
 import { Dialog } from '../design-system/Dialog.js';
@@ -12,6 +14,7 @@ type Props = {
   showIfAlreadyViewed: boolean;
   location: 'settings' | 'policy_update_modal' | 'onboarding';
   onDone(decision: GroveDecision): void;
+  controller?: GroveInteractiveController;
 };
 const NEW_TERMS_ASCII = ` _____________
  |          \\  \\
@@ -146,8 +149,11 @@ export function GroveDialog(t0) {
   const {
     showIfAlreadyViewed,
     location,
-    onDone
+    onDone,
+    controller: providedController
   } = t0;
+  // Compatibility default for callers that still use the original props.
+  const controller = providedController ?? createInteractiveGroveController();
   const [shouldShowDialog, setShouldShowDialog] = useState(null);
   const [groveConfig, setGroveConfig] = useState(null);
   let t1;
@@ -155,19 +161,19 @@ export function GroveDialog(t0) {
   if ($[0] !== location || $[1] !== onDone || $[2] !== showIfAlreadyViewed) {
     t1 = () => {
       const checkGroveSettings = async function checkGroveSettings() {
-        const [settingsResult, configResult] = await Promise.all([getGroveSettings(), getGroveNoticeConfig()]);
-        const config = configResult.success ? configResult.data : null;
-        setGroveConfig(config);
-        const shouldShow = calculateShouldShowGrove(settingsResult, configResult, showIfAlreadyViewed);
-        setShouldShowDialog(shouldShow);
-        if (!shouldShow) {
+        const result = await controller.loadDialog(showIfAlreadyViewed);
+        if (result.kind === 'hidden') {
+          setGroveConfig(null);
+          setShouldShowDialog(false);
           onDone("skip_rendering");
           return;
         }
-        markGroveNoticeViewed();
+        setGroveConfig(result.config);
+        setShouldShowDialog(true);
+        void controller.markNoticeViewed();
         logEvent("tengu_grove_policy_viewed", {
           location: location as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          dismissable: config?.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
+          dismissable: result.config.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
         });
       };
       checkGroveSettings();
@@ -195,7 +201,7 @@ export function GroveDialog(t0) {
       bb21: switch (value) {
         case "accept_opt_in":
           {
-            await updateGroveSettings(true);
+            await controller.updateSettings(true);
             logEvent("tengu_grove_policy_submitted", {
               state: true,
               dismissable: groveConfig?.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
@@ -204,7 +210,7 @@ export function GroveDialog(t0) {
           }
         case "accept_opt_out":
           {
-            await updateGroveSettings(false);
+            await controller.updateSettings(false);
             logEvent("tengu_grove_policy_submitted", {
               state: false,
               dismissable: groveConfig?.notice_is_grace_period as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
@@ -353,14 +359,18 @@ type PrivacySettingsDialogProps = {
   settings: AccountSettings;
   domainExcluded?: boolean;
   onDone(): void;
+  controller?: GroveInteractiveController;
 };
 export function PrivacySettingsDialog(t0) {
   const $ = _c(17);
   const {
     settings,
     domainExcluded,
-    onDone
+    onDone,
+    controller: providedController
   } = t0;
+  // Compatibility default for callers that still use the original props.
+  const controller = providedController ?? createInteractiveGroveController();
   const [groveEnabled, setGroveEnabled] = useState(settings.grove_enabled);
   let t1;
   if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
@@ -376,7 +386,7 @@ export function PrivacySettingsDialog(t0) {
       if (!domainExcluded && (key.tab || key.return || input === " ")) {
         const newValue = !groveEnabled;
         setGroveEnabled(newValue);
-        await updateGroveSettings(newValue);
+        await controller.updateSettings(newValue);
       }
     };
     $[1] = domainExcluded;

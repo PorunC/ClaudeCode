@@ -14,6 +14,7 @@ import { KeybindingSetup } from './keybindings/KeybindingProviderSetup.js';
 import { startDeferredPrefetches } from './main.js';
 import { checkGate_CACHED_OR_BLOCKING, initializeGrowthBook, resetGrowthBook } from './services/analytics/growthbook.js';
 import { isQualifiedForGrove } from './services/api/grove.js';
+import { createInteractiveGroveController } from './bootstrap/grove.js';
 import { handleMcpjsonServerApprovals } from './services/mcpServerApproval.js';
 import { AppStateProvider } from './state/AppState.js';
 import { onChangeAppState } from './state/onChangeAppState.js';
@@ -189,10 +190,11 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
   // instead of during the pre-render microtask queue.
   setImmediate(() => initializeTelemetryAfterTrust());
   if (await isQualifiedForGrove()) {
+    const controller = createInteractiveGroveController();
     const {
       GroveDialog
     } = await import('src/components/grove/Grove.js');
-    const decision = await showSetupDialog<string>(root, done => <GroveDialog showIfAlreadyViewed={false} location={onboardingShown ? 'onboarding' : 'policy_update_modal'} onDone={done} />);
+    const decision = await showSetupDialog<string>(root, done => <GroveDialog showIfAlreadyViewed={false} location={onboardingShown ? 'onboarding' : 'policy_update_modal'} onDone={done} controller={controller} />);
     if (decision === 'escape') {
       logEvent('tengu_grove_policy_exited', {});
       gracefulShutdownSync(0);

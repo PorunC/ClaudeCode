@@ -3,11 +3,17 @@ import {
   getGroveSettings,
   isQualifiedForGrove,
   markGroveNoticeViewed,
+  updateGroveSettings,
 } from '../infrastructure/api/grove.js'
 import {
   presentNonInteractiveGrove,
   type NonInteractiveGrovePresentationDependencies,
 } from '../presentation/grove/nonInteractive.js'
+import {
+  loadGroveDialog,
+  type GroveInteractiveController,
+  type GroveInteractiveDependencies,
+} from '../application/grove/interactive.js'
 
 export type NonInteractiveGroveRuntimeDependencies = Pick<
   NonInteractiveGrovePresentationDependencies,
@@ -28,6 +34,24 @@ export function createNonInteractiveGroveCheck(
       markNoticeViewed: markGroveNoticeViewed,
       ...runtime,
     })
+}
+
+/** Compose the interactive Grove controller from the real API adapters. */
+export function createInteractiveGroveController(): GroveInteractiveController {
+  const dependencies: GroveInteractiveDependencies = {
+    getSettings: getGroveSettings,
+    getConfig: getGroveNoticeConfig,
+    markNoticeViewed: markGroveNoticeViewed,
+    updateSettings: updateGroveSettings,
+    now: Date.now,
+  }
+
+  return {
+    loadDialog: showIfAlreadyViewed =>
+      loadGroveDialog(dependencies, showIfAlreadyViewed),
+    markNoticeViewed: dependencies.markNoticeViewed,
+    updateSettings: dependencies.updateSettings,
+  }
 }
 
 export { isQualifiedForGrove }

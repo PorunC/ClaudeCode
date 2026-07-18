@@ -25,6 +25,9 @@ import { companionIntroText } from '../buddy/prompt.js'
 import {
   CANCEL_MESSAGE,
   extractTextContent,
+  getAssistantMessageText,
+  getContentText,
+  getUserMessageText,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -40,6 +43,9 @@ import {
 export {
   CANCEL_MESSAGE,
   extractTextContent,
+  getAssistantMessageText,
+  getContentText,
+  getUserMessageText,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -2664,36 +2670,6 @@ export function filterUnresolvedToolUses(messages: Message[]): Message[] {
   })
 }
 
-export function getAssistantMessageText(message: Message): string | null {
-  if (message.type !== 'assistant') {
-    return null
-  }
-
-  // For content blocks array, extract and concatenate text blocks
-  if (Array.isArray(message.message.content)) {
-    return (
-      message.message.content
-        .filter(block => block.type === 'text')
-        .map(block => (block.type === 'text' ? block.text : ''))
-        .join('\n')
-        .trim() || null
-    )
-  }
-  return null
-}
-
-export function getUserMessageText(
-  message: Message | NormalizedMessage,
-): string | null {
-  if (message.type !== 'user') {
-    return null
-  }
-
-  const content = message.message.content
-
-  return getContentText(content)
-}
-
 export function textForResubmit(
   msg: UserMessage,
 ): { text: string; mode: 'bash' | 'prompt' } | null {
@@ -2707,18 +2683,6 @@ export function textForResubmit(
     return { text: `${cmd} ${args}`, mode: 'prompt' }
   }
   return { text: stripIdeContextTags(content), mode: 'prompt' }
-}
-
-export function getContentText(
-  content: string | DeepImmutable<Array<ContentBlockParam>>,
-): string | null {
-  if (typeof content === 'string') {
-    return content
-  }
-  if (Array.isArray(content)) {
-    return extractTextContent(content, '\n').trim() || null
-  }
-  return null
 }
 
 export type StreamingToolUse = {

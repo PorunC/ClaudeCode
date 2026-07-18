@@ -45,3 +45,53 @@ export function extractTextContent(
     .map(block => block.text)
     .join(separator)
 }
+
+type MessageTextSource = {
+  readonly type: string
+  readonly message?: unknown
+}
+
+type MessageContent =
+  | string
+  | readonly {
+      readonly type: string
+      readonly text?: string
+    }[]
+type MessageContentBlock = Exclude<MessageContent, string>[number]
+
+export function getAssistantMessageText(
+  message: MessageTextSource,
+): string | null {
+  if (message.type !== 'assistant') {
+    return null
+  }
+
+  const content = (message.message as { content: unknown }).content
+  if (Array.isArray(content)) {
+    return (
+      extractTextContent(content as MessageContentBlock[], '\n').trim() || null
+    )
+  }
+  return null
+}
+
+export function getUserMessageText(
+  message: MessageTextSource,
+): string | null {
+  if (message.type !== 'user') {
+    return null
+  }
+
+  const content = (message.message as { content: MessageContent }).content
+  return getContentText(content)
+}
+
+export function getContentText(content: MessageContent): string | null {
+  if (typeof content === 'string') {
+    return content
+  }
+  if (Array.isArray(content)) {
+    return extractTextContent(content, '\n').trim() || null
+  }
+  return null
+}

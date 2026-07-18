@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import {
   CANCEL_MESSAGE,
   extractTextContent,
+  getAssistantMessageText,
+  getContentText,
+  getUserMessageText,
   INTERRUPT_MESSAGE,
   INTERRUPT_MESSAGE_FOR_TOOL_USE,
   isEmptyMessageText,
@@ -69,11 +72,59 @@ describe('conversation message text rules', () => {
     expect(extractTextContent([{ type: 'image' }])).toBe('')
   })
 
+  test('projects text from assistant, user, and raw message content', () => {
+    expect(
+      getAssistantMessageText({
+        type: 'assistant',
+        message: {
+          content: [
+            { type: 'text', text: 'first' },
+            { type: 'tool_use' },
+            { type: 'text', text: 'second' },
+          ],
+        },
+      }),
+    ).toBe('first\nsecond')
+    expect(
+      getAssistantMessageText({
+        type: 'assistant',
+        message: { content: 'legacy string content' },
+      }),
+    ).toBeNull()
+    expect(getAssistantMessageText({ type: 'user' })).toBeNull()
+
+    expect(
+      getUserMessageText({
+        type: 'user',
+        message: { content: '  original user text  ' },
+      }),
+    ).toBe('  original user text  ')
+    expect(
+      getUserMessageText({
+        type: 'user',
+        message: {
+          content: [
+            { type: 'text', text: ' first ' },
+            { type: 'image' },
+            { type: 'text', text: 'second' },
+          ],
+        },
+      }),
+    ).toBe('first \nsecond')
+    expect(getUserMessageText({ type: 'assistant' })).toBeNull()
+
+    expect(getContentText('')).toBe('')
+    expect(getContentText([{ type: 'image' }])).toBeNull()
+  })
+
   test('keeps the legacy message facade exports identical', async () => {
     const legacy = await import('../../utils/messages.js')
 
     expect(legacy.CANCEL_MESSAGE).toBe(CANCEL_MESSAGE)
     expect(legacy.extractTextContent).toBe(extractTextContent)
+    expect(legacy.getAssistantMessageText).toBe(getAssistantMessageText)
+    expect(legacy.getContentText).toBe(getContentText)
+    expect(legacy.getUserMessageText).toBe(getUserMessageText)
     expect(legacy.INTERRUPT_MESSAGE).toBe(INTERRUPT_MESSAGE)
     expect(legacy.INTERRUPT_MESSAGE_FOR_TOOL_USE).toBe(
       INTERRUPT_MESSAGE_FOR_TOOL_USE,

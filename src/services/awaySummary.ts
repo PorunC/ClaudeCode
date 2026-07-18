@@ -1,11 +1,9 @@
 import { APIUserAbortError } from '@anthropic-ai/sdk'
+import { getAssistantMessageText } from '../domain/conversation/messageText.js'
 import { getEmptyToolPermissionContext } from '../Tool.js'
 import type { Message } from '../types/message.js'
 import { logForDebugging } from '../utils/debug.js'
-import {
-  createUserMessage,
-  getAssistantMessageText,
-} from '../utils/messages.js'
+import { createUserMessage } from '../utils/messages.js'
 import { getSmallFastModel } from '../utils/model/model.js'
 import { asSystemPrompt } from '../utils/systemPromptType.js'
 import { queryModelWithoutStreaming } from './api/claude.js'

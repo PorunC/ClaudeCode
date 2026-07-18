@@ -187,11 +187,11 @@ import {
   clearAllLSPDiagnostics,
 } from '../services/lsp/LSPDiagnosticRegistry.js'
 import { logForDebugging } from './debug.js'
-import { extractTextContent } from '../domain/conversation/messageText.js'
 import {
+  extractTextContent,
   getUserMessageText,
-  isThinkingMessage,
-} from './messages.js'
+} from '../domain/conversation/messageText.js'
+import { isThinkingMessage } from './messages.js'
 import { isHumanTurn } from './messagePredicates.js'
 import { isEnvTruthy, getClaudeConfigHomeDir } from './envUtils.js'
 import { feature } from 'bun:bundle'

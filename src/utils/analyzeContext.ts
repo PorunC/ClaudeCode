@@ -1,9 +1,6 @@
 import { feature } from 'bun:bundle'
 import type { Anthropic } from '@anthropic-ai/sdk'
-import {
-  getSystemPrompt,
-  SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
-} from 'src/constants/prompts.js'
+import { getSystemPrompt } from 'src/constants/prompts.js'
 import { microcompactMessages } from 'src/services/compact/microCompact.js'
 import { getSdkBetas } from '../bootstrap/state.js'
 import { getCommandName } from '../commands.js'
@@ -46,6 +43,7 @@ import type {
   NormalizedUserMessage,
   UserMessage,
 } from '../types/message.js'
+import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
 import { toolToAPISchema } from './api.js'
 import { filterInjectedMemoryFiles, getMemoryFiles } from './claudemd.js'
 import { getContextWindowForModel } from './context.js'

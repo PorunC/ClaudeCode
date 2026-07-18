@@ -13,6 +13,8 @@ import * as authModule from '../utils/auth.js'
 import { isEnvTruthy } from '../utils/envUtils.js'
 import { lt } from '../utils/semver.js'
 
+export { getCcrAutoConnectDefault } from '../bootstrap/remoteControlStartup.js'
+
 /**
  * Runtime check for bridge mode entitlement.
  *
@@ -170,22 +172,6 @@ export function checkBridgeMinVersion(): string | null {
     }
   }
   return null
-}
-
-/**
- * Default for remoteControlAtStartup when the user hasn't explicitly set it.
- * When the CCR_AUTO_CONNECT build flag is present (ant-only) and the
- * tengu_cobalt_harbor GrowthBook gate is on, all sessions connect to CCR by
- * default — the user can still opt out by setting remoteControlAtStartup=false
- * in config (explicit settings always win over this default).
- *
- * Defined here rather than in config.ts to avoid a direct
- * config.ts → growthbook.ts import cycle (growthbook.ts → user.ts → config.ts).
- */
-export function getCcrAutoConnectDefault(): boolean {
-  return feature('CCR_AUTO_CONNECT')
-    ? getFeatureValue_CACHED_MAY_BE_STALE('tengu_cobalt_harbor', false)
-    : false
 }
 
 /**

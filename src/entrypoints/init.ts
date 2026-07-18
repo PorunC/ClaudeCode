@@ -7,6 +7,7 @@ import { getIsNonInteractiveSession } from 'src/bootstrap/state.js'
 import { setGrowthBookExposurePort } from '../application/ports/growthBookExposure.js'
 import { configureLineNumberFormatting } from '../bootstrap/fileFormatting.js'
 import { configureMemoryExtractionPolicy } from '../bootstrap/memoryExtraction.js'
+import { configureRemoteControlStartupPolicy } from '../bootstrap/remoteControlStartup.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
 import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
@@ -67,6 +68,7 @@ export const init = memoize(async (): Promise<void> => {
   const initStartTime = Date.now()
   configureLineNumberFormatting()
   configureMemoryExtractionPolicy()
+  configureRemoteControlStartupPolicy()
   logForDiagnosticsNoPII('info', 'init_started')
   profileCheckpoint('init_function_start')
 

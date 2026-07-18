@@ -7,6 +7,12 @@ export type ApiClientRequest<FetchOverride = unknown> = {
   source?: string
 }
 
+/** Session-scoped values supplied by Bootstrap composition. */
+export type ApiClientRuntime = {
+  sessionId: string
+  isNonInteractiveSession: boolean
+}
+
 /** Application-facing factory contract implemented by an API adapter. */
 export type ApiClientFactory<Client, FetchOverride = unknown> = (
   request: ApiClientRequest<FetchOverride>,

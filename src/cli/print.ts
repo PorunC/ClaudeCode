@@ -62,6 +62,7 @@ import { externalMetadataToAppState } from 'src/state/onChangeAppState.js'
 import { getInMemoryErrors, logError, logMCPDebug } from 'src/utils/log.js'
 import {
   writeToStdout,
+  writeToStderr,
   registerProcessOutputErrorHandlers,
 } from 'src/utils/process.js'
 import type { Stream } from 'src/utils/stream.js'
@@ -251,8 +252,8 @@ import { setupVscodeSdkMcp } from 'src/services/mcp/vscodeSdkMcp.js'
 import { getAllMcpConfigs } from 'src/services/mcp/config.js'
 import {
   isQualifiedForGrove,
-  checkGroveForNonInteractive,
-} from 'src/services/api/grove.js'
+  createNonInteractiveGroveCheck,
+} from 'src/bootstrap/grove.js'
 import {
   toInternalMessages,
   toSDKRateLimitInfo,
@@ -375,6 +376,17 @@ const extractMemoriesModule = feature('EXTRACT_MEMORIES')
   ? (require('../services/extractMemories/extractMemories.js') as typeof import('../services/extractMemories/extractMemories.js'))
   : null
 /* eslint-enable @typescript-eslint/no-require-imports */
+
+const runNonInteractiveGroveCheck = createNonInteractiveGroveCheck({
+  logViewed: dismissable => {
+    logEvent('tengu_grove_print_viewed', {
+      dismissable:
+        dismissable as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    })
+  },
+  writeToStderr,
+  gracefulShutdown,
+})
 
 const SHUTDOWN_TEAM_PROMPT = `<system-reminder>
 You are running in non-interactive mode and cannot return a response to the user until your team is shut down.
@@ -556,7 +568,7 @@ export async function runHeadless(
 
   // Check Grove requirements for non-interactive consumer subscribers
   if (await isQualifiedForGrove()) {
-    await checkGroveForNonInteractive()
+    await runNonInteractiveGroveCheck()
   }
   headlessProfilerCheckpoint('after_grove_check')
 

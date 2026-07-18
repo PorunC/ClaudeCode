@@ -61,14 +61,32 @@ const APP_STATE_STORE_FACADE_EXPORT_OWNERS = new Map([
   ['SpeculationState', 'application/promptSuggestion/state.ts'],
 ])
 const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
+  ['AUTO_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
+  [
+    'buildClassifierUnavailableMessage',
+    'domain/permissions/rejectionMessages.ts',
+  ],
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
+  ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['INTERRUPT_MESSAGE', 'domain/conversation/messageText.ts'],
   ['INTERRUPT_MESSAGE_FOR_TOOL_USE', 'domain/conversation/messageText.ts'],
   ['isEmptyMessageText', 'domain/conversation/messageText.ts'],
+  ['isClassifierDenial', 'domain/permissions/rejectionMessages.ts'],
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
+  ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
   ['REJECT_MESSAGE', 'domain/conversation/messageText.ts'],
+  [
+    'REJECT_MESSAGE_WITH_REASON_PREFIX',
+    'domain/permissions/rejectionMessages.ts',
+  ],
   ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
+  ['SUBAGENT_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
+  [
+    'SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX',
+    'domain/permissions/rejectionMessages.ts',
+  ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([

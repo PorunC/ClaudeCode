@@ -1,10 +1,13 @@
 import * as React from 'react';
 import { createLogoutUseCase } from '../../bootstrap/logout.js';
-import { clearTrustedDeviceTokenCache } from '../../bridge/trustedDevice.js';
+import {
+  clearGroveCaches,
+  clearPolicyLimitsCache,
+  clearToolSchemaCache,
+  clearTrustedDeviceCache,
+} from '../../infrastructure/auth/cacheAdapters.js';
 import { Text } from '../../ink.js';
-import { clearGroveCaches } from '../../bootstrap/grove.js';
 import { refreshGrowthBookAfterAuthChange } from '../../services/analytics/growthbook.js';
-import { clearPolicyLimitsCache } from '../../services/policyLimits/index.js';
 // flushTelemetry is loaded lazily to avoid pulling in ~1.1MB of OpenTelemetry at startup
 import { clearRemoteManagedSettingsCache } from '../../services/remoteManagedSettings/index.js';
 import { getClaudeAIOAuthTokens, removeApiKey } from '../../utils/auth.js';
@@ -12,7 +15,6 @@ import { clearBetasCaches } from '../../utils/betas.js';
 import { saveGlobalConfig } from '../../utils/config.js';
 import { gracefulShutdownSync } from '../../utils/gracefulShutdown.js';
 import { getSecureStorage } from '../../utils/secureStorage/index.js';
-import { clearToolSchemaCache } from '../../utils/toolSchemaCache.js';
 import { resetUserCache } from '../../utils/user.js';
 
 function clearAccountState(clearOnboarding: boolean): void {
@@ -48,7 +50,7 @@ const logoutUseCase = createLogoutUseCase({
   clearAccountState,
   authCacheInvalidation: {
     clearAuthTokenCache: () => getClaudeAIOAuthTokens.cache?.clear?.(),
-    clearTrustedDeviceCache: clearTrustedDeviceTokenCache,
+    clearTrustedDeviceCache,
     clearBetasCache: clearBetasCaches,
     clearToolSchemaCache,
     clearUserCache: resetUserCache,

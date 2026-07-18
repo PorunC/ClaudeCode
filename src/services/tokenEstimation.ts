@@ -26,6 +26,16 @@ import { isToolReferenceBlock } from '../utils/toolSearch.js'
 import { getAPIMetadata, getExtraBodyParams } from './api/claude.js'
 import { getAnthropicClient } from './api/client.js'
 import { withTokenCountVCR } from './vcr.js'
+import {
+  bytesPerTokenForFileType,
+  roughTokenCountEstimation,
+  roughTokenCountEstimationForFileType,
+} from '../shared/text/tokenEstimation.js'
+export {
+  bytesPerTokenForFileType,
+  roughTokenCountEstimation,
+  roughTokenCountEstimationForFileType,
+} from '../shared/text/tokenEstimation.js'
 
 // Minimal values for token counting with thinking enabled
 // API constraint: max_tokens must be greater than thinking.budget_tokens
@@ -198,47 +208,6 @@ export async function countMessagesTokensWithAPI(
       return null
     }
   })
-}
-
-export function roughTokenCountEstimation(
-  content: string,
-  bytesPerToken: number = 4,
-): number {
-  return Math.round(content.length / bytesPerToken)
-}
-
-/**
- * Returns an estimated bytes-per-token ratio for a given file extension.
- * Dense JSON has many single-character tokens (`{`, `}`, `:`, `,`, `"`)
- * which makes the real ratio closer to 2 rather than the default 4.
- */
-export function bytesPerTokenForFileType(fileExtension: string): number {
-  switch (fileExtension) {
-    case 'json':
-    case 'jsonl':
-    case 'jsonc':
-      return 2
-    default:
-      return 4
-  }
-}
-
-/**
- * Like {@link roughTokenCountEstimation} but uses a more accurate
- * bytes-per-token ratio when the file type is known.
- *
- * This matters when the API-based token count is unavailable (e.g. on
- * Bedrock) and we fall back to the rough estimate — an underestimate can
- * let an oversized tool result slip into the conversation.
- */
-export function roughTokenCountEstimationForFileType(
-  content: string,
-  fileExtension: string,
-): number {
-  return roughTokenCountEstimation(
-    content,
-    bytesPerTokenForFileType(fileExtension),
-  )
 }
 
 /**

@@ -20,11 +20,6 @@ import {
   sanitizeToolNameForAnalytics,
 } from 'src/services/analytics/metadata.js'
 import {
-  addToToolDuration,
-  getCodeEditToolDecisionCounter,
-  getStatsStore,
-} from '../../bootstrap/state.js'
-import {
   buildCodeEditToolAttributes,
   isCodeEditingTool,
 } from '../../hooks/toolPermission/permissionLogging.js'
@@ -837,7 +832,7 @@ async function checkPermissionsAndCallTool(
         resultingMessages.push(result.message)
         break
       case 'stop':
-        getStatsStore()?.observe(
+        toolUseContext.toolExecutionMetrics?.observe(
           'pre_tool_hook_duration_ms',
           Date.now() - preToolHookStart,
         )
@@ -852,7 +847,10 @@ async function checkPermissionsAndCallTool(
     }
   }
   const preToolHookDurationMs = Date.now() - preToolHookStart
-  getStatsStore()?.observe('pre_tool_hook_duration_ms', preToolHookDurationMs)
+  toolUseContext.toolExecutionMetrics?.observe(
+    'pre_tool_hook_duration_ms',
+    preToolHookDurationMs,
+  )
   if (preToolHookDurationMs >= SLOW_PHASE_LOG_THRESHOLD_MS) {
     logForDebugging(
       `Slow PreToolUse hooks: ${preToolHookDurationMs}ms for ${tool.name} (${preToolHookInfos.length} hooks)`,
@@ -963,7 +961,9 @@ async function checkPermissionsAndCallTool(
         processedInput,
         decision,
         source,
-      ).then(attributes => getCodeEditToolDecisionCounter()?.add(1, attributes))
+      ).then(attributes =>
+        toolUseContext.toolExecutionMetrics?.recordCodeEditDecision(attributes),
+      )
     }
   }
 
@@ -1212,7 +1212,7 @@ async function checkPermissionsAndCallTool(
       },
     )
     const durationMs = Date.now() - startTime
-    addToToolDuration(durationMs)
+    toolUseContext.toolExecutionMetrics?.addToolDuration(durationMs)
 
     // Log tool content/output as span event if enabled
     if (result.data && typeof result.data === 'object') {
@@ -1579,7 +1579,7 @@ async function checkPermissionsAndCallTool(
     return resultingMessages
   } catch (error) {
     const durationMs = Date.now() - startTime
-    addToToolDuration(durationMs)
+    toolUseContext.toolExecutionMetrics?.addToolDuration(durationMs)
 
     endToolExecutionSpan({
       success: false,

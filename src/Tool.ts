@@ -9,6 +9,7 @@ import type {
 import type { UUID } from 'crypto'
 import type { z } from 'zod/v4'
 import type { Command } from './commands.js'
+import type { ToolExecutionMetrics } from './application/ports/toolExecutionMetrics.js'
 import type { CanUseToolFn } from './hooks/useCanUseTool.js'
 import type { ThinkingConfig } from './utils/thinking.js'
 
@@ -225,7 +226,9 @@ export type ToolUseContext = {
   discoveredSkillNames?: Set<string>
   userModified?: boolean
   setInProgressToolUseIDs: (f: (prev: Set<string>) => Set<string>) => void
-  /** Only wired in interactive (REPL) contexts; SDK/QueryEngine don't set this. */
+  /** Optional composition-provided metrics for tool execution infrastructure. */
+  toolExecutionMetrics?: ToolExecutionMetrics
+  /** Only wired in contexts that expose interactive tool cancellation. */
   setHasInterruptibleToolInProgress?: (v: boolean) => void
   setResponseLength: (f: (prev: number) => number) => void
   /** Ant-only: push a new API metrics entry for OTPS tracking.

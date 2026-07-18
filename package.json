@@ -17,7 +17,8 @@
   "scripts": {
     "dev": "bun run ./src/dev-entry.ts",
     "start": "bun run ./src/dev-entry.ts",
-    "version": "bun run ./src/dev-entry.ts --version"
+    "version": "bun run ./src/dev-entry.ts --version",
+    "check:architecture": "bun run ./scripts/check-architecture.ts"
   },
   "dependencies": {
     "@alcalzone/ansi-tokenize": "*",

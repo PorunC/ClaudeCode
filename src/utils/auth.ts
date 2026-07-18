@@ -15,6 +15,7 @@ import {
   getIsNonInteractiveSession,
   preferThirdPartyAuthentication,
 } from '../bootstrap/state.js'
+import { clearBetaHeaderCaches } from '../infrastructure/cache/betaHeaders.js'
 import {
   getMockSubscriptionType,
   shouldUseMockSubscription,
@@ -40,7 +41,6 @@ import {
   isValidAwsStsOutput,
 } from './aws.js'
 import { AwsAuthStatusManager } from './awsAuthStatusManager.js'
-import { clearBetasCaches } from './betas.js'
 import {
   type AccountInfo,
   checkHasTrustDialogAccepted,
@@ -1237,7 +1237,7 @@ export function saveOAuthTokensIfNeeded(tokens: OAuthTokens): {
     }
 
     getClaudeAIOAuthTokens.cache?.clear?.()
-    clearBetasCaches()
+    clearBetaHeaderCaches()
     clearToolSchemaCache()
     return updateStatus
   } catch (error) {

@@ -5,7 +5,7 @@ export {
 } from '../../services/remoteManagedSettings/index.js'
 export { clearPolicyLimitsCache } from '../../services/policyLimits/index.js'
 export { refreshGrowthBookAfterAuthChange as refreshGrowthBook } from '../../services/analytics/growthbook.js'
-export { clearBetasCaches as clearBetasCache } from '../../utils/betas.js'
+export { clearBetaHeaderCaches as clearBetasCache } from '../cache/betaHeaders.js'
 export { clearToolSchemaCache } from '../../utils/toolSchemaCache.js'
 export { resetUserCache as clearUserCache } from '../../utils/user.js'
 

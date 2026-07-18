@@ -5,6 +5,7 @@ import {
   getFeatureValue_CACHED_MAY_BE_STALE,
 } from 'src/services/analytics/growthbook.js'
 import { getIsNonInteractiveSession, getSdkBetas } from '../bootstrap/state.js'
+import { betaHeaderCacheState } from '../infrastructure/cache/betaHeaders.js'
 import {
   BEDROCK_EXTRA_PARAMS_HEADERS,
   CLAUDE_CODE_20250219_BETA_HEADER,
@@ -367,6 +368,7 @@ export const getAllModelBetas = memoize((model: string): string[] => {
   }
   return betaHeaders
 })
+getAllModelBetas.cache = betaHeaderCacheState.allModelBetas
 
 export const getModelBetas = memoize((model: string): string[] => {
   const modelBetas = getAllModelBetas(model)
@@ -375,6 +377,7 @@ export const getModelBetas = memoize((model: string): string[] => {
   }
   return modelBetas
 })
+getModelBetas.cache = betaHeaderCacheState.modelBetas
 
 export const getBedrockExtraBodyParamsBetas = memoize(
   (model: string): string[] => {
@@ -382,6 +385,8 @@ export const getBedrockExtraBodyParamsBetas = memoize(
     return modelBetas.filter(b => BEDROCK_EXTRA_PARAMS_HEADERS.has(b))
   },
 )
+getBedrockExtraBodyParamsBetas.cache =
+  betaHeaderCacheState.bedrockExtraBodyParams
 
 /**
  * Merge SDK-provided betas with auto-detected model betas.
@@ -427,8 +432,4 @@ export function getMergedBetas(
   return [...baseBetas, ...sdkBetas.filter(b => !baseBetas.includes(b))]
 }
 
-export function clearBetasCaches(): void {
-  getAllModelBetas.cache?.clear?.()
-  getModelBetas.cache?.clear?.()
-  getBedrockExtraBodyParamsBetas.cache?.clear?.()
-}
+export { clearBetaHeaderCaches as clearBetasCaches } from '../infrastructure/cache/betaHeaders.js'

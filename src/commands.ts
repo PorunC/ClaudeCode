@@ -208,6 +208,7 @@ import {
   getCommandName,
   isCommandEnabled,
 } from './types/command.js'
+import { setBuiltInCommandNameProvider } from './application/ports/builtInCommandNames.js'
 
 // Re-export types from the centralized location
 export type {
@@ -349,6 +350,8 @@ export const builtInCommandNames = memoize(
   (): Set<string> =>
     new Set(COMMANDS().flatMap(_ => [_.name, ...(_.aliases ?? [])])),
 )
+
+setBuiltInCommandNameProvider(name => builtInCommandNames().has(name))
 
 async function getSkills(cwd: string): Promise<{
   skillDirCommands: Command[]

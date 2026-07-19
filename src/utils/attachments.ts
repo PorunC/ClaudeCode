@@ -196,6 +196,11 @@ import {
   getSelectedLinesFromIDE as getSelectedLinesFromIDEApplication,
   type IdeAttachmentDependencies,
 } from '../application/conversation/ideAttachments.js'
+import {
+  getCompactionReminderAttachment as getCompactionReminderAttachmentBootstrap,
+  getContextEfficiencyAttachment as getContextEfficiencyAttachmentBootstrap,
+  type ContextReminderDependencies,
+} from '../bootstrap/contextReminderAttachments.js'
 import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
 import { tryGetPDFReference as tryGetPDFReferenceInfrastructure } from '../infrastructure/filesystem/pdfReferenceAttachment.js'
 import {
@@ -320,6 +325,16 @@ const changedFileAttachmentDependencies: ChangedFileAttachmentDependencies<
       file: path,
     } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
   },
+}
+
+const contextReminderDependencies: ContextReminderDependencies = {
+  isCompactionExperimentEnabled: () =>
+    getFeatureValue_CACHED_MAY_BE_STALE('tengu_marble_fox', false),
+  isAutoCompactEnabled,
+  getContextWindowForModel,
+  getSdkBetas,
+  getEffectiveContextWindowSize,
+  tokenCountWithEstimation,
 }
 
 export const TODO_REMINDER_CONFIG = {
@@ -3081,26 +3096,11 @@ export function getCompactionReminderAttachment(
   messages: Message[],
   model: string,
 ): Attachment[] {
-  if (!getFeatureValue_CACHED_MAY_BE_STALE('tengu_marble_fox', false)) {
-    return []
-  }
-
-  if (!isAutoCompactEnabled()) {
-    return []
-  }
-
-  const contextWindow = getContextWindowForModel(model, getSdkBetas())
-  if (contextWindow < 1_000_000) {
-    return []
-  }
-
-  const effectiveWindow = getEffectiveContextWindowSize(model)
-  const usedTokens = tokenCountWithEstimation(messages)
-  if (usedTokens < effectiveWindow * 0.25) {
-    return []
-  }
-
-  return [{ type: 'compaction_reminder' }]
+  return getCompactionReminderAttachmentBootstrap(
+    messages,
+    model,
+    contextReminderDependencies,
+  )
 }
 
 /**
@@ -3112,21 +3112,5 @@ export function getCompactionReminderAttachment(
 export function getContextEfficiencyAttachment(
   messages: Message[],
 ): Attachment[] {
-  if (!feature('HISTORY_SNIP')) {
-    return []
-  }
-  // Gate must match SnipTool.isEnabled() — don't nudge toward a tool that
-  // isn't in the tool list. Lazy require keeps this file snip-string-free.
-  const { isSnipRuntimeEnabled, shouldNudgeForSnips } =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('../services/compact/snipCompact.js') as typeof import('../services/compact/snipCompact.js')
-  if (!isSnipRuntimeEnabled()) {
-    return []
-  }
-
-  if (!shouldNudgeForSnips(messages)) {
-    return []
-  }
-
-  return [{ type: 'context_efficiency' }]
+  return getContextEfficiencyAttachmentBootstrap(messages)
 }

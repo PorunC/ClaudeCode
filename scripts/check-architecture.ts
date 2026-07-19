@@ -379,6 +379,14 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
     'getVerifyPlanReminderTurnCount',
     'domain/conversation/reminderTurnCounts.ts',
   ],
+  [
+    'getCompactionReminderAttachment',
+    'bootstrap/contextReminderAttachments.ts',
+  ],
+  [
+    'getContextEfficiencyAttachment',
+    'bootstrap/contextReminderAttachments.ts',
+  ],
   ['extractAgentMentions', 'domain/conversation/mentions.ts'],
   ['extractAtMentionedFiles', 'domain/conversation/mentions.ts'],
   ['extractMcpResourceMentions', 'domain/conversation/mentions.ts'],

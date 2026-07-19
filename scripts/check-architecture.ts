@@ -50,6 +50,7 @@ const TOOL_SEARCH_UTIL_FACADE = 'src/utils/toolSearch.ts'
 const VCR_FACADE = 'src/services/vcr.ts'
 const ANALYZE_CONTEXT_FACADE = 'src/utils/analyzeContext.ts'
 const DIAGNOSTIC_TRACKING_FACADE = 'src/services/diagnosticTracking.ts'
+const AWAY_SUMMARY_FACADE = 'src/services/awaySummary.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -459,6 +460,9 @@ const DIAGNOSTIC_TRACKING_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/diagnostics/ideDiagnosticTracker.ts',
   ],
 ])
+const AWAY_SUMMARY_FACADE_EXPORT_OWNERS = new Map([
+  ['generateAwaySummary', 'bootstrap/awaySummary.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -497,6 +501,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
     DIAGNOSTIC_TRACKING_FACADE,
     DIAGNOSTIC_TRACKING_FACADE_EXPORT_OWNERS,
   ],
+  [AWAY_SUMMARY_FACADE, AWAY_SUMMARY_FACADE_EXPORT_OWNERS],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

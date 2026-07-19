@@ -5,7 +5,7 @@ import {
   subscribeTerminalFocus,
 } from '../ink/terminal-focus-state.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
-import { generateAwaySummary } from '../services/awaySummary.js'
+import { generateAwaySummary } from '../bootstrap/awaySummary.js'
 import type { Message } from '../types/message.js'
 import { createAwaySummaryMessage } from '../infrastructure/messages/createSystemMessage.js'
 

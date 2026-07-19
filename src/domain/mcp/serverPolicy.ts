@@ -18,6 +18,23 @@ export type McpServerPolicy = {
   readonly deniedMcpServers?: readonly McpServerPolicyEntry[]
 }
 
+export type EnterpriseCompatibleDynamicMcpConfig = {
+  readonly type?: string
+  readonly name?: string
+}
+
+/** Enterprise MCP permits only the internal VS Code SDK bridge dynamically. */
+export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
+  configs: Readonly<
+    Record<string, EnterpriseCompatibleDynamicMcpConfig>
+  >,
+): boolean {
+  // This narrow exception preserves VS Code support for enterprise users.
+  return Object.values(configs).every(
+    config => config.type === 'sdk' && config.name === 'claude-vscode',
+  )
+}
+
 function urlPatternToRegex(pattern: string): RegExp {
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(`^${escaped.replace(/\*/g, '.*')}$`)

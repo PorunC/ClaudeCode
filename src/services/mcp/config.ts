@@ -26,6 +26,7 @@ import {
   getClaudeCodeMcpConfigs,
 } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
+import { areMcpConfigsAllowedWithEnterpriseMcpConfig } from '../../domain/mcp/serverPolicy.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
@@ -35,6 +36,7 @@ import {
 import type { ScopedMcpServerConfig } from './types.js'
 
 export {
+  areMcpConfigsAllowedWithEnterpriseMcpConfig,
   filterMcpServersByPolicy,
   addMcpConfig,
   doesEnterpriseMcpConfigExist,
@@ -101,19 +103,4 @@ export function dedupClaudeAiMcpServers(
     isManualServerDisabled: isMcpServerDisabled,
     logDebug: logForDebugging,
   })
-}
-
-/**
- * Check if all MCP servers in a config are allowed with enterprise MCP config.
- */
-export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
-  configs: Record<string, ScopedMcpServerConfig>,
-): boolean {
-  // NOTE: While all SDK MCP servers should be safe from a security perspective, we are still discussing
-  // what the best way to do this is. In the meantime, we are limiting this to claude-vscode for now to
-  // unbreak the VSCode extension for certain enterprise customers who have enterprise MCP config enabled.
-  // https://anthropic.slack.com/archives/C093UA0KLD7/p1764975463670109
-  return Object.values(configs).every(
-    c => c.type === 'sdk' && c.name === 'claude-vscode',
-  )
 }

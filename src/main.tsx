@@ -146,7 +146,7 @@ import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js'
 import { clearServerCache } from 'src/services/mcp/client.js';
 import { doesEnterpriseMcpConfigExist } from './bootstrap/mcpConfigMutations.js';
 import { getClaudeCodeMcpConfigs } from './bootstrap/claudeCodeMcpConfigs.js';
-import { areMcpConfigsAllowedWithEnterpriseMcpConfig } from 'src/services/mcp/config.js';
+import { areMcpConfigsAllowedWithEnterpriseMcpConfig } from './domain/mcp/serverPolicy.js';
 import { filterMcpServersByPolicy } from './bootstrap/mcpServerPolicy.js';
 import { excludeCommandsByServer, excludeResourcesByServer } from 'src/services/mcp/utils.js';
 import { isXaaEnabled } from 'src/services/mcp/xaaIdpLogin.js';

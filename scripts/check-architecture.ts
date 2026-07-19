@@ -665,6 +665,10 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
 ])
 const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['addMcpConfig', 'bootstrap/mcpConfigMutations.ts'],
+  [
+    'areMcpConfigsAllowedWithEnterpriseMcpConfig',
+    'domain/mcp/serverPolicy.ts',
+  ],
   ['dedupClaudeAiMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
   [
     'doesEnterpriseMcpConfigExist',

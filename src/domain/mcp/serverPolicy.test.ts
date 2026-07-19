@@ -1,10 +1,36 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  areMcpConfigsAllowedWithEnterpriseMcpConfig,
   isMcpServerAllowedByPolicy,
   isMcpServerDenied,
 } from './serverPolicy.js'
 
 describe('MCP server policy', () => {
+  test('allows only the internal VS Code SDK bridge under enterprise MCP', () => {
+    expect(areMcpConfigsAllowedWithEnterpriseMcpConfig({})).toBeTrue()
+    expect(
+      areMcpConfigsAllowedWithEnterpriseMcpConfig({
+        vscode: { type: 'sdk', name: 'claude-vscode' },
+      }),
+    ).toBeTrue()
+    expect(
+      areMcpConfigsAllowedWithEnterpriseMcpConfig({
+        otherSdk: { type: 'sdk', name: 'other' },
+      }),
+    ).toBeFalse()
+    expect(
+      areMcpConfigsAllowedWithEnterpriseMcpConfig({
+        vscode: { type: 'stdio', name: 'claude-vscode' },
+      }),
+    ).toBeFalse()
+    expect(
+      areMcpConfigsAllowedWithEnterpriseMcpConfig({
+        vscode: { type: 'sdk', name: 'claude-vscode' },
+        remote: { type: 'http' },
+      }),
+    ).toBeFalse()
+  })
+
   test('denies by name, exact stdio command, or wildcard URL', () => {
     const policy = {
       deniedMcpServers: [

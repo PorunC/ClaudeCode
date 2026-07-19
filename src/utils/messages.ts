@@ -10,7 +10,6 @@ import type {
   ToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/index.mjs'
 import type { UUID } from 'crypto'
-import last from 'lodash-es/last.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -24,6 +23,10 @@ import {
   runApiMessageNormalization,
   type ApiMessageNormalizationPipeline,
 } from '../application/conversation/apiMessageNormalization.js'
+import {
+  runApiMessageProjection,
+  type ApiMessageProjectionHandlers,
+} from '../application/conversation/apiMessageProjection.js'
 import { companionIntroText } from '../buddy/prompt.js'
 import {
   CANCEL_MESSAGE,
@@ -287,17 +290,38 @@ function projectMessagesForAPI(
   messages: Message[],
   tools: Tools,
 ): (UserMessage | AssistantMessage)[] {
-  // Build set of available tool names for filtering unavailable tool references
+  return runApiMessageProjection(messages, tools, apiMessageProjectionHandlers)
+}
+
+type PreparedApiMessage =
+  | UserMessage
+  | AssistantMessage
+  | AttachmentMessage
+  | SystemLocalCommandMessage
+
+type ApiMessageProjectionContext = Readonly<{
+  availableToolNames: ReadonlySet<string>
+  stripTargets: ReadonlyMap<string, ReadonlySet<string>>
+}>
+
+function prepareMessagesForAPIProjection(
+  messages: Message[],
+  tools: Tools,
+): {
+  messages: PreparedApiMessage[]
+  context: ApiMessageProjectionContext
+} {
   const availableToolNames = new Set(tools.map(t => t.name))
 
-  // First, reorder attachments to bubble up until they hit a tool result or assistant message
-  // Then strip virtual messages — they're display-only (e.g. REPL inner tool
-  // calls) and must never reach the API.
+  // Attachments move to their API boundary; display-only virtual turns vanish.
   const reorderedMessages = reorderAttachmentsForAPI(messages).filter(
-    m => !((m.type === 'user' || m.type === 'assistant') && m.isVirtual),
+    message =>
+      !(
+        (message.type === 'user' || message.type === 'assistant') &&
+        message.isVirtual
+      ),
   )
 
-  // Build a map from error text → which block types to strip from the preceding user message.
   const errorToBlockTypes: Record<string, Set<string>> = {
     [getPdfTooLargeErrorMessage()]: new Set(['document']),
     [getPdfPasswordProtectedErrorMessage()]: new Set(['document']),
@@ -306,289 +330,188 @@ function projectMessagesForAPI(
     [getRequestTooLargeErrorMessage()]: new Set(['document', 'image']),
   }
 
-  // Walk the reordered messages to build a targeted strip map:
-  // userMessageUUID → set of block types to strip from that message.
   const stripTargets = new Map<string, Set<string>>()
+  // Size errors remove only the offending blocks from the nearest meta input.
   for (let i = 0; i < reorderedMessages.length; i++) {
-    const msg = reorderedMessages[i]!
-    if (!isSyntheticApiErrorMessage(msg)) {
-      continue
-    }
-    // Determine which error this is
+    const message = reorderedMessages[i]!
+    if (!isSyntheticApiErrorMessage(message)) continue
+
     const errorText =
-      Array.isArray(msg.message.content) &&
-      msg.message.content[0]?.type === 'text'
-        ? msg.message.content[0].text
+      Array.isArray(message.message.content) &&
+      message.message.content[0]?.type === 'text'
+        ? message.message.content[0].text
         : undefined
-    if (!errorText) {
-      continue
-    }
+    if (!errorText) continue
+
     const blockTypesToStrip = errorToBlockTypes[errorText]
-    if (!blockTypesToStrip) {
-      continue
-    }
-    // Walk backward to find the nearest preceding isMeta user message
+    if (!blockTypesToStrip) continue
+
     for (let j = i - 1; j >= 0; j--) {
       const candidate = reorderedMessages[j]!
       if (candidate.type === 'user' && candidate.isMeta) {
         const existing = stripTargets.get(candidate.uuid)
         if (existing) {
-          for (const t of blockTypesToStrip) {
-            existing.add(t)
-          }
+          for (const type of blockTypesToStrip) existing.add(type)
         } else {
           stripTargets.set(candidate.uuid, new Set(blockTypesToStrip))
         }
         break
       }
-      // Skip over other synthetic error messages or non-meta messages
-      if (isSyntheticApiErrorMessage(candidate)) {
-        continue
-      }
-      // Stop if we hit an assistant message or non-meta user message
+      if (isSyntheticApiErrorMessage(candidate)) continue
       break
     }
   }
 
-  const result: (UserMessage | AssistantMessage)[] = []
-  reorderedMessages
-    .filter(
-      (
-        _,
-      ): _ is
-        | UserMessage
-        | AssistantMessage
-        | AttachmentMessage
-        | SystemLocalCommandMessage => {
-        if (
-          _.type === 'progress' ||
-          (_.type === 'system' && !isSystemLocalCommandMessage(_)) ||
-          isSyntheticApiErrorMessage(_)
-        ) {
-          return false
-        }
-        return true
-      },
-    )
-    .forEach(message => {
-      switch (message.type) {
-        case 'system': {
-          // local_command system messages need to be included as user messages
-          // so the model can reference previous command output in later turns
-          const userMsg = createUserMessage({
-            content: message.content,
-            uuid: message.uuid,
-            timestamp: message.timestamp,
-          })
-          const lastMessage = last(result)
-          if (lastMessage?.type === 'user') {
-            result[result.length - 1] = mergeUserMessages(lastMessage, userMsg)
-            return
-          }
-          result.push(userMsg)
-          return
-        }
-        case 'user': {
-          // Merge consecutive user messages because Bedrock doesn't support
-          // multiple user messages in a row; 1P API does and merges them
-          // into a single user turn
+  const preparedMessages = reorderedMessages.filter(
+    (message): message is PreparedApiMessage =>
+      message.type !== 'progress' &&
+      !(message.type === 'system' && !isSystemLocalCommandMessage(message)) &&
+      !isSyntheticApiErrorMessage(message),
+  )
 
-          // When tool search is NOT enabled, strip all tool_reference blocks from
-          // tool_result content, as these are only valid with the tool search beta.
-          // When tool search IS enabled, strip only tool_reference blocks for
-          // tools that no longer exist (e.g., MCP server was disconnected).
-          let normalizedMessage = message
-          if (!isToolSearchEnabledOptimistic()) {
-            normalizedMessage = stripToolReferenceBlocksFromUserMessage(message)
-          } else {
-            normalizedMessage = stripUnavailableToolReferencesFromUserMessage(
-              message,
-              availableToolNames,
-            )
-          }
+  return {
+    messages: preparedMessages,
+    context: { availableToolNames, stripTargets },
+  }
+}
 
-          // Strip document/image blocks from the specific meta user message that
-          // preceded a PDF/image/request-too-large error, to prevent re-sending
-          // the problematic content on every subsequent API call.
-          const typesToStrip = stripTargets.get(normalizedMessage.uuid)
-          if (typesToStrip && normalizedMessage.isMeta) {
-            const content = normalizedMessage.message.content
-            if (Array.isArray(content)) {
-              const filtered = content.filter(
-                block => !typesToStrip.has(block.type),
-              )
-              if (filtered.length === 0) {
-                // All content blocks were stripped; skip this message entirely
-                return
-              }
-              if (filtered.length < content.length) {
-                normalizedMessage = {
-                  ...normalizedMessage,
-                  message: {
-                    ...normalizedMessage.message,
-                    content: filtered,
-                  },
-                }
-              }
-            }
-          }
+function projectSystemMessageForAPI(
+  message: SystemLocalCommandMessage,
+): UserMessage {
+  // Local command output remains available to later model turns.
+  return createUserMessage({
+    content: message.content,
+    uuid: message.uuid,
+    timestamp: message.timestamp,
+  })
+}
 
-          // Server renders tool_reference expansion as <functions>...</functions>
-          // (same tags as the system prompt's tool block). When this is at the
-          // prompt tail, capybara models sample the stop sequence at ~10% (A/B:
-          // 21/200 vs 0/200 on v3-prod). A sibling text block inserts a clean
-          // "\n\nHuman: ..." turn boundary. Injected here (API-prep) rather than
-          // stored in the message so it never renders in the REPL, and is
-          // auto-skipped when strip* above removes all tool_reference content.
-          // Must be a sibling, NOT inside tool_result.content — mixing text with
-          // tool_reference inside the block is a server ValueError.
-          // Idempotent: query.ts calls this per-tool-result; the output flows
-          // back through here via claude.ts on the next API request. The first
-          // pass's sibling gets a \n[id:xxx] suffix from appendMessageTag below,
-          // so startsWith matches both bare and tagged forms.
-          //
-          // Gated OFF when tengu_toolref_defer_j8m is active — that gate
-          // enables relocateToolReferenceSiblings in post-processing below,
-          // which moves existing siblings to a later non-ref message instead
-          // of adding one here. This injection is itself one of the patterns
-          // that gets relocated, so skipping it saves a scan. When gate is
-          // off, this is the fallback (same as pre-#21049 main).
-          if (
-            !messageNormalizationRuntime.isToolReferenceDeferralEnabled()
-          ) {
-            const contentAfterStrip = normalizedMessage.message.content
-            if (
-              Array.isArray(contentAfterStrip) &&
-              !contentAfterStrip.some(
-                b =>
-                  b.type === 'text' &&
-                  b.text.startsWith(TOOL_REFERENCE_TURN_BOUNDARY),
-              ) &&
-              contentHasToolReference(contentAfterStrip)
-            ) {
-              normalizedMessage = {
-                ...normalizedMessage,
-                message: {
-                  ...normalizedMessage.message,
-                  content: [
-                    ...contentAfterStrip,
-                    { type: 'text', text: TOOL_REFERENCE_TURN_BOUNDARY },
-                  ],
-                },
-              }
-            }
-          }
+function projectUserMessageForAPI(
+  message: UserMessage,
+  context: ApiMessageProjectionContext,
+): UserMessage | null {
+  // Tool-search builds retain valid references; standard builds remove all.
+  let projected = isToolSearchEnabledOptimistic()
+    ? stripUnavailableToolReferencesFromUserMessage(
+        message,
+        context.availableToolNames,
+      )
+    : stripToolReferenceBlocksFromUserMessage(message)
 
-          // If the last message is also a user message, merge them
-          const lastMessage = last(result)
-          if (lastMessage?.type === 'user') {
-            result[result.length - 1] = mergeUserMessages(
-              lastMessage,
-              normalizedMessage,
-            )
-            return
-          }
-
-          // Otherwise, add the message normally
-          result.push(normalizedMessage)
-          return
-        }
-        case 'assistant': {
-          // Normalize tool inputs for API (strip fields like plan from ExitPlanModeV2)
-          // When tool search is NOT enabled, we must strip tool_search-specific fields
-          // like 'caller' from tool_use blocks, as these are only valid with the
-          // tool search beta header
-          const toolSearchEnabled = isToolSearchEnabledOptimistic()
-          const normalizedMessage: AssistantMessage = {
-            ...message,
-            message: {
-              ...message.message,
-              content: message.message.content.map(block => {
-                if (block.type === 'tool_use') {
-                  const tool = tools.find(t => toolMatchesName(t, block.name))
-                  const normalizedInput = tool
-                    ? normalizeToolInputForAPI(
-                        tool,
-                        block.input as Record<string, unknown>,
-                      )
-                    : block.input
-                  const canonicalName = tool?.name ?? block.name
-
-                  // When tool search is enabled, preserve all fields including 'caller'
-                  if (toolSearchEnabled) {
-                    return {
-                      ...block,
-                      name: canonicalName,
-                      input: normalizedInput,
-                    }
-                  }
-
-                  // When tool search is NOT enabled, explicitly construct tool_use
-                  // block with only standard API fields to avoid sending fields like
-                  // 'caller' that may be stored in sessions from tool search runs
-                  return {
-                    type: 'tool_use' as const,
-                    id: block.id,
-                    name: canonicalName,
-                    input: normalizedInput,
-                  }
-                }
-                return block
-              }),
-            },
-          }
-
-          // Find a previous assistant message with the same message ID and merge.
-          // Walk backwards, skipping tool results and different-ID assistants,
-          // since concurrent agents (teammates) can interleave streaming content
-          // blocks from multiple API responses with different message IDs.
-          for (let i = result.length - 1; i >= 0; i--) {
-            const msg = result[i]!
-
-            if (msg.type !== 'assistant' && !isToolResultMessage(msg)) {
-              break
-            }
-
-            if (msg.type === 'assistant') {
-              if (msg.message.id === normalizedMessage.message.id) {
-                result[i] = mergeAssistantMessages(msg, normalizedMessage)
-                return
-              }
-              continue
-            }
-          }
-
-          result.push(normalizedMessage)
-          return
-        }
-        case 'attachment': {
-          const rawAttachmentMessage = routeAttachmentForAPI(
-            message.attachment,
-            attachmentNormalizationHandlers,
-          )
-          const attachmentMessage =
-            messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
-              ? rawAttachmentMessage.map(ensureSystemReminderWrap)
-              : rawAttachmentMessage
-
-          // If the last message is also a user message, merge them
-          const lastMessage = last(result)
-          if (lastMessage?.type === 'user') {
-            result[result.length - 1] = attachmentMessage.reduce(
-              (p, c) => mergeUserMessagesAndToolResults(p, c),
-              lastMessage,
-            )
-            return
-          }
-
-          result.push(...attachmentMessage)
-          return
+  const typesToStrip = context.stripTargets.get(projected.uuid)
+  if (typesToStrip && projected.isMeta) {
+    const content = projected.message.content
+    if (Array.isArray(content)) {
+      const filtered = content.filter(block => !typesToStrip.has(block.type))
+      if (filtered.length === 0) return null
+      if (filtered.length < content.length) {
+        projected = {
+          ...projected,
+          message: { ...projected.message, content: filtered },
         }
       }
-    })
+    }
+  }
 
-  return result
+  // The fallback sibling is skipped when deferred relocation owns this repair.
+  if (!messageNormalizationRuntime.isToolReferenceDeferralEnabled()) {
+    const content = projected.message.content
+    if (
+      Array.isArray(content) &&
+      !content.some(
+        block =>
+          block.type === 'text' &&
+          block.text.startsWith(TOOL_REFERENCE_TURN_BOUNDARY),
+      ) &&
+      contentHasToolReference(content)
+    ) {
+      projected = {
+        ...projected,
+        message: {
+          ...projected.message,
+          content: [
+            ...content,
+            { type: 'text', text: TOOL_REFERENCE_TURN_BOUNDARY },
+          ],
+        },
+      }
+    }
+  }
+
+  return projected
 }
+
+function projectAssistantMessageForAPI(
+  message: AssistantMessage,
+  tools: Tools,
+): AssistantMessage {
+  // Standard requests must not retain tool-search-only caller metadata.
+  const toolSearchEnabled = isToolSearchEnabledOptimistic()
+  return {
+    ...message,
+    message: {
+      ...message.message,
+      content: message.message.content.map(block => {
+        if (block.type !== 'tool_use') return block
+
+        const tool = tools.find(candidate =>
+          toolMatchesName(candidate, block.name),
+        )
+        const input = tool
+          ? normalizeToolInputForAPI(
+              tool,
+              block.input as Record<string, unknown>,
+            )
+          : block.input
+        const name = tool?.name ?? block.name
+
+        return toolSearchEnabled
+          ? { ...block, name, input }
+          : {
+              type: 'tool_use' as const,
+              id: block.id,
+              name,
+              input,
+            }
+      }),
+    },
+  }
+}
+
+function projectAttachmentMessageForAPI(
+  message: AttachmentMessage,
+): UserMessage[] {
+  const projected = routeAttachmentForAPI(
+    message.attachment,
+    attachmentNormalizationHandlers,
+  )
+  return messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
+    ? projected.map(ensureSystemReminderWrap)
+    : projected
+}
+
+const apiMessageProjectionHandlers = {
+  prepareMessages: prepareMessagesForAPIProjection,
+  projectSystemMessage: projectSystemMessageForAPI,
+  projectUserMessage: projectUserMessageForAPI,
+  projectAssistantMessage: (
+    message: AssistantMessage,
+    _context: ApiMessageProjectionContext,
+    tools: Tools,
+  ) => projectAssistantMessageForAPI(message, tools),
+  projectAttachmentMessage: projectAttachmentMessageForAPI,
+  mergeUserMessages,
+  mergeUserMessagesAndToolResults,
+  isToolResultMessage,
+  getAssistantMessageId: (message: AssistantMessage) => message.message.id,
+  mergeAssistantMessages,
+} satisfies ApiMessageProjectionHandlers<
+  Message,
+  Tools,
+  PreparedApiMessage,
+  ApiMessageProjectionContext,
+  UserMessage | AssistantMessage
+>
 
 const apiMessageNormalizationPipeline = {
   projectMessages: projectMessagesForAPI,

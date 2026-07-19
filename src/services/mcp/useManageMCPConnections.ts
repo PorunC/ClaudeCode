@@ -42,9 +42,9 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import {
-  doesEnterpriseMcpConfigExist,
   getClaudeCodeMcpConfigs,
 } from 'src/services/mcp/config.js'
+import { doesEnterpriseMcpConfigExist } from '../../bootstrap/mcpConfigMutations.js'
 import { dedupClaudeAiMcpServers } from '../../bootstrap/mcpConfigDeduplication.js'
 import {
   isMcpServerDisabled,

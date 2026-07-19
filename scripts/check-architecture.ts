@@ -664,7 +664,12 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ['verifyAutoModeGateAccess', 'bootstrap/autoModeGate.ts'],
 ])
 const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
+  ['addMcpConfig', 'bootstrap/mcpConfigMutations.ts'],
   ['dedupClaudeAiMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
+  [
+    'doesEnterpriseMcpConfigExist',
+    'bootstrap/mcpConfigMutations.ts',
+  ],
   ['filterMcpServersByPolicy', 'bootstrap/mcpServerPolicy.ts'],
   ['dedupPluginMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
   ['getEnterpriseMcpFilePath', 'bootstrap/mcpConfigScopes.ts'],
@@ -686,6 +691,7 @@ const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/mcpServerPolicy.ts',
   ],
   ['unwrapCcrProxyUrl', 'domain/mcp/configIdentity.ts'],
+  ['removeMcpConfig', 'bootstrap/mcpConfigMutations.ts'],
 ])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([
   [

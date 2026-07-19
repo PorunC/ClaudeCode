@@ -1,6 +1,3 @@
-import { feature } from 'bun:bundle'
-import memoize from 'lodash-es/memoize.js'
-import { join } from 'path'
 import {
   dedupClaudeAiMcpServers as dedupClaudeAiConfigs,
   dedupPluginMcpServers as dedupPluginConfigs,
@@ -12,7 +9,6 @@ import {
 import {
   filterMcpServersByPolicy,
   isMcpServerAllowedByPolicy,
-  isMcpServerDenied,
   shouldAllowManagedMcpServersOnly,
 } from '../../bootstrap/mcpServerPolicy.js'
 import {
@@ -20,19 +16,15 @@ import {
   getMcpConfigsByScope,
   getProjectMcpConfigsFromCwd,
 } from '../../bootstrap/mcpConfigScopes.js'
+import {
+  addMcpConfig,
+  doesEnterpriseMcpConfigExist,
+  removeMcpConfig,
+} from '../../bootstrap/mcpConfigMutations.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
-import { writeMcpJsonFile } from '../../infrastructure/mcp/projectConfigWriter.js'
 import type { PluginError } from '../../types/plugin.js'
 import { getPluginErrorMessage } from '../../types/plugin.js'
-import { isClaudeInChromeMCPServer } from '../../utils/claudeInChrome/common.js'
-import {
-  getCurrentProjectConfig,
-  getGlobalConfig,
-  saveCurrentProjectConfig,
-  saveGlobalConfig,
-} from '../../utils/config.js'
-import { getCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { logError } from '../../utils/log.js'
 import { getPluginMcpServers } from '../../utils/plugins/mcpPluginIntegration.js'
@@ -43,22 +35,20 @@ import {
   parseMcpConfig,
   parseMcpConfigFromFilePath,
 } from '../../infrastructure/mcp/configParser.js'
-import {
-  type ConfigScope,
-  type McpServerConfig,
-  McpServerConfigSchema,
-  type ScopedMcpServerConfig,
-} from './types.js'
+import type { McpServerConfig, ScopedMcpServerConfig } from './types.js'
 import { getProjectMcpServerStatus } from './utils.js'
 
 export {
   filterMcpServersByPolicy,
+  addMcpConfig,
+  doesEnterpriseMcpConfigExist,
   getEnterpriseMcpFilePath,
   getMcpConfigsByScope,
   getMcpServerSignature,
   isMcpServerDisabled,
   parseMcpConfig,
   parseMcpConfigFromFilePath,
+  removeMcpConfig,
   getProjectMcpConfigsFromCwd,
   setMcpServerEnabled,
   shouldAllowManagedMcpServersOnly,
@@ -112,224 +102,6 @@ export function dedupClaudeAiMcpServers(
     isManualServerDisabled: isMcpServerDisabled,
     logDebug: logForDebugging,
   })
-}
-
-/**
- * Add a new MCP server configuration
- * @param name The name of the server
- * @param config The server configuration
- * @param scope The configuration scope
- * @throws Error if name is invalid or server already exists, or if the config is invalid
- */
-export async function addMcpConfig(
-  name: string,
-  config: unknown,
-  scope: ConfigScope,
-): Promise<void> {
-  if (name.match(/[^a-zA-Z0-9_-]/)) {
-    throw new Error(
-      `Invalid name ${name}. Names can only contain letters, numbers, hyphens, and underscores.`,
-    )
-  }
-
-  // Block reserved server name "claude-in-chrome"
-  if (isClaudeInChromeMCPServer(name)) {
-    throw new Error(`Cannot add MCP server "${name}": this name is reserved.`)
-  }
-
-  if (feature('CHICAGO_MCP')) {
-    const { isComputerUseMCPServer } = await import(
-      '../../utils/computerUse/common.js'
-    )
-    if (isComputerUseMCPServer(name)) {
-      throw new Error(`Cannot add MCP server "${name}": this name is reserved.`)
-    }
-  }
-
-  // Block adding servers when enterprise MCP config exists (it has exclusive control)
-  if (doesEnterpriseMcpConfigExist()) {
-    throw new Error(
-      `Cannot add MCP server: enterprise MCP configuration is active and has exclusive control over MCP servers`,
-    )
-  }
-
-  // Validate config first (needed for command-based policy checks)
-  const result = McpServerConfigSchema().safeParse(config)
-  if (!result.success) {
-    const formattedErrors = result.error.issues
-      .map(err => `${err.path.join('.')}: ${err.message}`)
-      .join(', ')
-    throw new Error(`Invalid configuration: ${formattedErrors}`)
-  }
-  const validatedConfig = result.data
-
-  // Check denylist (with config for command-based checks)
-  if (isMcpServerDenied(name, validatedConfig)) {
-    throw new Error(
-      `Cannot add MCP server "${name}": server is explicitly blocked by enterprise policy`,
-    )
-  }
-
-  // Check allowlist (with config for command-based checks)
-  if (!isMcpServerAllowedByPolicy(name, validatedConfig)) {
-    throw new Error(
-      `Cannot add MCP server "${name}": not allowed by enterprise policy`,
-    )
-  }
-
-  // Check if server already exists in the target scope
-  switch (scope) {
-    case 'project': {
-      const { servers } = getProjectMcpConfigsFromCwd()
-      if (servers[name]) {
-        throw new Error(`MCP server ${name} already exists in .mcp.json`)
-      }
-      break
-    }
-    case 'user': {
-      const globalConfig = getGlobalConfig()
-      if (globalConfig.mcpServers?.[name]) {
-        throw new Error(`MCP server ${name} already exists in user config`)
-      }
-      break
-    }
-    case 'local': {
-      const projectConfig = getCurrentProjectConfig()
-      if (projectConfig.mcpServers?.[name]) {
-        throw new Error(`MCP server ${name} already exists in local config`)
-      }
-      break
-    }
-    case 'dynamic':
-      throw new Error('Cannot add MCP server to scope: dynamic')
-    case 'enterprise':
-      throw new Error('Cannot add MCP server to scope: enterprise')
-    case 'claudeai':
-      throw new Error('Cannot add MCP server to scope: claudeai')
-  }
-
-  // Add based on scope
-  switch (scope) {
-    case 'project': {
-      const { servers: existingServers } = getProjectMcpConfigsFromCwd()
-
-      const mcpServers: Record<string, McpServerConfig> = {}
-      for (const [serverName, serverConfig] of Object.entries(
-        existingServers,
-      )) {
-        const { scope: _, ...configWithoutScope } = serverConfig
-        mcpServers[serverName] = configWithoutScope
-      }
-      mcpServers[name] = validatedConfig
-      const mcpConfig = { mcpServers }
-
-      // Write back to .mcp.json
-      try {
-        await writeMcpJsonFile(mcpConfig, join(getCwd(), '.mcp.json'))
-      } catch (error) {
-        throw new Error(`Failed to write to .mcp.json: ${error}`)
-      }
-      break
-    }
-
-    case 'user': {
-      saveGlobalConfig(current => ({
-        ...current,
-        mcpServers: {
-          ...current.mcpServers,
-          [name]: validatedConfig,
-        },
-      }))
-      break
-    }
-
-    case 'local': {
-      saveCurrentProjectConfig(current => ({
-        ...current,
-        mcpServers: {
-          ...current.mcpServers,
-          [name]: validatedConfig,
-        },
-      }))
-      break
-    }
-
-    default:
-      throw new Error(`Cannot add MCP server to scope: ${scope}`)
-  }
-}
-
-/**
- * Remove an MCP server configuration
- * @param name The name of the server to remove
- * @param scope The configuration scope
- * @throws Error if server not found in specified scope
- */
-export async function removeMcpConfig(
-  name: string,
-  scope: ConfigScope,
-): Promise<void> {
-  switch (scope) {
-    case 'project': {
-      const { servers: existingServers } = getProjectMcpConfigsFromCwd()
-
-      if (!existingServers[name]) {
-        throw new Error(`No MCP server found with name: ${name} in .mcp.json`)
-      }
-
-      // Strip scope information when writing back to .mcp.json
-      const mcpServers: Record<string, McpServerConfig> = {}
-      for (const [serverName, serverConfig] of Object.entries(
-        existingServers,
-      )) {
-        if (serverName !== name) {
-          const { scope: _, ...configWithoutScope } = serverConfig
-          mcpServers[serverName] = configWithoutScope
-        }
-      }
-      const mcpConfig = { mcpServers }
-      try {
-        await writeMcpJsonFile(mcpConfig, join(getCwd(), '.mcp.json'))
-      } catch (error) {
-        throw new Error(`Failed to remove from .mcp.json: ${error}`)
-      }
-      break
-    }
-
-    case 'user': {
-      const config = getGlobalConfig()
-      if (!config.mcpServers?.[name]) {
-        throw new Error(`No user-scoped MCP server found with name: ${name}`)
-      }
-      saveGlobalConfig(current => {
-        const { [name]: _, ...restMcpServers } = current.mcpServers ?? {}
-        return {
-          ...current,
-          mcpServers: restMcpServers,
-        }
-      })
-      break
-    }
-
-    case 'local': {
-      // Check if server exists before updating
-      const config = getCurrentProjectConfig()
-      if (!config.mcpServers?.[name]) {
-        throw new Error(`No project-local MCP server found with name: ${name}`)
-      }
-      saveCurrentProjectConfig(current => {
-        const { [name]: _, ...restMcpServers } = current.mcpServers ?? {}
-        return {
-          ...current,
-          mcpServers: restMcpServers,
-        }
-      })
-      break
-    }
-
-    default:
-      throw new Error(`Cannot remove MCP server from scope: ${scope}`)
-  }
 }
 
 /**
@@ -595,15 +367,6 @@ export async function getAllMcpConfigs(): Promise<{
 
   return { servers, errors }
 }
-
-export const doesEnterpriseMcpConfigExist = memoize((): boolean => {
-  const { config } = parseMcpConfigFromFilePath({
-    filePath: getEnterpriseMcpFilePath(),
-    expandVars: true,
-    scope: 'enterprise',
-  })
-  return config !== null
-})
 
 /**
  * Check if all MCP servers in a config are allowed with enterprise MCP config.

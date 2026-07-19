@@ -13,7 +13,7 @@ import {
   readClientSecret,
   saveMcpClientSecret,
 } from '../../services/mcp/auth.js'
-import { addMcpConfig } from '../../services/mcp/config.js'
+import { addMcpConfig } from '../../bootstrap/mcpConfigMutations.js'
 import {
   describeMcpConfigFilePath,
   ensureConfigScope,

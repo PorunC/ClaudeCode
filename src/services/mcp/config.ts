@@ -9,16 +9,16 @@ import {
   dedupPluginMcpServers as dedupPluginConfigs,
 } from '../../application/mcp/deduplicateConfigs.js'
 import {
-  isDefaultDisabledMcpServer,
   isMcpServerDisabled,
   setMcpServerEnabled,
 } from '../../bootstrap/mcpServerEnablement.js'
 import {
-  commandArraysMatch,
-  getServerCommandArray,
-  getServerUrl,
-  unwrapCcrProxyUrl,
-} from '../../domain/mcp/configIdentity.js'
+  filterMcpServersByPolicy,
+  isMcpServerAllowedByPolicy,
+  isMcpServerDenied,
+  shouldAllowManagedMcpServersOnly,
+} from '../../bootstrap/mcpServerPolicy.js'
+import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
 import type { PluginError } from '../../types/plugin.js'
 import { getPluginErrorMessage } from '../../types/plugin.js'
@@ -40,16 +40,6 @@ import { loadAllPluginsCacheOnly } from '../../utils/plugins/pluginLoader.js'
 import { isSettingSourceEnabled } from '../../utils/settings/constants.js'
 import { getManagedFilePath } from '../../utils/settings/managedPath.js'
 import { isRestrictedToPluginOnly } from '../../utils/settings/pluginOnlyPolicy.js'
-import {
-  getInitialSettings,
-  getSettingsForSource,
-} from '../../utils/settings/settings.js'
-import {
-  isMcpServerCommandEntry,
-  isMcpServerNameEntry,
-  isMcpServerUrlEntry,
-  type SettingsJson,
-} from '../../utils/settings/types.js'
 import type { ValidationError } from '../../utils/settings/validation.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import { fetchClaudeAIMcpConfigsIfEligible } from './claudeai.js'
@@ -69,9 +59,11 @@ import {
 import { getProjectMcpServerStatus } from './utils.js'
 
 export {
+  filterMcpServersByPolicy,
   getMcpServerSignature,
   isMcpServerDisabled,
   setMcpServerEnabled,
+  shouldAllowManagedMcpServersOnly,
   unwrapCcrProxyUrl,
 }
 
@@ -196,247 +188,6 @@ export function dedupClaudeAiMcpServers(
     isManualServerDisabled: isMcpServerDisabled,
     logDebug: logForDebugging,
   })
-}
-
-/**
- * Convert a URL pattern with wildcards to a RegExp
- * Supports * as wildcard matching any characters
- * Examples:
- *   "https://example.com/*" matches "https://example.com/api/v1"
- *   "https://*.example.com/*" matches "https://api.example.com/path"
- *   "https://example.com:*\/*" matches any port
- */
-function urlPatternToRegex(pattern: string): RegExp {
-  // Escape regex special characters except *
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-  // Replace * with regex equivalent (match any characters)
-  const regexStr = escaped.replace(/\*/g, '.*')
-  return new RegExp(`^${regexStr}$`)
-}
-
-/**
- * Check if a URL matches a pattern with wildcard support
- */
-function urlMatchesPattern(url: string, pattern: string): boolean {
-  const regex = urlPatternToRegex(pattern)
-  return regex.test(url)
-}
-
-/**
- * Get the settings to use for MCP server allowlist policy.
- * When allowManagedMcpServersOnly is set in policySettings, only managed settings
- * control which servers are allowed. Otherwise, returns merged settings.
- */
-function getMcpAllowlistSettings(): SettingsJson {
-  if (shouldAllowManagedMcpServersOnly()) {
-    return getSettingsForSource('policySettings') ?? {}
-  }
-  return getInitialSettings()
-}
-
-/**
- * Get the settings to use for MCP server denylist policy.
- * Denylists always merge from all sources — users can always deny servers
- * for themselves, even when allowManagedMcpServersOnly is set.
- */
-function getMcpDenylistSettings(): SettingsJson {
-  return getInitialSettings()
-}
-
-/**
- * Check if an MCP server is denied by enterprise policy
- * Checks name-based, command-based, and URL-based restrictions
- * @param serverName The name of the server to check
- * @param config Optional server config for command/URL-based matching
- * @returns true if denied, false if not on denylist
- */
-function isMcpServerDenied(
-  serverName: string,
-  config?: McpServerConfig,
-): boolean {
-  const settings = getMcpDenylistSettings()
-  if (!settings.deniedMcpServers) {
-    return false // No restrictions
-  }
-
-  // Check name-based denial
-  for (const entry of settings.deniedMcpServers) {
-    if (isMcpServerNameEntry(entry) && entry.serverName === serverName) {
-      return true
-    }
-  }
-
-  // Check command-based denial (stdio servers only) and URL-based denial (remote servers only)
-  if (config) {
-    const serverCommand = getServerCommandArray(config)
-    if (serverCommand) {
-      for (const entry of settings.deniedMcpServers) {
-        if (
-          isMcpServerCommandEntry(entry) &&
-          commandArraysMatch(entry.serverCommand, serverCommand)
-        ) {
-          return true
-        }
-      }
-    }
-
-    const serverUrl = getServerUrl(config)
-    if (serverUrl) {
-      for (const entry of settings.deniedMcpServers) {
-        if (
-          isMcpServerUrlEntry(entry) &&
-          urlMatchesPattern(serverUrl, entry.serverUrl)
-        ) {
-          return true
-        }
-      }
-    }
-  }
-
-  return false
-}
-
-/**
- * Check if an MCP server is allowed by enterprise policy
- * Checks name-based, command-based, and URL-based restrictions
- * @param serverName The name of the server to check
- * @param config Optional server config for command/URL-based matching
- * @returns true if allowed, false if blocked by policy
- */
-function isMcpServerAllowedByPolicy(
-  serverName: string,
-  config?: McpServerConfig,
-): boolean {
-  // Denylist takes absolute precedence
-  if (isMcpServerDenied(serverName, config)) {
-    return false
-  }
-
-  const settings = getMcpAllowlistSettings()
-  if (!settings.allowedMcpServers) {
-    return true // No allowlist restrictions (undefined)
-  }
-
-  // Empty allowlist means block all servers
-  if (settings.allowedMcpServers.length === 0) {
-    return false
-  }
-
-  // Check if allowlist contains any command-based or URL-based entries
-  const hasCommandEntries = settings.allowedMcpServers.some(
-    isMcpServerCommandEntry,
-  )
-  const hasUrlEntries = settings.allowedMcpServers.some(isMcpServerUrlEntry)
-
-  if (config) {
-    const serverCommand = getServerCommandArray(config)
-    const serverUrl = getServerUrl(config)
-
-    if (serverCommand) {
-      // This is a stdio server
-      if (hasCommandEntries) {
-        // If ANY serverCommand entries exist, stdio servers MUST match one of them
-        for (const entry of settings.allowedMcpServers) {
-          if (
-            isMcpServerCommandEntry(entry) &&
-            commandArraysMatch(entry.serverCommand, serverCommand)
-          ) {
-            return true
-          }
-        }
-        return false // Stdio server doesn't match any command entry
-      } else {
-        // No command entries, check name-based allowance
-        for (const entry of settings.allowedMcpServers) {
-          if (isMcpServerNameEntry(entry) && entry.serverName === serverName) {
-            return true
-          }
-        }
-        return false
-      }
-    } else if (serverUrl) {
-      // This is a remote server (sse, http, ws, etc.)
-      if (hasUrlEntries) {
-        // If ANY serverUrl entries exist, remote servers MUST match one of them
-        for (const entry of settings.allowedMcpServers) {
-          if (
-            isMcpServerUrlEntry(entry) &&
-            urlMatchesPattern(serverUrl, entry.serverUrl)
-          ) {
-            return true
-          }
-        }
-        return false // Remote server doesn't match any URL entry
-      } else {
-        // No URL entries, check name-based allowance
-        for (const entry of settings.allowedMcpServers) {
-          if (isMcpServerNameEntry(entry) && entry.serverName === serverName) {
-            return true
-          }
-        }
-        return false
-      }
-    } else {
-      // Unknown server type - check name-based allowance only
-      for (const entry of settings.allowedMcpServers) {
-        if (isMcpServerNameEntry(entry) && entry.serverName === serverName) {
-          return true
-        }
-      }
-      return false
-    }
-  }
-
-  // No config provided - check name-based allowance only
-  for (const entry of settings.allowedMcpServers) {
-    if (isMcpServerNameEntry(entry) && entry.serverName === serverName) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
- * Filter a record of MCP server configs by managed policy (allowedMcpServers /
- * deniedMcpServers). Servers blocked by policy are dropped and their names
- * returned so callers can warn the user.
- *
- * Intended for user-controlled config entry points that bypass the policy filter
- * in getClaudeCodeMcpConfigs(): --mcp-config (main.tsx) and the mcp_set_servers
- * control message (print.ts, SDK V2 Query.setMcpServers()).
- *
- * SDK-type servers are exempt — they are SDK-managed transport placeholders,
- * not CLI-managed connections. The CLI never spawns a process or opens a
- * network connection for them; tool calls route back to the SDK via
- * mcp_tool_call. URL/command-based allowlist entries are meaningless for them
- * (no url, no command), and gating by name would silently drop them during
- * installPluginsAndApplyMcpInBackground's sdkMcpConfigs carry-forward.
- *
- * The generic has no type constraint because the two callsites use different
- * config type families: main.tsx uses ScopedMcpServerConfig (service type,
- * args: string[] required), print.ts uses McpServerConfigForProcessTransport
- * (SDK wire type, args?: string[] optional). Both are structurally compatible
- * with what isMcpServerAllowedByPolicy actually reads (type/url/command/args)
- * — the policy check only reads, never requires any field to be present.
- * The `as McpServerConfig` widening is safe for that reason; the downstream
- * checks tolerate missing/undefined fields: `config` is optional, and
- * `getServerCommandArray` defaults `args` to `[]` via `?? []`.
- */
-export function filterMcpServersByPolicy<T>(configs: Record<string, T>): {
-  allowed: Record<string, T>
-  blocked: string[]
-} {
-  const allowed: Record<string, T> = {}
-  const blocked: string[] = []
-  for (const [name, config] of Object.entries(configs)) {
-    const c = config as McpServerConfig
-    if (c.type === 'sdk' || isMcpServerAllowedByPolicy(name, c)) {
-      allowed[name] = config
-    } else {
-      blocked.push(name)
-    }
-  }
-  return { allowed, blocked }
 }
 
 /**
@@ -1364,18 +1115,6 @@ export const doesEnterpriseMcpConfigExist = memoize((): boolean => {
   })
   return config !== null
 })
-
-/**
- * Check if MCP allowlist policy should only come from managed settings.
- * This is true when policySettings has allowManagedMcpServersOnly: true.
- * When enabled, allowedMcpServers is read exclusively from managed settings.
- * Users can still add their own MCP servers and deny servers via deniedMcpServers.
- */
-export function shouldAllowManagedMcpServersOnly(): boolean {
-  return (
-    getSettingsForSource('policySettings')?.allowManagedMcpServersOnly === true
-  )
-}
 
 /**
  * Check if all MCP servers in a config are allowed with enterprise MCP config.

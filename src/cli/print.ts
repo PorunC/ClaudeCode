@@ -227,13 +227,13 @@ import {
   reconnectMcpServerImpl,
 } from 'src/services/mcp/client.js'
 import {
-  filterMcpServersByPolicy,
   getMcpConfigByName,
 } from 'src/services/mcp/config.js'
 import {
   isMcpServerDisabled,
   setMcpServerEnabled,
 } from 'src/bootstrap/mcpServerEnablement.js'
+import { filterMcpServersByPolicy } from 'src/bootstrap/mcpServerPolicy.js'
 import {
   performMCPOAuthFlow,
   revokeServerTokens,

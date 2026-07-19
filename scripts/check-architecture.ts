@@ -665,10 +665,15 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
 ])
 const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['dedupClaudeAiMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
+  ['filterMcpServersByPolicy', 'bootstrap/mcpServerPolicy.ts'],
   ['dedupPluginMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
   ['getMcpServerSignature', 'infrastructure/mcp/configIdentity.ts'],
   ['isMcpServerDisabled', 'bootstrap/mcpServerEnablement.ts'],
   ['setMcpServerEnabled', 'bootstrap/mcpServerEnablement.ts'],
+  [
+    'shouldAllowManagedMcpServersOnly',
+    'bootstrap/mcpServerPolicy.ts',
+  ],
   ['unwrapCcrProxyUrl', 'domain/mcp/configIdentity.ts'],
 ])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([

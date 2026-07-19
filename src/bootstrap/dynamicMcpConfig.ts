@@ -4,6 +4,7 @@ import {
   type DynamicMcpConfigDependencies,
   type DynamicMcpConfigLoadResult,
 } from '../application/mcp/loadDynamicConfig.js'
+import { filterMcpServersByPolicy } from './mcpServerPolicy.js'
 import { dynamicMcpConfigSource } from '../infrastructure/mcp/dynamicConfigSource.js'
 import type {
   McpServerConfig,
@@ -42,6 +43,7 @@ const dependencies: DynamicMcpConfigDependencies<
 > = {
   ...dynamicMcpConfigSource,
   findReservedNameError,
+  filterByPolicy: filterMcpServersByPolicy,
 }
 
 export function loadDynamicMcpConfig(

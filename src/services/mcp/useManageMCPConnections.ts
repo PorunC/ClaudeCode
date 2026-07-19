@@ -43,7 +43,6 @@ import {
 } from 'src/services/analytics/index.js'
 import {
   doesEnterpriseMcpConfigExist,
-  filterMcpServersByPolicy,
   getClaudeCodeMcpConfigs,
 } from 'src/services/mcp/config.js'
 import { dedupClaudeAiMcpServers } from '../../bootstrap/mcpConfigDeduplication.js'
@@ -51,6 +50,7 @@ import {
   isMcpServerDisabled,
   setMcpServerEnabled,
 } from '../../bootstrap/mcpServerEnablement.js'
+import { filterMcpServersByPolicy } from '../../bootstrap/mcpServerPolicy.js'
 import type { AppState } from 'src/state/AppStateStore.js'
 import type { PluginError } from 'src/types/plugin.js'
 import { logForDebugging } from 'src/utils/debug.js'

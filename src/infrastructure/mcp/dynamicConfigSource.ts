@@ -1,7 +1,6 @@
 import { resolve } from 'path'
 import type { DynamicMcpConfigDependencies } from '../../application/mcp/loadDynamicConfig.js'
 import {
-  filterMcpServersByPolicy,
   parseMcpConfig,
   parseMcpConfigFromFilePath,
 } from '../../services/mcp/config.js'
@@ -18,7 +17,7 @@ type SourceDependencies = Omit<
     ScopedMcpServerConfig & { scope: 'dynamic' },
     ValidationError
   >,
-  'findReservedNameError'
+  'findReservedNameError' | 'filterByPolicy'
 >
 
 export const dynamicMcpConfigSource: SourceDependencies = {
@@ -46,5 +45,4 @@ export const dynamicMcpConfigSource: SourceDependencies = {
       errors: result.errors,
     }
   },
-  filterByPolicy: filterMcpServersByPolicy,
 }

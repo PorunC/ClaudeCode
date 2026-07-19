@@ -27,8 +27,8 @@ import { buildSubagentLookups, EMPTY_LOOKUPS } from '../../presentation/messages
 import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
 import type { Theme, ThemeName } from '../../utils/theme.js';
-import type { outputSchema, Progress, RemoteLaunchedOutput } from './AgentTool.js';
-import { inputSchema } from './AgentTool.js';
+import type { outputSchema, Progress, RemoteLaunchedOutput } from './implementation.js';
+import { inputSchema } from './implementation.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;

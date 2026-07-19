@@ -1,4 +1,3 @@
-import { feature } from 'bun:bundle'
 import type {
   ContentBlock,
   ContentBlockParam,
@@ -71,6 +70,7 @@ import {
 import { getAttachmentReminderMessages } from '../bootstrap/attachmentReminderMessages.js'
 import { getQueuedCommandMessages } from '../bootstrap/queuedCommandMessages.js'
 import { getMcpResourceMessages } from '../bootstrap/mcpResourceMessages.js'
+import { getGatedAttachmentMessages } from '../bootstrap/gatedAttachmentMessages.js'
 export {
   shouldShowUserMessage,
   textForResubmit,
@@ -85,7 +85,6 @@ import type {
   SystemMessage,
   UserMessage,
 } from '../types/message.js'
-import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import {
   type Attachment,
   memoryHeader,
@@ -145,7 +144,6 @@ import type {
   BetaRedactedThinkingBlock,
   BetaThinkingBlock,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
-import { AGENT_TOOL_NAME } from 'src/tools/AgentTool/constants.js'
 import { BashTool } from 'src/tools/BashTool/BashTool.js'
 import { MAX_LINES_TO_READ } from 'src/tools/FileReadTool/prompt.js'
 import type { DeepImmutable } from 'src/types/utils.js'
@@ -256,14 +254,7 @@ export {
 } from '../infrastructure/messages/createSystemMessage.js'
 import { normalizeToolInputForAPI } from '../infrastructure/tools/toolInputNormalization.js'
 import { logAntError } from './debug.js'
-import { isTodoV2Enabled } from './tasks.js'
 export { extractTag } from '../shared/text/extractTag.js'
-
-// Lazy import to avoid circular dependency (teammateMailbox -> teammate -> ... -> messages)
-function getTeammateMailbox(): typeof import('./teammateMailbox.js') {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require('./teammateMailbox.js')
-}
 
 import { isToolSearchEnabledOptimistic } from './toolSearch.js'
 
@@ -668,74 +659,11 @@ function isToolResultMessage(msg: Message): boolean {
 export function normalizeAttachmentForAPI(
   attachment: Attachment,
 ): UserMessage[] {
-  if (isAgentSwarmsEnabled()) {
-    if (attachment.type === 'teammate_mailbox') {
-      return [
-        createUserMessage({
-          content: getTeammateMailbox().formatTeammateMessages(
-            attachment.messages,
-          ),
-          isMeta: true,
-        }),
-      ]
-    }
-    if (attachment.type === 'team_context') {
-      return [
-        createUserMessage({
-          content: `<system-reminder>
-# Team Coordination
+  const gatedMessages = getGatedAttachmentMessages(attachment)
+  if (gatedMessages !== null) return gatedMessages
 
-You are a teammate in team "${attachment.teamName}".
-
-**Your Identity:**
-- Name: ${attachment.agentName}
-
-**Team Resources:**
-- Team config: ${attachment.teamConfigPath}
-- Task list: ${attachment.taskListPath}
-
-**Team Leader:** The team lead's name is "team-lead". Send updates and completion notifications to them.
-
-Read the team config to discover your teammates' names. Check the task list periodically. Create new tasks when work should be divided. Mark tasks resolved when complete.
-
-**IMPORTANT:** Always refer to teammates by their NAME (e.g., "team-lead", "analyzer", "researcher"), never by UUID. When messaging, use the name directly:
-
-\`\`\`json
-{
-  "to": "team-lead",
-  "message": "Your message here",
-  "summary": "Brief 5-10 word preview"
-}
-\`\`\`
-</system-reminder>`,
-          isMeta: true,
-        }),
-      ]
-    }
-  }
-
-
-  // skill_discovery handled here (not in the switch) so the 'skill_discovery'
-  // string literal lives inside a feature()-guarded block. A case label can't
-  // be gated, but this pattern can — same approach as teammate_mailbox above.
-  if (feature('EXPERIMENTAL_SKILL_SEARCH')) {
-    if (attachment.type === 'skill_discovery') {
-      if (attachment.skills.length === 0) return []
-      const lines = attachment.skills.map(s => `- ${s.name}: ${s.description}`)
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content:
-            `Skills relevant to your task:\n\n${lines.join('\n')}\n\n` +
-            `These skills encode project-specific conventions. ` +
-            `Invoke via Skill("<name>") for complete instructions.`,
-          isMeta: true,
-        }),
-      ])
-    }
-  }
-
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- teammate_mailbox/team_context/skill_discovery/bagel_console handled above
-  // biome-ignore lint/nursery/useExhaustiveSwitchCases: teammate_mailbox/team_context/max_turns_reached/skill_discovery/bagel_console handled above, can't add case for dead code elimination
+  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- gated and display-only attachment variants are handled outside this switch
+  // biome-ignore lint/nursery/useExhaustiveSwitchCases: gated and display-only attachment variants are handled outside this switch
   switch (attachment.type) {
     case 'directory': {
       return wrapMessagesInSystemReminder([
@@ -823,12 +751,6 @@ Read the team config to discover your teammates' names. Check the task list peri
     case 'invoked_skills':
     case 'todo_reminder':
       return getAttachmentReminderMessages(attachment)
-    case 'task_reminder': {
-      if (!isTodoV2Enabled()) {
-        return []
-      }
-      return getAttachmentReminderMessages(attachment)
-    }
     case 'nested_memory':
       return getAttachmentReminderMessages(attachment)
     case 'relevant_memories': {
@@ -927,8 +849,8 @@ Read the team config to discover your teammates' names. Check the task list peri
 
       return wrapMessagesInSystemReminder(messages)
     }
-    // Note: 'teammate_mailbox' and 'team_context' are handled BEFORE switch
-    // to avoid case label strings leaking into compiled output
+    // Note: gated attachment variants are handled before this switch so their
+    // case-label strings can still be eliminated from disabled builds.
     case 'token_usage':
     case 'budget_usd':
     case 'output_token_usage':
@@ -938,20 +860,6 @@ Read the team config to discover your teammates' names. Check the task list peri
     case 'hook_stopped_continuation':
     case 'compaction_reminder':
       return getAttachmentReminderMessages(attachment)
-    case 'context_efficiency': {
-      if (feature('HISTORY_SNIP')) {
-        const { SNIP_NUDGE_TEXT } =
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          require('../services/compact/snipCompact.js') as typeof import('../services/compact/snipCompact.js')
-        return wrapMessagesInSystemReminder([
-          createUserMessage({
-            content: SNIP_NUDGE_TEXT,
-            isMeta: true,
-          }),
-        ])
-      }
-      return []
-    }
     case 'date_change':
     case 'ultrathink_effort':
     case 'deferred_tools_delta':
@@ -964,18 +872,6 @@ Read the team config to discover your teammates' names. Check the task list peri
           content: companionIntroText(attachment.name, attachment.species),
           isMeta: true,
         }),
-      ])
-    }
-    case 'verify_plan_reminder': {
-      // Dead code elimination: CLAUDE_CODE_VERIFY_PLAN='false' in external builds, so === 'true' check allows Bun to eliminate the string
-      /* eslint-disable-next-line custom-rules/no-process-env-top-level */
-      const toolName =
-        process.env.CLAUDE_CODE_VERIFY_PLAN === 'true'
-          ? 'VerifyPlanExecution'
-          : ''
-      const content = `You have completed implementing the plan. Please call the "${toolName}" tool directly (NOT the ${AGENT_TOOL_NAME} tool or an agent) to verify that all plan items were completed correctly.`
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content, isMeta: true }),
       ])
     }
     case 'already_read_file':

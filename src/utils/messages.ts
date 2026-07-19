@@ -15,6 +15,11 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from 'src/services/analytics/index.js'
+import {
+  routeAttachmentForAPI,
+  type AttachmentNormalizationHandlers,
+  type ReminderAttachmentType,
+} from '../application/conversation/attachmentNormalization.js'
 import { companionIntroText } from '../buddy/prompt.js'
 import {
   CANCEL_MESSAGE,
@@ -553,8 +558,9 @@ export function normalizeMessagesForAPI(
           return
         }
         case 'attachment': {
-          const rawAttachmentMessage = normalizeAttachmentForAPI(
+          const rawAttachmentMessage = routeAttachmentForAPI(
             message.attachment,
+            attachmentNormalizationHandlers,
           )
           const attachmentMessage =
             messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
@@ -656,258 +662,185 @@ function isToolResultMessage(msg: Message): boolean {
   return content.some(block => block.type === 'tool_result')
 }
 
+type AttachmentByType<Type extends Attachment['type']> = Extract<
+  Attachment,
+  { type: Type }
+>
+
+function projectDirectoryAttachment(
+  attachment: AttachmentByType<'directory'>,
+): UserMessage[] {
+  return wrapMessagesInSystemReminder([
+    createToolUseMessage(
+      BashTool.name,
+      {
+        command: `ls ${quote([attachment.path])}`,
+        description: `Lists files in ${attachment.path}`,
+      },
+      jsonStringify,
+    ),
+    createToolResultMessage(
+      BashTool,
+      {
+        stdout: attachment.content,
+        stderr: '',
+        interrupted: false,
+      },
+      jsonStringify,
+    ),
+  ])
+}
+
+function projectFileAttachment(
+  attachment: AttachmentByType<'file'>,
+): UserMessage[] | null {
+  const fileContent = attachment.content as FileReadToolOutput
+  switch (fileContent.type) {
+    case 'image':
+    case 'notebook':
+    case 'pdf':
+      return wrapMessagesInSystemReminder([
+        createToolUseMessage(
+          FileReadTool.name,
+          { file_path: attachment.filename },
+          jsonStringify,
+        ),
+        createToolResultMessage(FileReadTool, fileContent, jsonStringify),
+      ])
+    case 'text':
+      return wrapMessagesInSystemReminder([
+        createToolUseMessage(
+          FileReadTool.name,
+          { file_path: attachment.filename },
+          jsonStringify,
+        ),
+        createToolResultMessage(FileReadTool, fileContent, jsonStringify),
+        ...(attachment.truncated
+          ? [
+              createUserMessage({
+                content: `Note: The file ${attachment.filename} was too large and has been truncated to the first ${MAX_LINES_TO_READ} lines. Don't tell the user about this truncation. Use ${FileReadTool.name} to read more of the file if you need.`,
+                isMeta: true,
+              }),
+            ]
+          : []),
+      ])
+    default:
+      return null
+  }
+}
+
+function projectRelevantMemoriesAttachment(
+  attachment: AttachmentByType<'relevant_memories'>,
+): UserMessage[] {
+  return wrapMessagesInSystemReminder(
+    attachment.memories.map(memory => {
+      const header =
+        memory.header ?? memoryHeader(memory.path, memory.mtimeMs)
+      return createUserMessage({
+        content: `${header}\n\n${memory.content}`,
+        isMeta: true,
+      })
+    }),
+  )
+}
+
+function projectOutputStyleAttachment(
+  attachment: AttachmentByType<'output_style'>,
+): UserMessage[] {
+  const outputStyle =
+    OUTPUT_STYLE_CONFIG[
+      attachment.style as keyof typeof OUTPUT_STYLE_CONFIG
+    ]
+  if (!outputStyle) return []
+
+  return wrapMessagesInSystemReminder([
+    createUserMessage({
+      content: `${outputStyle.name} output style is active. Remember to follow the specific guidelines for this style.`,
+      isMeta: true,
+    }),
+  ])
+}
+
+function projectDiagnosticsAttachment(
+  attachment: AttachmentByType<'diagnostics'>,
+): UserMessage[] {
+  if (attachment.files.length === 0) return []
+
+  const summary = DiagnosticTrackingService.formatDiagnosticsSummary(
+    attachment.files,
+  )
+  return wrapMessagesInSystemReminder([
+    createUserMessage({
+      content: `<new-diagnostics>The following new diagnostic issues were detected:\n\n${summary}</new-diagnostics>`,
+      isMeta: true,
+    }),
+  ])
+}
+
+function projectAsyncHookResponseAttachment(
+  attachment: AttachmentByType<'async_hook_response'>,
+): UserMessage[] {
+  const response = attachment.response
+  const messages: UserMessage[] = []
+
+  if (response.systemMessage) {
+    messages.push(
+      createUserMessage({ content: response.systemMessage, isMeta: true }),
+    )
+  }
+  if (
+    response.hookSpecificOutput &&
+    'additionalContext' in response.hookSpecificOutput &&
+    response.hookSpecificOutput.additionalContext
+  ) {
+    messages.push(
+      createUserMessage({
+        content: response.hookSpecificOutput.additionalContext,
+        isMeta: true,
+      }),
+    )
+  }
+
+  return wrapMessagesInSystemReminder(messages)
+}
+
+function projectCompanionIntroAttachment(
+  attachment: AttachmentByType<'companion_intro'>,
+): UserMessage[] {
+  return wrapMessagesInSystemReminder([
+    createUserMessage({
+      content: companionIntroText(attachment.name, attachment.species),
+      isMeta: true,
+    }),
+  ])
+}
+
+const attachmentNormalizationHandlers = {
+  getGatedMessages: getGatedAttachmentMessages,
+  projectDirectory: projectDirectoryAttachment,
+  projectFile: projectFileAttachment,
+  projectReminder: getAttachmentReminderMessages,
+  projectRelevantMemories: projectRelevantMemoriesAttachment,
+  projectQueuedCommand: getQueuedCommandMessages,
+  projectOutputStyle: projectOutputStyleAttachment,
+  projectDiagnostics: projectDiagnosticsAttachment,
+  projectPlanMode: getPlanModeInstructions,
+  projectAutoMode: getAutoModeInstructions,
+  projectMcpResource: getMcpResourceMessages,
+  projectAsyncHookResponse: projectAsyncHookResponseAttachment,
+  projectCompanionIntro: projectCompanionIntroAttachment,
+  reportUnknownAttachment(type: string) {
+    logAntError(
+      'normalizeAttachmentForAPI',
+      new Error(`Unknown attachment type: ${type}`),
+    )
+  },
+} satisfies AttachmentNormalizationHandlers<Attachment, UserMessage>
+
 export function normalizeAttachmentForAPI(
   attachment: Attachment,
 ): UserMessage[] {
-  const gatedMessages = getGatedAttachmentMessages(attachment)
-  if (gatedMessages !== null) return gatedMessages
-
-  // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- gated and display-only attachment variants are handled outside this switch
-  // biome-ignore lint/nursery/useExhaustiveSwitchCases: gated and display-only attachment variants are handled outside this switch
-  switch (attachment.type) {
-    case 'directory': {
-      return wrapMessagesInSystemReminder([
-        createToolUseMessage(
-          BashTool.name,
-          {
-            command: `ls ${quote([attachment.path])}`,
-            description: `Lists files in ${attachment.path}`,
-          },
-          jsonStringify,
-        ),
-        createToolResultMessage(
-          BashTool,
-          {
-            stdout: attachment.content,
-            stderr: '',
-            interrupted: false,
-          },
-          jsonStringify,
-        ),
-      ])
-    }
-    case 'edited_text_file':
-      return getAttachmentReminderMessages(attachment)
-    case 'file': {
-      const fileContent = attachment.content as FileReadToolOutput
-      switch (fileContent.type) {
-        case 'image': {
-          return wrapMessagesInSystemReminder([
-            createToolUseMessage(
-              FileReadTool.name,
-              { file_path: attachment.filename },
-              jsonStringify,
-            ),
-            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
-          ])
-        }
-        case 'text': {
-          return wrapMessagesInSystemReminder([
-            createToolUseMessage(
-              FileReadTool.name,
-              { file_path: attachment.filename },
-              jsonStringify,
-            ),
-            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
-            ...(attachment.truncated
-              ? [
-                  createUserMessage({
-                    content: `Note: The file ${attachment.filename} was too large and has been truncated to the first ${MAX_LINES_TO_READ} lines. Don't tell the user about this truncation. Use ${FileReadTool.name} to read more of the file if you need.`,
-                    isMeta: true, // only claude will see this
-                  }),
-                ]
-              : []),
-          ])
-        }
-        case 'notebook': {
-          return wrapMessagesInSystemReminder([
-            createToolUseMessage(
-              FileReadTool.name,
-              { file_path: attachment.filename },
-              jsonStringify,
-            ),
-            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
-          ])
-        }
-        case 'pdf': {
-          // PDFs are handled via supplementalContent in the tool result
-          return wrapMessagesInSystemReminder([
-            createToolUseMessage(
-              FileReadTool.name,
-              { file_path: attachment.filename },
-              jsonStringify,
-            ),
-            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
-          ])
-        }
-      }
-      break
-    }
-    case 'compact_file_reference':
-    case 'pdf_reference':
-    case 'selected_lines_in_ide':
-    case 'opened_file_in_ide':
-    case 'plan_file_reference':
-    case 'invoked_skills':
-    case 'todo_reminder':
-      return getAttachmentReminderMessages(attachment)
-    case 'nested_memory':
-      return getAttachmentReminderMessages(attachment)
-    case 'relevant_memories': {
-      return wrapMessagesInSystemReminder(
-        attachment.memories.map(m => {
-          // Use the header stored at attachment-creation time so the
-          // rendered bytes are stable across turns (prompt-cache hit).
-          // Fall back to recomputing for resumed sessions that predate
-          // the stored-header field.
-          const header = m.header ?? memoryHeader(m.path, m.mtimeMs)
-          return createUserMessage({
-            content: `${header}\n\n${m.content}`,
-            isMeta: true,
-          })
-        }),
-      )
-    }
-    case 'dynamic_skill':
-    case 'skill_listing':
-      return getAttachmentReminderMessages(attachment)
-    case 'queued_command':
-      return getQueuedCommandMessages(attachment)
-    case 'output_style': {
-      const outputStyle =
-        OUTPUT_STYLE_CONFIG[
-          attachment.style as keyof typeof OUTPUT_STYLE_CONFIG
-        ]
-      if (!outputStyle) {
-        return []
-      }
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `${outputStyle.name} output style is active. Remember to follow the specific guidelines for this style.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'diagnostics': {
-      if (attachment.files.length === 0) return []
-
-      // Use the centralized diagnostic formatting
-      const diagnosticSummary =
-        DiagnosticTrackingService.formatDiagnosticsSummary(attachment.files)
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `<new-diagnostics>The following new diagnostic issues were detected:\n\n${diagnosticSummary}</new-diagnostics>`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'plan_mode': {
-      return getPlanModeInstructions(attachment)
-    }
-    case 'plan_mode_reentry':
-    case 'plan_mode_exit':
-      return getAttachmentReminderMessages(attachment)
-    case 'auto_mode': {
-      return getAutoModeInstructions(attachment)
-    }
-    case 'auto_mode_exit':
-    case 'critical_system_reminder':
-      return getAttachmentReminderMessages(attachment)
-    case 'mcp_resource':
-      return getMcpResourceMessages(attachment)
-    case 'agent_mention':
-    case 'task_status':
-      return getAttachmentReminderMessages(attachment)
-    case 'async_hook_response': {
-      const response = attachment.response
-      const messages: UserMessage[] = []
-
-      // Handle systemMessage
-      if (response.systemMessage) {
-        messages.push(
-          createUserMessage({
-            content: response.systemMessage,
-            isMeta: true,
-          }),
-        )
-      }
-
-      // Handle additionalContext
-      if (
-        response.hookSpecificOutput &&
-        'additionalContext' in response.hookSpecificOutput &&
-        response.hookSpecificOutput.additionalContext
-      ) {
-        messages.push(
-          createUserMessage({
-            content: response.hookSpecificOutput.additionalContext,
-            isMeta: true,
-          }),
-        )
-      }
-
-      return wrapMessagesInSystemReminder(messages)
-    }
-    // Note: gated attachment variants are handled before this switch so their
-    // case-label strings can still be eliminated from disabled builds.
-    case 'token_usage':
-    case 'budget_usd':
-    case 'output_token_usage':
-    case 'hook_blocking_error':
-    case 'hook_success':
-    case 'hook_additional_context':
-    case 'hook_stopped_continuation':
-    case 'compaction_reminder':
-      return getAttachmentReminderMessages(attachment)
-    case 'date_change':
-    case 'ultrathink_effort':
-    case 'deferred_tools_delta':
-    case 'agent_listing_delta':
-    case 'mcp_instructions_delta':
-      return getAttachmentReminderMessages(attachment)
-    case 'companion_intro': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: companionIntroText(attachment.name, attachment.species),
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'already_read_file':
-    case 'command_permissions':
-    case 'edited_image_file':
-    case 'hook_cancelled':
-    case 'hook_error_during_execution':
-    case 'hook_non_blocking_error':
-    case 'hook_system_message':
-    case 'structured_output':
-    case 'hook_permission_decision':
-      return getAttachmentReminderMessages(attachment)
-  }
-
-  // Handle legacy attachments that were removed
-  // IMPORTANT: if you remove an attachment type from normalizeAttachmentForAPI, make sure
-  // to add it here to avoid errors from old --resume'd sessions that might still have
-  // these attachment types.
-  const LEGACY_ATTACHMENT_TYPES = [
-    'autocheckpointing',
-    'background_task_status',
-    'todo',
-    'task_progress', // removed in PR #19337
-    'ultramemory', // removed in PR #23596
-  ]
-  if (LEGACY_ATTACHMENT_TYPES.includes((attachment as { type: string }).type)) {
-    return []
-  }
-
-  logAntError(
-    'normalizeAttachmentForAPI',
-    new Error(
-      `Unknown attachment type: ${(attachment as { type: string }).type}`,
-    ),
-  )
-  return []
+  return routeAttachmentForAPI(attachment, attachmentNormalizationHandlers)
 }
 
 type ThinkingBlockType =

@@ -18,7 +18,11 @@ import {
   logEvent,
 } from '../services/analytics/index.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
-import type { Command, PromptCommand } from '../types/command.js'
+import type {
+  Command,
+  PromptCommand,
+  PromptCommandExecutionDependencies,
+} from '../types/command.js'
 import {
   parseArgumentNames,
   substituteArguments,
@@ -55,7 +59,6 @@ import {
   parseSlashCommandToolsFromFrontmatter,
 } from '../utils/markdownConfigLoader.js'
 import { parseUserSpecifiedModel } from '../utils/model/model.js'
-import { executeShellCommandsInPrompt } from '../utils/promptShellExecution.js'
 import type { SettingSource } from '../utils/settings/constants.js'
 import { isSettingSourceEnabled } from '../utils/settings/constants.js'
 import { getManagedFilePath } from '../utils/settings/managedPath.js'
@@ -341,7 +344,7 @@ export function createSkillCommand({
     loadedFrom,
     hooks,
     skillRoot: baseDir,
-    async getPromptForCommand(args, toolUseContext) {
+    async getPromptForCommand(args, toolUseContext, dependencies) {
       let finalContent = baseDir
         ? `Base directory for this skill: ${baseDir}\n\n${markdownContent}`
         : markdownContent
@@ -372,6 +375,13 @@ export function createSkillCommand({
       // shell commands (!`…` / ```! … ```) from their markdown body.
       // ${CLAUDE_SKILL_DIR} is meaningless for MCP skills anyway.
       if (loadedFrom !== 'mcp') {
+        const executeShellCommandsInPrompt =
+          dependencies?.executeShellCommandsInPrompt
+        if (!executeShellCommandsInPrompt) {
+          throw new Error(
+            `Prompt command execution dependencies were not provided for /${skillName}`,
+          )
+        }
         finalContent = await executeShellCommandsInPrompt(
           finalContent,
           {

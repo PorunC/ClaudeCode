@@ -22,6 +22,15 @@ export type LocalCommandResult =
     }
   | { type: 'skip' } // Skip messages
 
+export type PromptCommandExecutionDependencies = {
+  executeShellCommandsInPrompt(
+    text: string,
+    context: ToolUseContext,
+    slashCommandName: string,
+    shell?: 'bash' | 'powershell',
+  ): Promise<string>
+}
+
 export type PromptCommand = {
   type: 'prompt'
   progressMessage: string
@@ -53,6 +62,7 @@ export type PromptCommand = {
   getPromptForCommand(
     args: string,
     context: ToolUseContext,
+    dependencies?: PromptCommandExecutionDependencies,
   ): Promise<ContentBlockParam[]>
 }
 

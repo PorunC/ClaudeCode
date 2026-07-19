@@ -60,6 +60,7 @@ import { clearSessionHooks } from '../../utils/hooks/sessionHooks.js'
 import { executeSubagentStartHooks } from '../../utils/hooks.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import { getAgentModel } from '../../utils/model/agent.js'
+import { promptCommandExecutionDependencies } from '../../utils/promptShellExecution.js'
 import type { ModelAlias } from '../../utils/model/aliases.js'
 import {
   clearAgentTranscriptSubdir,
@@ -626,7 +627,11 @@ export async function* runAgent({
       validSkills.map(async ({ skillName, skill }) => ({
         skillName,
         skill,
-        content: await skill.getPromptForCommand('', toolUseContext),
+        content: await skill.getPromptForCommand(
+          '',
+          toolUseContext,
+          promptCommandExecutionDependencies,
+        ),
       })),
     )
     for (const { skillName, skill, content } of loaded) {

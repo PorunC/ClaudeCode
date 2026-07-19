@@ -34,6 +34,7 @@ import { cloneFileStateCache } from './fileStateCache.js'
 import type { REPLHookContext } from './hooks/postSamplingHooks.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import { createDenialTrackingState } from './permissions/denialTracking.js'
+import { promptCommandExecutionDependencies } from './promptShellExecution.js'
 import { recordSidechainTranscript } from './sessionStorage.js'
 import type { SystemPrompt } from './systemPromptType.js'
 import {
@@ -193,7 +194,11 @@ export async function prepareForkedCommandContext(
   context: ToolUseContext,
 ): Promise<PreparedForkedContext> {
   // Get skill content with $ARGUMENTS replaced
-  const skillPrompt = await command.getPromptForCommand(args, context)
+  const skillPrompt = await command.getPromptForCommand(
+    args,
+    context,
+    promptCommandExecutionDependencies,
+  )
   const skillContent = skillPrompt
     .map(block => (block.type === 'text' ? block.text : ''))
     .join('\n')

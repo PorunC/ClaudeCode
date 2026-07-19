@@ -194,10 +194,10 @@ const usageReport: Command = {
   contentLength: 0,
   progressMessage: 'analyzing your sessions',
   source: 'builtin',
-  async getPromptForCommand(args, context) {
+  async getPromptForCommand(args, context, dependencies) {
     const real = (await import('./commands/insights.js')).default
     if (real.type !== 'prompt') throw new Error('unreachable')
-    return real.getPromptForCommand(args, context)
+    return real.getPromptForCommand(args, context, dependencies)
   },
 }
 import oauthRefresh from './commands/oauth-refresh/index.js'

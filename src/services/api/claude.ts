@@ -50,6 +50,7 @@ import type {
   UserMessage,
 } from '../../types/message.js'
 import {
+  countToolDefinitionTokens,
   type CacheScope,
   logAPIPrefix,
   splitSysPromptPrefix,
@@ -1026,6 +1027,7 @@ async function* queryModel(
     options.getToolPermissionContext,
     options.agents,
     'query',
+    countToolDefinitionTokens,
   )
 
   // Precompute once — isDeferredTool does 2 GrowthBook lookups per call

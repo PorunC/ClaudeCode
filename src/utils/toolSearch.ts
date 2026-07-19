@@ -7,6 +7,7 @@
  */
 
 import memoize from 'lodash-es/memoize.js'
+import type { ToolDefinitionTokenCounter } from '../application/ports/toolDefinitionTokenCounter.js'
 import { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
 import { removeToolTokenCountOverhead } from '../domain/tools/tokenCounting.js'
 export { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
@@ -28,7 +29,6 @@ import {
 } from '../tools/ToolSearchTool/prompt.js'
 import { TOOL_SEARCH_TOOL_NAME } from '../tools/ToolSearchTool/constants.js'
 import type { Message } from '../types/message.js'
-import { countToolDefinitionTokens } from './api.js'
 import { count } from './array.js'
 import { getMergedBetas } from './betas.js'
 import { getContextWindowForModel } from './context.js'
@@ -98,6 +98,23 @@ function getAutoToolSearchPercentage(): number {
  */
 const CHARS_PER_TOKEN = 2.5
 
+type ToolSearchTokenCounter = ToolDefinitionTokenCounter<
+  Tool,
+  ToolPermissionContext,
+  AgentDefinition
+>
+
+type ToolDefinitionTokenModule = {
+  countToolDefinitionTokens: ToolSearchTokenCounter
+}
+
+function loadToolDefinitionTokenCounter(): ToolSearchTokenCounter {
+  // Compatibility path for callers that have not migrated to explicit composition.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('./api.js') as ToolDefinitionTokenModule)
+    .countToolDefinitionTokens
+}
+
 /**
  * Get the token threshold for auto-enabling tool search for a given model.
  */
@@ -127,12 +144,13 @@ const getDeferredToolTokenCount = memoize(
     getToolPermissionContext: () => Promise<ToolPermissionContext>,
     agents: AgentDefinition[],
     model: string,
+    countToolTokens: ToolSearchTokenCounter,
   ): Promise<number | null> => {
     const deferredTools = tools.filter(t => isDeferredTool(t))
     if (deferredTools.length === 0) return 0
 
     try {
-      const total = await countToolDefinitionTokens(
+      const total = await countToolTokens(
         deferredTools,
         getToolPermissionContext,
         { activeAgents: agents, allAgents: agents },
@@ -388,6 +406,7 @@ export async function isToolSearchEnabled(
   getToolPermissionContext: () => Promise<ToolPermissionContext>,
   agents: AgentDefinition[],
   source?: string,
+  countToolTokens?: ToolSearchTokenCounter,
 ): Promise<boolean> {
   const mcpToolCount = count(tools, t => t.isMcp)
 
@@ -447,6 +466,7 @@ export async function isToolSearchEnabled(
         getToolPermissionContext,
         agents,
         model,
+        countToolTokens ?? loadToolDefinitionTokenCounter(),
       )
 
       if (enabled) {
@@ -701,6 +721,7 @@ async function checkAutoThreshold(
   getToolPermissionContext: () => Promise<ToolPermissionContext>,
   agents: AgentDefinition[],
   model: string,
+  countToolTokens: ToolSearchTokenCounter,
 ): Promise<{
   enabled: boolean
   debugDescription: string
@@ -712,6 +733,7 @@ async function checkAutoThreshold(
     getToolPermissionContext,
     agents,
     model,
+    countToolTokens,
   )
 
   if (deferredToolTokens !== null) {

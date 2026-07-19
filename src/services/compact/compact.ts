@@ -39,6 +39,7 @@ import {
 } from '../../utils/attachments.js'
 import { getMemoryPath } from '../../utils/config.js'
 import { COMPACT_MAX_OUTPUT_TOKENS } from '../../utils/context.js'
+import { countToolDefinitionTokens } from '../../utils/api.js'
 import {
   analyzeContext,
   tokenStatsToStatsigMetrics,
@@ -1268,6 +1269,7 @@ async function streamCompactSummary({
         async () => appState.toolPermissionContext,
         context.options.agentDefinitions.activeAgents,
         'compact',
+        countToolDefinitionTokens,
       )
 
       // When tool search is enabled, include ToolSearchTool and MCP tools. They get

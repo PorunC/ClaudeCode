@@ -321,6 +321,7 @@ async function countBuiltInToolTokens(
     getToolPermissionContext,
     agentInfo?.activeAgents ?? [],
     'analyzeBuiltIn',
+    countToolDefinitionTokens,
   )
 
   // Separate always-loaded and deferred builtin tools using dynamic isDeferredTool check
@@ -593,6 +594,7 @@ export async function countMcpToolTokens(
     getToolPermissionContext,
     agentInfo?.activeAgents ?? [],
     'analyzeMcp',
+    countToolDefinitionTokens,
   )
 
   // Find MCP tools that have been used in messages (loaded via ToolSearchTool)

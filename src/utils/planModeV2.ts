@@ -67,7 +67,7 @@ export type PewterLedgerVariant = 'trim' | 'cut' | 'cap' | null
  * tengu_pewter_ledger — plan file structure prompt experiment.
  *
  * Controls the Phase 4 "Final Plan" bullets in the 5-phase plan mode
- * workflow (messages.ts getPlanPhase4Section). 5-phase is 99% of plan
+ * workflow (domain/conversation/modeReminders.ts). 5-phase is 99% of plan
  * traffic; interview-phase (ants) is untouched as a reference population.
  *
  * Arms: null (control), 'trim', 'cut', 'cap' — progressively stricter

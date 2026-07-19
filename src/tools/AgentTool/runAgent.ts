@@ -80,6 +80,7 @@ import {
 import type { ContentReplacementState } from '../../utils/toolResultStorage.js'
 import { createAgentId } from '../../utils/uuid.js'
 import { resolveAgentTools } from './agentToolUtils.js'
+import { EXPLORE_AGENT_TYPE, PLAN_AGENT_TYPE } from './constants.js'
 import { type AgentDefinition, isBuiltInAgent } from './loadAgentsDir.js'
 
 /**
@@ -404,8 +405,8 @@ export async function* runAgent({
   const { gitStatus: _omittedGitStatus, ...systemContextNoGit } =
     baseSystemContext
   const resolvedSystemContext =
-    agentDefinition.agentType === 'Explore' ||
-    agentDefinition.agentType === 'Plan'
+    agentDefinition.agentType === EXPLORE_AGENT_TYPE ||
+    agentDefinition.agentType === PLAN_AGENT_TYPE
       ? systemContextNoGit
       : baseSystemContext
 

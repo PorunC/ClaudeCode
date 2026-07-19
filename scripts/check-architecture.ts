@@ -246,6 +246,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
   ['normalizeContentFromAPI', 'bootstrap/apiResponseContent.ts'],
   ['normalizeMessages', 'domain/conversation/messageNormalization.ts'],
+  ['PLAN_PHASE4_CONTROL', 'domain/conversation/modeReminders.ts'],
   ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
   [
     'prepareUserContent',

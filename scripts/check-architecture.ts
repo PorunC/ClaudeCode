@@ -57,6 +57,7 @@ const NOTIFIER_FACADE = 'src/services/notifier.ts'
 const PREVENT_SLEEP_FACADE = 'src/services/preventSleep.ts'
 const INTERNAL_LOGGING_FACADE = 'src/services/internalLogging.ts'
 const FIRST_TOKEN_DATE_FACADE = 'src/services/api/firstTokenDate.ts'
+const DUMP_PROMPTS_FACADE = 'src/services/api/dumpPrompts.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -518,6 +519,15 @@ const FIRST_TOKEN_DATE_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/firstTokenDate.ts',
   ],
 ])
+const DUMP_PROMPTS_FACADE_EXPORT_OWNERS = new Map([
+  ['addApiRequestToCache', 'bootstrap/dumpPrompts.ts'],
+  ['clearAllDumpState', 'bootstrap/dumpPrompts.ts'],
+  ['clearApiRequestCache', 'bootstrap/dumpPrompts.ts'],
+  ['clearDumpState', 'bootstrap/dumpPrompts.ts'],
+  ['createDumpPromptsFetch', 'bootstrap/dumpPrompts.ts'],
+  ['getDumpPromptsPath', 'bootstrap/dumpPrompts.ts'],
+  ['getLastApiRequests', 'bootstrap/dumpPrompts.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -563,6 +573,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [PREVENT_SLEEP_FACADE, PREVENT_SLEEP_FACADE_EXPORT_OWNERS],
   [INTERNAL_LOGGING_FACADE, INTERNAL_LOGGING_FACADE_EXPORT_OWNERS],
   [FIRST_TOKEN_DATE_FACADE, FIRST_TOKEN_DATE_FACADE_EXPORT_OWNERS],
+  [DUMP_PROMPTS_FACADE, DUMP_PROMPTS_FACADE_EXPORT_OWNERS],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

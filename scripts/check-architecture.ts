@@ -369,6 +369,8 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/filesystem/pdfReferenceAttachment.ts',
   ],
   ['getDateChangeAttachments', 'bootstrap/dateChangeAttachment.ts'],
+  ['getDirectoriesToProcess', 'bootstrap/nestedMemoryAttachments.ts'],
+  ['memoryFilesToAttachments', 'bootstrap/nestedMemoryAttachments.ts'],
   ['extractAgentMentions', 'domain/conversation/mentions.ts'],
   ['extractAtMentionedFiles', 'domain/conversation/mentions.ts'],
   ['extractMcpResourceMentions', 'domain/conversation/mentions.ts'],

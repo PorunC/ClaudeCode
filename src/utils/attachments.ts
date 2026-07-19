@@ -44,7 +44,7 @@ import {
   getConditionalRulesForCwdLevelDirectory,
   type MemoryFileInfo,
 } from './claudemd.js'
-import { dirname, parse, relative, resolve } from 'path'
+import { relative, resolve } from 'path'
 import { getCwd } from 'src/utils/cwd.js'
 import { getViewedTeammateTask } from '../state/selectors.js'
 import { logError } from './log.js'
@@ -203,6 +203,10 @@ import {
   collectRecentSuccessfulTools,
   collectSurfacedMemories,
 } from '../domain/conversation/memorySelectionContext.js'
+import {
+  getDirectoriesToProcess as getDirectoriesToProcessBootstrap,
+  createMemoryFilesToAttachments,
+} from '../bootstrap/nestedMemoryAttachments.js'
 export { filterDuplicateMemoryAttachments } from '../bootstrap/memoryAttachmentDeduplication.js'
 export {
   collectRecentSuccessfulTools,
@@ -241,10 +245,9 @@ import {
 } from '../services/compact/autoCompact.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
-  hasInstructionsLoadedHook,
   executeInstructionsLoadedHooks,
+  hasInstructionsLoadedHook,
   type HookBlockingError,
-  type InstructionsMemoryType,
 } from './hooks.js'
 import { jsonStringify } from './slowOperations.js'
 import { isPDFExtension } from './pdfUtils.js'
@@ -271,6 +274,13 @@ import { isInProcessTeammate } from './teammateContext.js'
 import { removeTeammateFromTeamFile } from './swarm/teamHelpers.js'
 import { unassignTeammateTasks } from './tasks.js'
 import { getCompanionIntroAttachment } from '../buddy/prompt.js'
+
+const memoryFilesToAttachmentsBootstrap = createMemoryFilesToAttachments({
+  getCwd,
+  now: Date.now,
+  hasInstructionsLoadedHook,
+  executeInstructionsLoadedHooks,
+})
 
 export const TODO_REMINDER_CONFIG = {
   TURNS_SINCE_WRITE: 10,
@@ -786,6 +796,14 @@ export const createAttachmentMessage: (
 export const getDateChangeAttachments: (
   messages: Message[] | undefined,
 ) => Attachment[] = getDateChangeAttachmentsInfrastructure
+
+export const getDirectoriesToProcess = getDirectoriesToProcessBootstrap
+
+export const memoryFilesToAttachments: (
+  memoryFiles: MemoryFileInfo[],
+  toolUseContext: ToolUseContext,
+  triggerFilePath?: string,
+) => Attachment[] = memoryFilesToAttachmentsBootstrap
 
 export type TeammateMailboxAttachment = {
   type: 'teammate_mailbox'
@@ -1668,137 +1686,6 @@ async function getSelectedLinesFromIDE(
       displayPath: relative(getCwd(), ideSelection.filePath),
     },
   ]
-}
-
-/**
- * Computes the directories to process for nested memory file loading.
- * Returns two lists:
- * - nestedDirs: Directories between CWD and targetPath (processed for CLAUDE.md + all rules)
- * - cwdLevelDirs: Directories from root to CWD (processed for conditional rules only)
- *
- * @param targetPath The target file path
- * @param originalCwd The original current working directory
- * @returns Object with nestedDirs and cwdLevelDirs arrays, both ordered from parent to child
- */
-export function getDirectoriesToProcess(
-  targetPath: string,
-  originalCwd: string,
-): { nestedDirs: string[]; cwdLevelDirs: string[] } {
-  // Build list of directories from original CWD to targetPath's directory
-  const targetDir = dirname(resolve(targetPath))
-  const nestedDirs: string[] = []
-  let currentDir = targetDir
-
-  // Walk up from target directory to original CWD
-  while (currentDir !== originalCwd && currentDir !== parse(currentDir).root) {
-    if (currentDir.startsWith(originalCwd)) {
-      nestedDirs.push(currentDir)
-    }
-    currentDir = dirname(currentDir)
-  }
-
-  // Reverse to get order from CWD down to target
-  nestedDirs.reverse()
-
-  // Build list of directories from root to CWD (for conditional rules only)
-  const cwdLevelDirs: string[] = []
-  currentDir = originalCwd
-
-  while (currentDir !== parse(currentDir).root) {
-    cwdLevelDirs.push(currentDir)
-    currentDir = dirname(currentDir)
-  }
-
-  // Reverse to get order from root to CWD
-  cwdLevelDirs.reverse()
-
-  return { nestedDirs, cwdLevelDirs }
-}
-
-/**
- * Converts memory files to attachments, filtering out already-loaded files.
- *
- * @param memoryFiles The memory files to convert
- * @param toolUseContext The tool use context (for tracking loaded files)
- * @returns Array of nested memory attachments
- */
-function isInstructionsMemoryType(
-  type: MemoryFileInfo['type'],
-): type is InstructionsMemoryType {
-  return (
-    type === 'User' ||
-    type === 'Project' ||
-    type === 'Local' ||
-    type === 'Managed'
-  )
-}
-
-/** Exported for testing — regression guard for LRU-eviction re-injection. */
-export function memoryFilesToAttachments(
-  memoryFiles: MemoryFileInfo[],
-  toolUseContext: ToolUseContext,
-  triggerFilePath?: string,
-): Attachment[] {
-  const attachments: Attachment[] = []
-  const shouldFireHook = hasInstructionsLoadedHook()
-
-  for (const memoryFile of memoryFiles) {
-    // Dedup: loadedNestedMemoryPaths is a non-evicting Set; readFileState
-    // is a 100-entry LRU that drops entries in busy sessions, so relying
-    // on it alone re-injects the same CLAUDE.md on every eviction cycle.
-    if (toolUseContext.loadedNestedMemoryPaths?.has(memoryFile.path)) {
-      continue
-    }
-    if (!toolUseContext.readFileState.has(memoryFile.path)) {
-      attachments.push({
-        type: 'nested_memory',
-        path: memoryFile.path,
-        content: memoryFile,
-        displayPath: relative(getCwd(), memoryFile.path),
-      })
-      toolUseContext.loadedNestedMemoryPaths?.add(memoryFile.path)
-
-      // Mark as loaded in readFileState — this provides cross-function and
-      // cross-turn dedup via the .has() check above.
-      //
-      // When the injected content doesn't match disk (stripped HTML comments,
-      // stripped frontmatter, truncated MEMORY.md), cache the RAW disk bytes
-      // with `isPartialView: true`. Edit/Write see the flag and require a real
-      // Read first; getChangedFiles sees real content + undefined offset/limit
-      // so mid-session change detection still works.
-      toolUseContext.readFileState.set(memoryFile.path, {
-        content: memoryFile.contentDiffersFromDisk
-          ? (memoryFile.rawContent ?? memoryFile.content)
-          : memoryFile.content,
-        timestamp: Date.now(),
-        offset: undefined,
-        limit: undefined,
-        isPartialView: memoryFile.contentDiffersFromDisk,
-      })
-
-
-      // Fire InstructionsLoaded hook for audit/observability (fire-and-forget)
-      if (shouldFireHook && isInstructionsMemoryType(memoryFile.type)) {
-        const loadReason = memoryFile.globs
-          ? 'path_glob_match'
-          : memoryFile.parent
-            ? 'include'
-            : 'nested_traversal'
-        void executeInstructionsLoadedHooks(
-          memoryFile.path,
-          memoryFile.type,
-          loadReason,
-          {
-            globs: memoryFile.globs,
-            triggerFilePath,
-            parentFilePath: memoryFile.parent,
-          },
-        )
-      }
-    }
-  }
-
-  return attachments
 }
 
 /**

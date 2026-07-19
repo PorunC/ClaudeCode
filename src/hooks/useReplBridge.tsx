@@ -22,7 +22,8 @@ import { errorMessage } from '../utils/errors.js';
 import { enqueue } from '../utils/messageQueueManager.js';
 import { buildSystemInitMessage } from '../utils/messages/systemInit.js';
 import { createBridgeStatusMessage, createSystemMessage } from '../infrastructure/messages/createSystemMessage.js';
-import { getAutoModeUnavailableNotification, getAutoModeUnavailableReason, isAutoModeGateEnabled, isBypassPermissionsModeDisabled, transitionPermissionMode } from '../utils/permissions/permissionSetup.js';
+import { getAutoModeUnavailableNotification, isBypassPermissionsModeDisabled } from '../utils/permissions/permissionSetup.js';
+import { getAutoModeUnavailableReason, isAutoModeGateEnabled, transitionPermissionMode } from '../bootstrap/permissionModeTransitions.js';
 import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBridge.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */

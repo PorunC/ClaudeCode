@@ -175,12 +175,14 @@ import {
   getFastModeState,
 } from 'src/utils/fastMode.js'
 import {
-  isAutoModeGateEnabled,
   getAutoModeUnavailableNotification,
-  getAutoModeUnavailableReason,
   isBypassPermissionsModeDisabled,
-  transitionPermissionMode,
 } from 'src/utils/permissions/permissionSetup.js'
+import {
+  getAutoModeUnavailableReason,
+  isAutoModeGateEnabled,
+  transitionPermissionMode,
+} from 'src/bootstrap/permissionModeTransitions.js'
 import {
   tryGenerateSuggestion,
   logSuggestionOutcome,

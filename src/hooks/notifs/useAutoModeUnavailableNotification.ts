@@ -6,8 +6,8 @@ import { useAppState } from '../../state/appStateHooks.js'
 import type { PermissionMode } from '../../utils/permissions/PermissionMode.js'
 import {
   getAutoModeUnavailableNotification,
-  getAutoModeUnavailableReason,
 } from '../../utils/permissions/permissionSetup.js'
+import { getAutoModeUnavailableReason } from '../../bootstrap/permissionModeTransitions.js'
 import { hasAutoModeOptIn } from '../../utils/settings/settings.js'
 
 /**

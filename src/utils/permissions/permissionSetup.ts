@@ -1,9 +1,6 @@
 import { feature } from 'bun:bundle'
 import {
   getOriginalCwd,
-  handleAutoModeTransition,
-  handlePlanModeTransition,
-  setHasExitedPlanMode,
   setNeedsAutoModeExitAttachment,
 } from '../../bootstrap/state.js'
 import {
@@ -20,11 +17,20 @@ import {
   stripDangerousPermissionsForAutoMode as stripDangerousPermissionRules,
   type DangerousPermissionInfo as ComposedDangerousPermissionInfo,
 } from '../../bootstrap/dangerousPermissions.js'
+import {
+  getAutoModeUnavailableReason as resolveAutoModeUnavailableReason,
+  isAutoModeDisabledBySettings,
+  isAutoModeGateEnabled as checkAutoModeGateEnabled,
+  prepareContextForPlanMode as preparePlanPermissionContext,
+  shouldPlanUseAutoMode as checkPlanAutoModePolicy,
+  transitionPermissionMode as applyPermissionModeTransition,
+  transitionPlanAutoMode as reconcilePlanAutoMode,
+  type AutoModeUnavailableReason as ComposedAutoModeUnavailableReason,
+} from '../../bootstrap/permissionModeTransitions.js'
 import type { ToolPermissionContext } from '../../Tool.js'
 import { isEnvTruthy } from '../envUtils.js'
 import {
   getSettings_DEPRECATED,
-  getUseAutoModeDuringPlan,
   hasAutoModeOptIn,
 } from '../settings/settings.js'
 import {
@@ -86,75 +92,15 @@ export {
   removeDangerousPermissionRules as removeDangerousPermissions,
   restoreDangerousPermissionRules as restoreDangerousPermissions,
   stripDangerousPermissionRules as stripDangerousPermissionsForAutoMode,
+  applyPermissionModeTransition as transitionPermissionMode,
+  checkAutoModeGateEnabled as isAutoModeGateEnabled,
+  checkPlanAutoModePolicy as shouldPlanUseAutoMode,
+  preparePlanPermissionContext as prepareContextForPlanMode,
+  reconcilePlanAutoMode as transitionPlanAutoMode,
+  resolveAutoModeUnavailableReason as getAutoModeUnavailableReason,
 }
 export type DangerousPermissionInfo = ComposedDangerousPermissionInfo
-
-/**
- * Handles all state transitions when switching permission modes.
- * Centralises side-effects so that every activation path (CLI Shift+Tab,
- * SDK control messages, etc.) behaves identically.
- *
- * Currently handles:
- * - Plan mode enter/exit attachments (via handlePlanModeTransition)
- * - Auto mode activation: setAutoModeActive, stripDangerousPermissionsForAutoMode
- *
- * Returns the (possibly modified) context. Caller is responsible for setting
- * the mode on the returned context.
- *
- * @param fromMode The current permission mode
- * @param toMode The target permission mode
- * @param context The current tool permission context
- */
-export function transitionPermissionMode(
-  fromMode: string,
-  toMode: string,
-  context: ToolPermissionContext,
-): ToolPermissionContext {
-  // plan→plan (SDK set_permission_mode) would wrongly hit the leave branch below
-  if (fromMode === toMode) return context
-
-  handlePlanModeTransition(fromMode, toMode)
-  handleAutoModeTransition(fromMode, toMode)
-
-  if (fromMode === 'plan' && toMode !== 'plan') {
-    setHasExitedPlanMode(true)
-  }
-
-  if (feature('TRANSCRIPT_CLASSIFIER')) {
-    if (toMode === 'plan' && fromMode !== 'plan') {
-      return prepareContextForPlanMode(context)
-    }
-
-    // Plan with auto active counts as using the classifier (for the leaving side).
-    // isAutoModeActive() is the authoritative signal — prePlanMode/strippedDangerousRules
-    // are unreliable proxies because auto can be deactivated mid-plan (non-opt-in
-    // entry, transitionPlanAutoMode) while those fields remain set/unset.
-    const fromUsesClassifier =
-      fromMode === 'auto' ||
-      (fromMode === 'plan' &&
-        (autoModeStateModule?.isAutoModeActive() ?? false))
-    const toUsesClassifier = toMode === 'auto' // plan entry handled above
-
-    if (toUsesClassifier && !fromUsesClassifier) {
-      if (!isAutoModeGateEnabled()) {
-        throw new Error('Cannot transition to auto mode: gate is not enabled')
-      }
-      autoModeStateModule?.setAutoModeActive(true)
-      context = stripDangerousPermissionRules(context)
-    } else if (fromUsesClassifier && !toUsesClassifier) {
-      autoModeStateModule?.setAutoModeActive(false)
-      setNeedsAutoModeExitAttachment(true)
-      context = restoreDangerousPermissionRules(context)
-    }
-  }
-
-  // Only spread if there's something to clear (preserves ref equality)
-  if (fromMode === 'plan' && toMode !== 'plan' && context.prePlanMode) {
-    return { ...context, prePlanMode: undefined }
-  }
-
-  return context
-}
+export type AutoModeUnavailableReason = ComposedAutoModeUnavailableReason
 
 /**
  * Parse base tools specification from CLI
@@ -495,7 +441,7 @@ export async function initializeToolPermissionContext({
       alwaysAskRules: {},
       isBypassPermissionsModeAvailable,
       ...(feature('TRANSCRIPT_CLASSIFIER')
-        ? { isAutoModeAvailable: isAutoModeGateEnabled() }
+        ? { isAutoModeAvailable: checkAutoModeGateEnabled() }
         : {}),
     },
     rulesFromDisk,
@@ -552,8 +498,6 @@ export type AutoModeGateCheckResult = {
   updateContext: (ctx: ToolPermissionContext) => ToolPermissionContext
   notification?: string
 }
-
-export type AutoModeUnavailableReason = 'settings' | 'circuit-breaker' | 'model'
 
 export function getAutoModeUnavailableNotification(
   reason: AutoModeUnavailableReason,
@@ -777,40 +721,6 @@ export function shouldDisableBypassPermissions(): Promise<boolean> {
   return checkSecurityRestrictionGate('tengu_disable_bypass_permissions_mode')
 }
 
-function isAutoModeDisabledBySettings(): boolean {
-  const settings = getSettings_DEPRECATED() || {}
-  return (
-    (settings as { disableAutoMode?: 'disable' }).disableAutoMode ===
-      'disable' ||
-    (settings.permissions as { disableAutoMode?: 'disable' } | undefined)
-      ?.disableAutoMode === 'disable'
-  )
-}
-
-/**
- * Checks if auto mode can be entered: circuit breaker is not active and settings
- * have not disabled it. Synchronous.
- */
-export function isAutoModeGateEnabled(): boolean {
-  if (autoModeStateModule?.isAutoModeCircuitBroken() ?? false) return false
-  if (isAutoModeDisabledBySettings()) return false
-  if (!modelSupportsAutoMode(getMainLoopModel())) return false
-  return true
-}
-
-/**
- * Returns the reason auto mode is currently unavailable, or null if available.
- * Synchronous — uses state populated by verifyAutoModeGateAccess.
- */
-export function getAutoModeUnavailableReason(): AutoModeUnavailableReason | null {
-  if (isAutoModeDisabledBySettings()) return 'settings'
-  if (autoModeStateModule?.isAutoModeCircuitBroken() ?? false) {
-    return 'circuit-breaker'
-  }
-  if (!modelSupportsAutoMode(getMainLoopModel())) return 'model'
-  return null
-}
-
 /**
  * The `enabled` field in the tengu_auto_mode_config GrowthBook JSON config.
  * Controls auto mode availability in UI surfaces (CLI, IDE, Desktop).
@@ -947,97 +857,4 @@ export function isDefaultPermissionModeAuto(): boolean {
     return settings.permissions?.defaultMode === 'auto'
   }
   return false
-}
-
-/**
- * Whether plan mode should use auto mode semantics (classifier runs during
- * plan). True when the user has opted in to auto mode and the gate is enabled.
- * Evaluated at permission-check time so it's reactive to config changes.
- */
-export function shouldPlanUseAutoMode(): boolean {
-  if (feature('TRANSCRIPT_CLASSIFIER')) {
-    return (
-      hasAutoModeOptIn() &&
-      isAutoModeGateEnabled() &&
-      getUseAutoModeDuringPlan()
-    )
-  }
-  return false
-}
-
-/**
- * Centralized plan-mode entry. Stashes the current mode as prePlanMode so
- * ExitPlanMode can restore it. When the user has opted in to auto mode,
- * auto semantics stay active during plan mode.
- */
-export function prepareContextForPlanMode(
-  context: ToolPermissionContext,
-): ToolPermissionContext {
-  const currentMode = context.mode
-  if (currentMode === 'plan') return context
-  if (feature('TRANSCRIPT_CLASSIFIER')) {
-    const planAutoMode = shouldPlanUseAutoMode()
-    if (currentMode === 'auto') {
-      if (planAutoMode) {
-        return { ...context, prePlanMode: 'auto' }
-      }
-      autoModeStateModule?.setAutoModeActive(false)
-      setNeedsAutoModeExitAttachment(true)
-      return {
-        ...restoreDangerousPermissionRules(context),
-        prePlanMode: 'auto',
-      }
-    }
-    if (planAutoMode && currentMode !== 'bypassPermissions') {
-      autoModeStateModule?.setAutoModeActive(true)
-      return {
-        ...stripDangerousPermissionRules(context),
-        prePlanMode: currentMode,
-      }
-    }
-  }
-  logForDebugging(
-    `[prepareContextForPlanMode] plain plan entry, prePlanMode=${currentMode}`,
-    { level: 'info' },
-  )
-  return { ...context, prePlanMode: currentMode }
-}
-
-/**
- * Reconciles auto-mode state during plan mode after a settings change.
- * Compares desired state (shouldPlanUseAutoMode) against actual state
- * (isAutoModeActive) and activates/deactivates auto accordingly. No-op when
- * not in plan mode. Called from applySettingsChange so that toggling
- * useAutoModeDuringPlan mid-plan takes effect immediately.
- */
-export function transitionPlanAutoMode(
-  context: ToolPermissionContext,
-): ToolPermissionContext {
-  if (!feature('TRANSCRIPT_CLASSIFIER')) return context
-  if (context.mode !== 'plan') return context
-  // Mirror prepareContextForPlanMode's entry-time exclusion — never activate
-  // auto mid-plan when the user entered from a dangerous mode.
-  if (context.prePlanMode === 'bypassPermissions') {
-    return context
-  }
-
-  const want = shouldPlanUseAutoMode()
-  const have = autoModeStateModule?.isAutoModeActive() ?? false
-
-  if (want && have) {
-    // syncPermissionRulesFromDisk (called before us in applySettingsChange)
-    // re-adds dangerous rules from disk without touching strippedDangerousRules.
-    // Re-strip so the classifier isn't bypassed by prefix-rule allow matches.
-    return stripDangerousPermissionRules(context)
-  }
-  if (!want && !have) return context
-
-  if (want) {
-    autoModeStateModule?.setAutoModeActive(true)
-    setNeedsAutoModeExitAttachment(false)
-    return stripDangerousPermissionRules(context)
-  }
-  autoModeStateModule?.setAutoModeActive(false)
-  setNeedsAutoModeExitAttachment(true)
-  return restoreDangerousPermissionRules(context)
 }

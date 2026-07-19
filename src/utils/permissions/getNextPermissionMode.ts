@@ -6,7 +6,7 @@ import {
   getAutoModeUnavailableReason,
   isAutoModeGateEnabled,
   transitionPermissionMode,
-} from './permissionSetup.js'
+} from '../../bootstrap/permissionModeTransitions.js'
 
 // Checks both the cached isAutoModeAvailable (set at startup by
 // verifyAutoModeGateAccess) and the live isAutoModeGateEnabled() — these can

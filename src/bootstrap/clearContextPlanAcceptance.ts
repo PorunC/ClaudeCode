@@ -14,7 +14,7 @@ import { getCurrentSessionTranscriptPath } from '../infrastructure/session/sessi
 import { AGENT_TOOL_NAME } from '../tools/AgentTool/constants.js'
 import { TEAM_CREATE_TOOL_NAME } from '../tools/TeamCreateTool/constants.js'
 import { isAgentSwarmsEnabled } from '../utils/agentSwarmsEnabled.js'
-import { isAutoModeGateEnabled } from '../utils/permissions/permissionSetup.js'
+import { isAutoModeGateEnabled } from './permissionModeTransitions.js'
 import { isPlanModeInterviewPhaseEnabled } from '../utils/planModeV2.js'
 import { setHasExitedPlanMode } from './state.js'
 

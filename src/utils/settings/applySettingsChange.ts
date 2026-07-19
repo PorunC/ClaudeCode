@@ -5,10 +5,10 @@ import {
   findOverlyBroadBashPermissions,
   removeDangerousPermissions,
 } from '../../bootstrap/dangerousPermissions.js'
+import { transitionPlanAutoMode } from '../../bootstrap/permissionModeTransitions.js'
 import {
   createDisabledBypassPermissionsContext,
   isBypassPermissionsModeDisabled,
-  transitionPlanAutoMode,
 } from '../permissions/permissionSetup.js'
 import { syncPermissionRulesFromDisk } from '../permissions/permissions.js'
 import { loadAllPermissionRulesFromDisk } from '../permissions/permissionsLoader.js'

@@ -58,6 +58,9 @@ const permissionSetupModule = feature('TRANSCRIPT_CLASSIFIER')
 const dangerousPermissionsModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../bootstrap/dangerousPermissions.js') as typeof import('../../bootstrap/dangerousPermissions.js'))
   : null
+const permissionModeTransitionsModule = feature('TRANSCRIPT_CLASSIFIER')
+  ? (require('../../bootstrap/permissionModeTransitions.js') as typeof import('../../bootstrap/permissionModeTransitions.js'))
+  : null
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
@@ -332,10 +335,10 @@ export const ExitPlanModeV2Tool: Tool<InputSchema, Output> = buildTool({
       const prePlanRaw = appState.toolPermissionContext.prePlanMode ?? 'default'
       if (
         prePlanRaw === 'auto' &&
-        !(permissionSetupModule?.isAutoModeGateEnabled() ?? false)
+        !(permissionModeTransitionsModule?.isAutoModeGateEnabled() ?? false)
       ) {
         const reason =
-          permissionSetupModule?.getAutoModeUnavailableReason() ??
+          permissionModeTransitionsModule?.getAutoModeUnavailableReason() ??
           'circuit-breaker'
         gateFallbackNotification =
           permissionSetupModule?.getAutoModeUnavailableNotification(reason) ??
@@ -365,7 +368,7 @@ export const ExitPlanModeV2Tool: Tool<InputSchema, Output> = buildTool({
       if (feature('TRANSCRIPT_CLASSIFIER')) {
         if (
           restoreMode === 'auto' &&
-          !(permissionSetupModule?.isAutoModeGateEnabled() ?? false)
+          !(permissionModeTransitionsModule?.isAutoModeGateEnabled() ?? false)
         ) {
           restoreMode = 'default'
         }

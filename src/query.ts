@@ -56,7 +56,8 @@ import {
 } from './infrastructure/messages/createSystemMessage.js'
 import { normalizeMessagesForAPI } from './bootstrap/apiMessageNormalization.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
-import { prependUserContext, appendSystemContext } from './utils/api.js'
+import { prependUserContext } from './bootstrap/apiRequestContext.js'
+import { appendSystemContext } from './domain/context/requestContextProjection.js'
 import {
   getAttachmentMessages,
   startRelevantMemoryPrefetch,

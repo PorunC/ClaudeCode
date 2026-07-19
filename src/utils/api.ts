@@ -9,8 +9,6 @@ import type { ScopedMcpServerConfig } from 'src/services/mcp/types.js'
 import { getTools } from 'src/tools.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { ToolPermissionContext } from '../Tool.js'
-import type { Message } from '../types/message.js'
-import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import { getCwd } from './cwd.js'
 import {
   getFileReadIgnorePatterns,
@@ -18,7 +16,6 @@ import {
 } from './permissions/filesystem.js'
 import { countFilesRoundedRg } from './ripgrep.js'
 import { jsonStringify } from './slowOperations.js'
-import type { SystemPrompt } from './systemPromptType.js'
 import { zodToJsonSchema } from './zodToJsonSchema.js'
 
 export {
@@ -37,45 +34,8 @@ export type {
   CacheScope,
   SystemPromptBlock,
 } from '../domain/conversation/systemPromptProjection.js'
-
-export function appendSystemContext(
-  systemPrompt: SystemPrompt,
-  context: { [k: string]: string },
-): string[] {
-  return [
-    ...systemPrompt,
-    Object.entries(context)
-      .map(([key, value]) => `${key}: ${value}`)
-      .join('\n'),
-  ].filter(Boolean)
-}
-
-export function prependUserContext(
-  messages: Message[],
-  context: { [k: string]: string },
-): Message[] {
-  if (process.env.NODE_ENV === 'test') {
-    return messages
-  }
-
-  if (Object.entries(context).length === 0) {
-    return messages
-  }
-
-  return [
-    createUserMessage({
-      content: `<system-reminder>\nAs you answer the user's questions, you can use the following context:\n${Object.entries(
-        context,
-      )
-        .map(([key, value]) => `# ${key}\n${value}`)
-        .join('\n')}
-
-      IMPORTANT: this context may or may not be relevant to your tasks. You should not respond to this context unless it is highly relevant to your task.\n</system-reminder>\n`,
-      isMeta: true,
-    }),
-    ...messages,
-  ]
-}
+export { prependUserContext } from '../bootstrap/apiRequestContext.js'
+export { appendSystemContext } from '../domain/context/requestContextProjection.js'
 
 /**
  * Log metrics about context and system prompt size

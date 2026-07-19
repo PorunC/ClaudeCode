@@ -538,9 +538,11 @@ const ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
   ['TOOL_TOKEN_COUNT_OVERHEAD', 'domain/tools/tokenCounting.ts'],
 ])
 const API_UTIL_FACADE_EXPORT_OWNERS = new Map([
+  ['appendSystemContext', 'domain/context/requestContextProjection.ts'],
   ['CacheScope', 'domain/conversation/systemPromptProjection.ts'],
   ['countToolDefinitionTokens', 'bootstrap/apiToolSchemas.ts'],
   ['logAPIPrefix', 'bootstrap/apiSystemPrompt.ts'],
+  ['prependUserContext', 'bootstrap/apiRequestContext.ts'],
   ['splitSysPromptPrefix', 'bootstrap/apiSystemPrompt.ts'],
   ['SystemPromptBlock', 'domain/conversation/systemPromptProjection.ts'],
   ['toolToAPISchema', 'bootstrap/apiToolSchemas.ts'],

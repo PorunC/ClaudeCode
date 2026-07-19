@@ -1,4 +1,3 @@
-import type { z } from 'zod/v4'
 import { getOriginalCwd } from '../../bootstrap/state.js'
 import {
   extractOutputRedirections,
@@ -21,7 +20,7 @@ import {
   RIPGREP_READ_ONLY_COMMANDS,
   validateFlags,
 } from '../../utils/shell/readOnlyCommandValidation.js'
-import type { BashTool } from './BashTool.js'
+import type { BashToolInput } from './contract.js'
 import { isNormalizedGitCommand } from './bashPermissions.js'
 import { bashCommandIsSafe_DEPRECATED } from './bashSecurity.js'
 import {
@@ -1874,7 +1873,7 @@ function commandWritesToGitInternalPaths(command: string): boolean {
  * @returns PermissionResult indicating whether the command is read-only
  */
 export function checkReadOnlyConstraints(
-  input: z.infer<typeof BashTool.inputSchema>,
+  input: BashToolInput,
   compoundCommandHasCd: boolean,
 ): PermissionResult {
   const { command } = input

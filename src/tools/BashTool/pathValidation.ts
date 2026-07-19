@@ -1,6 +1,5 @@
 import { homedir } from 'os'
 import { isAbsolute, resolve } from 'path'
-import type { z } from 'zod/v4'
 import type { ToolPermissionContext } from '../../Tool.js'
 import type { Redirect, SimpleCommand } from '../../utils/bash/ast.js'
 import {
@@ -20,7 +19,7 @@ import {
   isDangerousRemovalPath,
   validatePath,
 } from '../../utils/permissions/pathValidation.js'
-import type { BashTool } from './BashTool.js'
+import type { BashToolInput } from './contract.js'
 import { stripSafeWrappers } from './bashPermissions.js'
 import { sedCommandIsAllowedByAllowlist } from './sedValidation.js'
 
@@ -1011,7 +1010,7 @@ function validateOutputRedirections(
  * - 'passthrough' if no path commands were found or if all are within allowed directories
  */
 export function checkPathConstraints(
-  input: z.infer<typeof BashTool.inputSchema>,
+  input: BashToolInput,
   cwd: string,
   toolPermissionContext: ToolPermissionContext,
   compoundCommandHasCd?: boolean,

@@ -27,6 +27,7 @@ import { getFsImplementation } from '../../utils/fsOperations.js';
 import { lazySchema } from '../../utils/lazySchema.js';
 import { expandPath } from '../../utils/path.js';
 import type { PermissionResult } from '../../utils/permissions/PermissionResult.js';
+import type { BashToolInput } from './contract.js';
 import { maybeRecordPluginHint } from '../../utils/plugins/hintRecommendation.js';
 import { exec } from '../../utils/Shell.js';
 import type { ExecResult } from '../../utils/ShellCommand.js';
@@ -261,7 +262,7 @@ type InputSchema = ReturnType<typeof inputSchema>;
 
 // Use fullInputSchema for the type to always include run_in_background
 // (even when it's omitted from the schema, the code needs to handle it)
-export type BashToolInput = z.infer<ReturnType<typeof fullInputSchema>>;
+export type { BashToolInput } from './contract.js';
 const COMMON_BACKGROUND_COMMANDS = ['npm', 'yarn', 'pnpm', 'node', 'python', 'python3', 'go', 'cargo', 'make', 'docker', 'terraform', 'webpack', 'vite', 'jest', 'pytest', 'curl', 'wget', 'build', 'test', 'serve', 'watch', 'dev'] as const;
 function getCommandTypeForLogging(command: string): AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS {
   const parts = splitCommand_DEPRECATED(command);
@@ -298,6 +299,11 @@ export type Out = z.infer<OutputSchema>;
 // Re-export BashProgress from centralized types to break import cycles
 export type { BashProgress } from '../../types/tools.js';
 import type { BashProgress } from '../../types/tools.js';
+
+function isReadOnlyBashInput(input: BashToolInput): boolean {
+  const compoundCommandHasCd = commandHasAnyCd(input.command);
+  return checkReadOnlyConstraints(input, compoundCommandHasCd).behavior === 'allow';
+}
 
 /**
  * Checks if a command is allowed to be automatically backgrounded
@@ -537,7 +543,7 @@ export const BashTool = buildTool({
     };
   },
   async checkPermissions(input, context): Promise<PermissionResult> {
-    return bashToolHasPermission(input, context);
+    return bashToolHasPermission(input, context, undefined, isReadOnlyBashInput);
   },
   renderToolUseMessage,
   renderToolUseProgressMessage,

@@ -318,7 +318,8 @@ import { isPDFExtension } from './pdfUtils.js'
 import { getDateChangeAttachments as getDateChangeAttachmentsInfrastructure } from '../bootstrap/dateChangeAttachment.js'
 import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import { findRelevantMemories } from '../memdir/findRelevantMemories.js'
-import { memoryAge, memoryFreshnessText } from '../memdir/memoryAge.js'
+import { memoryHeader } from '../memdir/memoryAge.js'
+export { memoryHeader } from '../memdir/memoryAge.js'
 import { getAutoMemPath, isAutoMemoryEnabled } from '../memdir/paths.js'
 import { getAgentMemoryDir } from '../tools/AgentTool/agentMemory.js'
 import {
@@ -1958,17 +1959,6 @@ export async function readMemoriesForSurfacing(
     }),
   )
   return results.filter(r => r !== null)
-}
-
-/**
- * Header string for a relevant-memory block.  Exported so messages.ts
- * can fall back for resumed sessions where the stored header is missing.
- */
-export function memoryHeader(path: string, mtimeMs: number): string {
-  const staleness = memoryFreshnessText(mtimeMs)
-  return staleness
-    ? `${staleness}\n\nMemory: ${path}:`
-    : `Memory (saved ${memoryAge(mtimeMs)}): ${path}:`
 }
 
 /**

@@ -41,6 +41,14 @@ export function memoryFreshnessText(mtimeMs: number): string {
   )
 }
 
+/** Header string for a relevant-memory prompt block. */
+export function memoryHeader(path: string, mtimeMs: number): string {
+  const staleness = memoryFreshnessText(mtimeMs)
+  return staleness
+    ? `${staleness}\n\nMemory: ${path}:`
+    : `Memory (saved ${memoryAge(mtimeMs)}): ${path}:`
+}
+
 /**
  * Per-memory staleness note wrapped in <system-reminder> tags.
  * Returns '' for memories ≤ 1 day old.  Use this for callers that

@@ -4,7 +4,7 @@ import {
   type RoughTokenMessage,
 } from '../application/context/roughTokenEstimation.js'
 import type { Attachment } from '../utils/attachments.js'
-import { normalizeAttachmentForAPI } from './apiMessageNormalization.js'
+import { normalizeAttachmentForAPI } from './attachmentNormalization.js'
 import { jsonStringify } from '../utils/slowOperations.js'
 
 const dependencies = {

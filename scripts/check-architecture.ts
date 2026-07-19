@@ -287,7 +287,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
   [
     'normalizeAttachmentForAPI',
-    'bootstrap/apiMessageNormalization.ts',
+    'bootstrap/attachmentNormalization.ts',
   ],
   ['normalizeContentFromAPI', 'bootstrap/apiResponseContent.ts'],
   [

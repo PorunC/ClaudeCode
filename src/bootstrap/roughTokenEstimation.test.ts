@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'fs'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import {
   roughTokenCountEstimationForMessage,
@@ -43,5 +44,15 @@ The user opened the file src/app.ts in the IDE. This may or may not be related t
     expect(legacy.roughTokenCountEstimationForMessages).toBe(
       roughTokenCountEstimationForMessages,
     )
+  })
+
+  test('depends on the attachment owner instead of the full API pipeline', () => {
+    const source = readFileSync(
+      new URL('./roughTokenEstimation.ts', import.meta.url),
+      'utf8',
+    )
+
+    expect(source).toContain("from './attachmentNormalization.js'")
+    expect(source).not.toContain("from './apiMessageNormalization.js'")
   })
 })

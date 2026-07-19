@@ -41,9 +41,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from 'src/services/analytics/index.js'
-import {
-  getClaudeCodeMcpConfigs,
-} from 'src/services/mcp/config.js'
+import { getClaudeCodeMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { doesEnterpriseMcpConfigExist } from '../../bootstrap/mcpConfigMutations.js'
 import { dedupClaudeAiMcpServers } from '../../bootstrap/mcpConfigDeduplication.js'
 import {

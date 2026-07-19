@@ -79,7 +79,7 @@ import {
 import { stripAdvisorBlocks } from '../../infrastructure/messages/advisorBlockFiltering.js'
 import { ensureToolResultPairing } from '../../bootstrap/toolResultPairing.js'
 import { normalizeContentFromAPI } from '../../bootstrap/apiResponseContent.js'
-import { normalizeMessagesForAPI } from '../../utils/messages.js'
+import { normalizeMessagesForAPI } from '../../bootstrap/apiMessageNormalization.js'
 import {
   getDefaultOpusModel,
   getDefaultSonnetModel,

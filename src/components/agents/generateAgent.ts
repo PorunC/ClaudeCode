@@ -5,9 +5,7 @@ import { getEmptyToolPermissionContext } from 'src/Tool.js'
 import { AGENT_TOOL_NAME } from 'src/tools/AgentTool/constants.js'
 import { prependUserContext } from 'src/utils/api.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
-import {
-  normalizeMessagesForAPI,
-} from 'src/utils/messages.js'
+import { normalizeMessagesForAPI } from 'src/bootstrap/apiMessageNormalization.js'
 import type { ModelName } from 'src/utils/model/model.js'
 import { isAutoMemoryEnabled } from '../../memdir/paths.js'
 import {

@@ -609,7 +609,7 @@ function collectCandidatesByMessage(
   }
 
   // Track all assistant message.ids seen so far — same-ID fragments are
-  // merged by normalizeMessagesForAPI (messages.ts ~2126 walks back PAST
+  // merged by normalizeMessagesForAPI (apiMessageNormalization.ts walks back PAST
   // different-ID assistants via `continue`), so any re-appearance of a
   // previously-seen ID must NOT create a group boundary. Two scenarios:
   //   • Consecutive: streamingToolExecution yields one AssistantMessage per

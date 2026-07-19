@@ -53,7 +53,7 @@ import {
   createSystemMessage,
   createMicrocompactBoundaryMessage,
 } from './infrastructure/messages/createSystemMessage.js'
-import { normalizeMessagesForAPI } from './utils/messages.js'
+import { normalizeMessagesForAPI } from './bootstrap/apiMessageNormalization.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
 import { prependUserContext, appendSystemContext } from './utils/api.js'
 import {

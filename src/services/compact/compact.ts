@@ -67,7 +67,7 @@ import {
 } from '../../infrastructure/messages/createSystemMessage.js'
 import {
   normalizeMessagesForAPI,
-} from '../../utils/messages.js'
+} from '../../bootstrap/apiMessageNormalization.js'
 import { expandPath } from '../../utils/path.js'
 import { getPlan, getPlanFilePath } from '../../utils/plans.js'
 import {

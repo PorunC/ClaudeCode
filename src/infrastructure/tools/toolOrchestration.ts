@@ -1,7 +1,8 @@
 import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import type { FallbackToolResolver } from '../../application/ports/toolFallback.js'
 import { partitionConcurrentBatches } from '../../application/tools/concurrencyBatches.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
-import { findToolByName, type ToolUseContext } from '../../Tool.js'
+import { findToolByName, type Tool, type ToolUseContext } from '../../Tool.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
 import { all } from '../../utils/generators.js'
 import {
@@ -25,6 +26,7 @@ export async function* runTools(
   assistantMessages: AssistantMessage[],
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
+  resolveFallbackTool: FallbackToolResolver<Tool>,
 ): AsyncGenerator<MessageUpdate, void> {
   let currentContext = toolUseContext
   for (const { isConcurrencySafe, blocks } of partitionToolCalls(
@@ -42,6 +44,7 @@ export async function* runTools(
         assistantMessages,
         canUseTool,
         currentContext,
+        resolveFallbackTool,
       )) {
         if (update.contextModifier) {
           const { toolUseID, modifyContext } = update.contextModifier
@@ -72,6 +75,7 @@ export async function* runTools(
         assistantMessages,
         canUseTool,
         currentContext,
+        resolveFallbackTool,
       )) {
         if (update.newContext) {
           currentContext = update.newContext
@@ -121,6 +125,7 @@ async function* runToolsSerially(
   assistantMessages: AssistantMessage[],
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
+  resolveFallbackTool: FallbackToolResolver<Tool>,
 ): AsyncGenerator<MessageUpdate, void> {
   let currentContext = toolUseContext
 
@@ -137,6 +142,7 @@ async function* runToolsSerially(
       )!,
       canUseTool,
       currentContext,
+      resolveFallbackTool,
     )) {
       if (update.contextModifier) {
         currentContext = update.contextModifier.modifyContext(currentContext)
@@ -155,6 +161,7 @@ async function* runToolsConcurrently(
   assistantMessages: AssistantMessage[],
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
+  resolveFallbackTool: FallbackToolResolver<Tool>,
 ): AsyncGenerator<MessageUpdateLazy, void> {
   yield* all(
     toolUseMessages.map(async function* (toolUse) {
@@ -170,6 +177,7 @@ async function* runToolsConcurrently(
         )!,
         canUseTool,
         toolUseContext,
+        resolveFallbackTool,
       )
       markToolUseAsComplete(toolUseContext, toolUse.id)
     }),

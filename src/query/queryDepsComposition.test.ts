@@ -82,6 +82,13 @@ describe('query dependency composition', () => {
     expect(typeof productionDeps().handleStopHooks).toBe('function')
   })
 
+  test('resolves deprecated tool aliases in the production runtime', () => {
+    const fallbackTool = productionDeps().resolveFallbackTool('KillShell')
+
+    expect(fallbackTool?.name).toBe('TaskStop')
+    expect(fallbackTool?.aliases).toContain('KillShell')
+  })
+
   test('keeps the query loop independent from the stop-hook implementation', () => {
     const querySource = readFileSync(
       new URL('../query.ts', import.meta.url),
@@ -124,5 +131,23 @@ describe('query dependency composition', () => {
           imported.path === './stopHooks.js',
       ),
     ).toBe(true)
+  })
+
+  test('keeps tool execution independent from the concrete tool registry', () => {
+    const executionSource = readFileSync(
+      new URL('../infrastructure/tools/toolExecution.ts', import.meta.url),
+      'utf8',
+    )
+    const executionImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      executionSource,
+    )
+
+    expect(
+      executionImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === '../../tools.js',
+      ),
+    ).toBe(false)
   })
 })

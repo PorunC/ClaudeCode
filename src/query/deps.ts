@@ -3,6 +3,8 @@ import { queryModelWithStreaming } from '../services/api/claude.js'
 import { autoCompactIfNeeded } from '../services/compact/autoCompact.js'
 import { microcompactMessages } from '../services/compact/microCompact.js'
 import { mcpElicitationHookRuntime } from '../services/mcp/elicitationHandler.js'
+import { findToolByName, type Tool } from '../Tool.js'
+import { getAllBaseTools } from '../tools.js'
 import type {
   QueryDeps,
   StopHookCall,
@@ -26,13 +28,15 @@ const productionStopHookHandler = createLazyStopHookHandler(() =>
   import('./stopHooks.js'),
 )
 
-export function productionDeps(): QueryDeps {
+export function productionDeps(): QueryDeps<Tool> {
   return {
     callModel: queryModelWithStreaming,
     microcompact: microcompactMessages,
     autocompact: autoCompactIfNeeded,
     handleStopHooks: productionStopHookHandler,
     mcpElicitationHooks: mcpElicitationHookRuntime,
+    resolveFallbackTool: toolName =>
+      findToolByName(getAllBaseTools(), toolName),
     uuid: randomUUID,
   }
 }

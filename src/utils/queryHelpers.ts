@@ -325,6 +325,7 @@ export async function* handleOrphanedPermission(
     [assistantMessage],
     canUseTool,
     processUserInputContext,
+    toolName => findToolByName(tools, toolName),
   )) {
     if (update.message) {
       mutableMessages.push(update.message)

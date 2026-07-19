@@ -588,6 +588,7 @@ async function* queryLoop(
           toolUseContext.options.tools,
           canUseTool,
           toolUseContext,
+          deps.resolveFallbackTool,
         )
       : null
 
@@ -760,6 +761,7 @@ async function* queryLoop(
                   toolUseContext.options.tools,
                   canUseTool,
                   toolUseContext,
+                  deps.resolveFallbackTool,
                 )
               }
             }
@@ -939,6 +941,7 @@ async function* queryLoop(
                 toolUseContext.options.tools,
                 canUseTool,
                 toolUseContext,
+                deps.resolveFallbackTool,
               )
             }
 
@@ -1385,7 +1388,13 @@ async function* queryLoop(
 
     const toolUpdates = streamingToolExecutor
       ? streamingToolExecutor.getRemainingResults()
-      : runTools(toolUseBlocks, assistantMessages, canUseTool, toolUseContext)
+      : runTools(
+          toolUseBlocks,
+          assistantMessages,
+          canUseTool,
+          toolUseContext,
+          deps.resolveFallbackTool,
+        )
 
     for await (const update of toolUpdates) {
       if (update.message) {

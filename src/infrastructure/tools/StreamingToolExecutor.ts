@@ -1,9 +1,15 @@
 import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
+import type { FallbackToolResolver } from '../../application/ports/toolFallback.js'
 import { REJECT_MESSAGE } from '../../domain/conversation/messageText.js'
 import { createUserMessage } from '../messages/createUserMessage.js'
 import { withMemoryCorrectionHint } from '../messages/memoryCorrectionHint.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
-import { findToolByName, type Tools, type ToolUseContext } from '../../Tool.js'
+import {
+  findToolByName,
+  type Tool,
+  type Tools,
+  type ToolUseContext,
+} from '../../Tool.js'
 import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
 import { createChildAbortController } from '../../utils/abortController.js'
@@ -52,6 +58,7 @@ export class StreamingToolExecutor {
     private readonly toolDefinitions: Tools,
     private readonly canUseTool: CanUseToolFn,
     toolUseContext: ToolUseContext,
+    private readonly resolveFallbackTool: FallbackToolResolver<Tool>,
   ) {
     this.toolUseContext = toolUseContext
     this.siblingAbortController = createChildAbortController(
@@ -320,6 +327,7 @@ export class StreamingToolExecutor {
         tool.assistantMessage,
         this.canUseTool,
         { ...this.toolUseContext, abortController: toolAbortController },
+        this.resolveFallbackTool,
       )
 
       // Track if this specific tool has produced an error result.

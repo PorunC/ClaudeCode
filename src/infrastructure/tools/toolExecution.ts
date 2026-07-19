@@ -10,6 +10,8 @@ import {
 } from 'src/services/analytics/index.js'
 import { CANCEL_MESSAGE } from '../../domain/conversation/messageText.js'
 import { createToolResultStopMessage } from '../../domain/conversation/toolResult.js'
+import { selectDeprecatedAliasFallback } from '../../domain/tools/deprecatedToolFallback.js'
+import type { FallbackToolResolver } from '../../application/ports/toolFallback.js'
 import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
@@ -47,7 +49,6 @@ import {
   isDeferredTool,
 } from '../../tools/ToolSearchTool/prompt.js'
 import { TOOL_SEARCH_TOOL_NAME } from '../../tools/ToolSearchTool/constants.js'
-import { getAllBaseTools } from '../../tools.js'
 import type { HookProgress } from '../../types/hooks.js'
 import type {
   AssistantMessage,
@@ -325,21 +326,14 @@ export async function* runToolUse(
   assistantMessage: AssistantMessage,
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
+  resolveFallbackTool: FallbackToolResolver<Tool>,
 ): AsyncGenerator<MessageUpdateLazy, void> {
   const toolName = toolUse.name
-  // First try to find in the available tools (what the model sees)
-  let tool = findToolByName(toolUseContext.options.tools, toolName)
-
-  // If not found, check if it's a deprecated tool being called by alias
-  // (e.g., old transcripts calling "KillShell" which is now an alias for "TaskStop")
-  // Only fall back for tools where the name matches an alias, not the primary name
-  if (!tool) {
-    const fallbackTool = findToolByName(getAllBaseTools(), toolName)
-    // Only use fallback if the tool was found via alias (deprecated name)
-    if (fallbackTool && fallbackTool.aliases?.includes(toolName)) {
-      tool = fallbackTool
-    }
-  }
+  const tool = selectDeprecatedAliasFallback(
+    findToolByName(toolUseContext.options.tools, toolName),
+    toolName,
+    resolveFallbackTool,
+  )
   const messageId = assistantMessage.message.id
   const requestId = assistantMessage.requestId
   const mcpServerType = getMcpServerType(

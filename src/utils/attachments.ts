@@ -108,7 +108,7 @@ import {
   FILE_READ_TOOL_NAME,
 } from 'src/tools/FileReadTool/prompt.js'
 import { getDefaultFileReadingLimits } from 'src/tools/FileReadTool/limits.js'
-import { cacheKeys, type FileStateCache } from './fileStateCache.js'
+import type { FileStateCache } from './fileStateCache.js'
 import {
   createAbortController,
   createChildAbortController,
@@ -186,6 +186,11 @@ import {
   getUserMessageText,
 } from '../domain/conversation/messageText.js'
 import { collectAttachmentMessagesForTurn } from '../bootstrap/attachmentMessageCollection.js'
+import {
+  getChangedFiles as getChangedFilesApplication,
+  type ChangedFileAttachmentDependencies,
+  type ChangedFileReadResult,
+} from '../application/conversation/changedFileAttachments.js'
 import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
 import { tryGetPDFReference as tryGetPDFReferenceInfrastructure } from '../infrastructure/filesystem/pdfReferenceAttachment.js'
 import {
@@ -286,6 +291,27 @@ const memoryFilesToAttachmentsBootstrap = createMemoryFilesToAttachments({
   hasInstructionsLoadedHook,
   executeInstructionsLoadedHooks,
 })
+
+const changedFileAttachmentDependencies: ChangedFileAttachmentDependencies<
+  ToolUseContext,
+  FileReadToolOutput
+> = {
+  normalizePath: expandPath,
+  isReadDenied: isFileReadDenied,
+  getModificationTime: getFileModificationTimeAsync,
+  validateFile: (input, context) => FileReadTool.validateInput(input, context),
+  readFile: async (input, context) =>
+    (await FileReadTool.call(input, context)) as ChangedFileReadResult,
+  diffFileContents: getSnippetForTwoFileDiff,
+  readImage: readImageWithTokenBudget,
+  isNotFound: isENOENT,
+  reportImageReadFailure(path, error) {
+    logError(error)
+    logEvent('tengu_watched_file_compression_failed', {
+      file: path,
+    } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
+  },
+}
 
 export const TODO_REMINDER_CONFIG = {
   TURNS_SINCE_WRITE: 10,
@@ -809,6 +835,15 @@ export const memoryFilesToAttachments: (
   toolUseContext: ToolUseContext,
   triggerFilePath?: string,
 ) => Attachment[] = memoryFilesToAttachmentsBootstrap
+
+export function getChangedFiles(
+  toolUseContext: ToolUseContext,
+): Promise<Attachment[]> {
+  return getChangedFilesApplication(
+    toolUseContext,
+    changedFileAttachmentDependencies,
+  )
+}
 
 export type TeammateMailboxAttachment = {
   type: 'teammate_mailbox'
@@ -1862,106 +1897,6 @@ async function processMcpResourceAttachments(
   return results.filter(
     (result): result is NonNullable<typeof result> => result !== null,
   ) as Attachment[]
-}
-
-export async function getChangedFiles(
-  toolUseContext: ToolUseContext,
-): Promise<Attachment[]> {
-  const filePaths = cacheKeys(toolUseContext.readFileState)
-  if (filePaths.length === 0) return []
-
-  const appState = toolUseContext.getAppState()
-  const results = await Promise.all(
-    filePaths.map(async filePath => {
-      const fileState = toolUseContext.readFileState.get(filePath)
-      if (!fileState) return null
-
-      // TODO: Implement offset/limit support for changed files
-      if (fileState.offset !== undefined || fileState.limit !== undefined) {
-        return null
-      }
-
-      const normalizedPath = expandPath(filePath)
-
-      // Check if file has a deny rule configured
-      if (isFileReadDenied(normalizedPath, appState.toolPermissionContext)) {
-        return null
-      }
-
-      try {
-        const mtime = await getFileModificationTimeAsync(normalizedPath)
-        if (mtime <= fileState.timestamp) {
-          return null
-        }
-
-        const fileInput = { file_path: normalizedPath }
-
-        // Validate file path is valid
-        const isValid = await FileReadTool.validateInput(
-          fileInput,
-          toolUseContext,
-        )
-        if (!isValid.result) {
-          return null
-        }
-
-        const result = await FileReadTool.call(fileInput, toolUseContext)
-        // Extract only the changed section
-        if (result.data.type === 'text') {
-          const snippet = getSnippetForTwoFileDiff(
-            fileState.content,
-            result.data.file.content,
-          )
-
-          // File was touched but not modified
-          if (snippet === '') {
-            return null
-          }
-
-          return {
-            type: 'edited_text_file' as const,
-            filename: normalizedPath,
-            snippet,
-          }
-        }
-
-        // For non-text files (images), apply the same token limit logic as FileReadTool
-        if (result.data.type === 'image') {
-          try {
-            const data = await readImageWithTokenBudget(normalizedPath)
-            return {
-              type: 'edited_image_file' as const,
-              filename: normalizedPath,
-              content: data,
-            }
-          } catch (compressionError) {
-            logError(compressionError)
-            logEvent('tengu_watched_file_compression_failed', {
-              file: normalizedPath,
-            } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
-            return null
-          }
-        }
-
-        // notebook / pdf / parts — no diff representation; explicitly
-        // null so the map callback has no implicit-undefined path.
-        return null
-      } catch (err) {
-        // Evict ONLY on ENOENT (file truly deleted). Transient stat
-        // failures — atomic-save races (editor writes tmp→rename and
-        // stat hits the gap), EACCES churn, network-FS hiccups — must
-        // NOT evict, or the next Edit fails code-6 even though the
-        // file still exists and the model just read it. VS Code
-        // auto-save/format-on-save hits this race especially often.
-        // See regression analysis on PR #18525.
-        if (isENOENT(err)) {
-          toolUseContext.readFileState.delete(filePath)
-        }
-        return null
-      }
-    }),
-  )
-  return results.filter(result => result != null) as Attachment[]
 }
 
 /**

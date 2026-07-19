@@ -35,7 +35,7 @@ import {
   filterWhitespaceOnlyAssistantMessages,
 } from '../bootstrap/recoveryMessageFiltering.js'
 import { copyPlanForResume } from './plans.js'
-import { processSessionStartHooks } from './sessionStart.js'
+import { processSessionStartHooks } from '../bootstrap/sessionLifecycleHooks.js'
 import {
   buildConversationChain,
   checkResumeConsistency,

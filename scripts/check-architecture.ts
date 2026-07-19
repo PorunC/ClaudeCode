@@ -65,6 +65,7 @@ const API_RETRY_FACADE = 'src/services/api/withRetry.ts'
 const SESSION_INGRESS_FACADE = 'src/services/api/sessionIngress.ts'
 const PLUGIN_CACHE_FACADE = 'src/utils/plugins/cacheUtils.ts'
 const CONVERSATION_CONTEXT_FACADE = 'src/context.ts'
+const SESSION_LIFECYCLE_HOOKS_FACADE = 'src/utils/sessionStart.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -594,6 +595,11 @@ const CONVERSATION_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
   ['getUserContext', 'bootstrap/conversationContext.ts'],
   ['setSystemPromptInjection', 'bootstrap/conversationContext.ts'],
 ])
+const SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS = new Map([
+  ['processSessionStartHooks', 'bootstrap/sessionLifecycleHooks.ts'],
+  ['processSetupHooks', 'bootstrap/sessionLifecycleHooks.ts'],
+  ['takeInitialUserMessage', 'bootstrap/sessionLifecycleHooks.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -654,6 +660,10 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [
     CONVERSATION_CONTEXT_FACADE,
     CONVERSATION_CONTEXT_FACADE_EXPORT_OWNERS,
+  ],
+  [
+    SESSION_LIFECYCLE_HOOKS_FACADE,
+    SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS,
   ],
   [
     SESSION_NAME_GENERATOR_FACADE,

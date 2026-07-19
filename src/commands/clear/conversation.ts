@@ -32,7 +32,7 @@ import {
 import { logError } from '../../utils/log.js'
 import { clearAllPlanSlugs } from '../../utils/plans.js'
 import { setCwd } from '../../utils/cwd.js'
-import { processSessionStartHooks } from '../../utils/sessionStart.js'
+import { processSessionStartHooks } from '../../bootstrap/sessionLifecycleHooks.js'
 import {
   clearSessionMetadata,
   getAgentTranscriptPath,

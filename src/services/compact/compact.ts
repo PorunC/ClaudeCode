@@ -74,7 +74,7 @@ import {
   isSessionActivityTrackingActive,
   sendSessionActivitySignal,
 } from '../../utils/sessionActivity.js'
-import { processSessionStartHooks } from '../../utils/sessionStart.js'
+import { processSessionStartHooks } from '../../bootstrap/sessionLifecycleHooks.js'
 import {
   getTranscriptPath,
   reAppendSessionMetadata,

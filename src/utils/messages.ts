@@ -4,7 +4,6 @@ import type {
   ContentBlockParam,
   RedactedThinkingBlock,
   RedactedThinkingBlockParam,
-  TextBlockParam,
   ThinkingBlock,
   ThinkingBlockParam,
   ToolResultBlockParam,
@@ -71,11 +70,11 @@ import {
   getPlanModeInstructions,
 } from '../bootstrap/modeReminderMessages.js'
 import { getAttachmentReminderMessages } from '../bootstrap/attachmentReminderMessages.js'
+import { getQueuedCommandMessages } from '../bootstrap/queuedCommandMessages.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
   Message,
-  MessageOrigin,
   NormalizedAssistantMessage,
   NormalizedMessage,
   NormalizedUserMessage,
@@ -93,7 +92,6 @@ import { jsonStringify } from './slowOperations.js'
 import { isSystemLocalCommandMessage } from '../domain/conversation/messageRules.js'
 export { deriveShortMessageId } from '../domain/conversation/ids.js'
 export { PLAN_PHASE4_CONTROL } from '../domain/conversation/modeReminders.js'
-import { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 export { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 import {
   ensureSystemReminderWrap,
@@ -870,64 +868,8 @@ Read the team config to discover your teammates' names. Check the task list peri
     case 'dynamic_skill':
     case 'skill_listing':
       return getAttachmentReminderMessages(attachment)
-    case 'queued_command': {
-      // Prefer explicit origin carried from the queue; fall back to commandMode
-      // for task notifications (which predate origin).
-      const origin: MessageOrigin | undefined =
-        attachment.origin ??
-        (attachment.commandMode === 'task-notification'
-          ? { kind: 'task-notification' }
-          : undefined)
-
-      // Only hide from the transcript if the queued command was itself
-      // system-generated. Human input drained mid-turn has no origin and no
-      // QueuedCommand.isMeta — it should stay visible. Previously this
-      // hardcoded isMeta:true, which hid user-typed messages in brief mode
-      // (filterForBriefTool) and in normal mode (shouldShowUserMessage).
-      const metaProp =
-        origin !== undefined || attachment.isMeta
-          ? ({ isMeta: true } as const)
-          : {}
-
-      if (Array.isArray(attachment.prompt)) {
-        // Handle content blocks (may include images)
-        const textContent = attachment.prompt
-          .filter((block): block is TextBlockParam => block.type === 'text')
-          .map(block => block.text)
-          .join('\n')
-
-        const imageBlocks = attachment.prompt.filter(
-          block => block.type === 'image',
-        )
-
-        const content: ContentBlockParam[] = [
-          {
-            type: 'text',
-            text: wrapCommandText(textContent, origin),
-          },
-          ...imageBlocks,
-        ]
-
-        return wrapMessagesInSystemReminder([
-          createUserMessage({
-            content,
-            ...metaProp,
-            origin,
-            uuid: attachment.source_uuid,
-          }),
-        ])
-      }
-
-      // String prompt
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: wrapCommandText(String(attachment.prompt), origin),
-          ...metaProp,
-          origin,
-          uuid: attachment.source_uuid,
-        }),
-      ])
-    }
+    case 'queued_command':
+      return getQueuedCommandMessages(attachment)
     case 'output_style': {
       const outputStyle =
         OUTPUT_STYLE_CONFIG[

@@ -7,11 +7,11 @@ import {
   useSetAppState,
 } from 'src/state/appStateHooks.js'
 import type { ToolPermissionContext } from 'src/Tool.js'
+import { verifyAutoModeGateAccess } from '../../bootstrap/autoModeGate.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'
 import {
   createDisabledBypassPermissionsContext,
   shouldDisableBypassPermissions,
-  verifyAutoModeGateAccess,
 } from './permissionSetup.js'
 
 let bypassPermissionsCheckRan = false

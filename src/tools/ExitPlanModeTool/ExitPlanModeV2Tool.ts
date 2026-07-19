@@ -52,8 +52,8 @@ import {
 const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../utils/permissions/autoModeState.js') as typeof import('../../utils/permissions/autoModeState.js'))
   : null
-const permissionSetupModule = feature('TRANSCRIPT_CLASSIFIER')
-  ? (require('../../utils/permissions/permissionSetup.js') as typeof import('../../utils/permissions/permissionSetup.js'))
+const autoModeGateNotificationModule = feature('TRANSCRIPT_CLASSIFIER')
+  ? (require('../../presentation/permissions/autoModeGateNotification.js') as typeof import('../../presentation/permissions/autoModeGateNotification.js'))
   : null
 const dangerousPermissionsModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../bootstrap/dangerousPermissions.js') as typeof import('../../bootstrap/dangerousPermissions.js'))
@@ -341,7 +341,9 @@ export const ExitPlanModeV2Tool: Tool<InputSchema, Output> = buildTool({
           permissionModeTransitionsModule?.getAutoModeUnavailableReason() ??
           'circuit-breaker'
         gateFallbackNotification =
-          permissionSetupModule?.getAutoModeUnavailableNotification(reason) ??
+          autoModeGateNotificationModule?.getAutoModeUnavailableNotification(
+            reason,
+          ) ??
           'auto mode unavailable'
         logForDebugging(
           `[auto-mode gate @ ExitPlanModeV2Tool] prePlanMode=${prePlanRaw} ` +

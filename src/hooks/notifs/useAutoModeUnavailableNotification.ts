@@ -2,11 +2,9 @@ import { feature } from 'bun:bundle'
 import { useEffect, useRef } from 'react'
 import { useNotifications } from 'src/context/notifications.js'
 import { getIsRemoteMode } from '../../bootstrap/state.js'
+import { getAutoModeUnavailableNotification } from '../../presentation/permissions/autoModeGateNotification.js'
 import { useAppState } from '../../state/appStateHooks.js'
 import type { PermissionMode } from '../../utils/permissions/PermissionMode.js'
-import {
-  getAutoModeUnavailableNotification,
-} from '../../utils/permissions/permissionSetup.js'
 import { getAutoModeUnavailableReason } from '../../bootstrap/permissionModeTransitions.js'
 import { hasAutoModeOptIn } from '../../utils/settings/settings.js'
 

@@ -605,6 +605,11 @@ const SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS = new Map([
   ['takeInitialUserMessage', 'bootstrap/sessionLifecycleHooks.ts'],
 ])
 const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
+  ['AutoModeEnabledState', 'domain/permissions/autoModeGate.ts'],
+  [
+    'AutoModeGateCheckResult',
+    'bootstrap/autoModeGate.ts',
+  ],
   [
     'AutoModeUnavailableReason',
     'bootstrap/permissionModeTransitions.ts',
@@ -626,6 +631,12 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['isDangerousTaskPermission', 'bootstrap/dangerousPermissions.ts'],
   ['isAutoModeGateEnabled', 'bootstrap/permissionModeTransitions.ts'],
+  ['getAutoModeEnabledState', 'bootstrap/autoModeGate.ts'],
+  ['getAutoModeEnabledStateIfCached', 'bootstrap/autoModeGate.ts'],
+  [
+    'getAutoModeUnavailableNotification',
+    'presentation/permissions/autoModeGateNotification.ts',
+  ],
   ['isOverlyBroadBashAllowRule', 'bootstrap/dangerousPermissions.ts'],
   [
     'isOverlyBroadPowerShellAllowRule',
@@ -641,6 +652,7 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/permissionModeTransitions.ts',
   ],
   ['restoreDangerousPermissions', 'bootstrap/dangerousPermissions.ts'],
+  ['hasAutoModeOptInAnySource', 'bootstrap/autoModeGate.ts'],
   ['shouldPlanUseAutoMode', 'bootstrap/permissionModeTransitions.ts'],
   [
     'stripDangerousPermissionsForAutoMode',
@@ -648,6 +660,7 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['transitionPermissionMode', 'bootstrap/permissionModeTransitions.ts'],
   ['transitionPlanAutoMode', 'bootstrap/permissionModeTransitions.ts'],
+  ['verifyAutoModeGateAccess', 'bootstrap/autoModeGate.ts'],
 ])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([
   [

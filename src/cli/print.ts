@@ -175,9 +175,9 @@ import {
   getFastModeState,
 } from 'src/utils/fastMode.js'
 import {
-  getAutoModeUnavailableNotification,
   isBypassPermissionsModeDisabled,
 } from 'src/utils/permissions/permissionSetup.js'
+import { getAutoModeUnavailableNotification } from 'src/presentation/permissions/autoModeGateNotification.js'
 import {
   getAutoModeUnavailableReason,
   isAutoModeGateEnabled,

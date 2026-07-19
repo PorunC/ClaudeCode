@@ -243,6 +243,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['mergeUserMessagesAndToolResults', 'bootstrap/messageMerging.ts'],
   ['MessageLookups', 'presentation/messages/messageLookups.ts'],
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
+  ['normalizeContentFromAPI', 'bootstrap/apiResponseContent.ts'],
   ['normalizeMessages', 'domain/conversation/messageNormalization.ts'],
   ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
   [

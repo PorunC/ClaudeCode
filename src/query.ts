@@ -283,7 +283,10 @@ async function* queryLoop(
     ToolUseSummaryMessage
   >({
     messages: params.messages,
-    toolUseContext: params.toolUseContext,
+    toolUseContext: {
+      ...params.toolUseContext,
+      mcpElicitationHooks: deps.mcpElicitationHooks,
+    },
     maxOutputTokensOverride: params.maxOutputTokensOverride,
   })
   const budgetTracker = feature('TOKEN_BUDGET') ? createBudgetTracker() : null

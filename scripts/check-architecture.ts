@@ -8,8 +8,10 @@ type Baseline = {
   staticEdges: number
   allEdges: number
   staticCycleComponents: number
+  staticCyclicNodes: number
   staticLargestCycle: number
   allCycleComponents: number
+  allCyclicNodes: number
   allLargestCycle: number
 }
 
@@ -18,8 +20,10 @@ type GraphStats = {
   staticEdges: number
   allEdges: number
   staticCycleComponents: number
+  staticCyclicNodes: number
   staticLargestCycle: number
   allCycleComponents: number
+  allCyclicNodes: number
   allLargestCycle: number
   unresolvedLocalImports: number
 }
@@ -1109,8 +1113,16 @@ async function buildGraph(): Promise<{
       staticEdges: edgeCount(staticGraph),
       allEdges: edgeCount(allGraph),
       staticCycleComponents: staticCycles.length,
+      staticCyclicNodes: staticCycles.reduce(
+        (total, component) => total + component.length,
+        0,
+      ),
       staticLargestCycle: Math.max(0, ...staticCycles.map(c => c.length)),
       allCycleComponents: allCycles.length,
+      allCyclicNodes: allCycles.reduce(
+        (total, component) => total + component.length,
+        0,
+      ),
       allLargestCycle: Math.max(0, ...allCycles.map(c => c.length)),
       unresolvedLocalImports,
     },
@@ -1123,20 +1135,23 @@ function loadBaseline(): Baseline {
   return JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as Baseline
 }
 
-function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
-  console.log(`architecture source files: ${stats.sourceFiles}`)
-  console.log(`architecture static edges: ${stats.staticEdges}`)
-  console.log(`architecture all local edges: ${stats.allEdges}`)
-  console.log(
-    `architecture cycles: static=${stats.staticCycleComponents} (max ${stats.staticLargestCycle}), all=${stats.allCycleComponents} (max ${stats.allLargestCycle})`,
-  )
-  console.log(`unresolved local imports: ${stats.unresolvedLocalImports}`)
+type CycleMetrics = Pick<
+  GraphStats,
+  | 'staticCyclicNodes'
+  | 'staticLargestCycle'
+  | 'allCyclicNodes'
+  | 'allLargestCycle'
+>
 
+export function getCycleMetricRegressions(
+  stats: CycleMetrics,
+  baseline: CycleMetrics,
+): string[] {
   const regressions: string[] = []
-  const metrics: Array<[keyof Baseline, string]> = [
-    ['staticCycleComponents', 'static cycle components'],
+  const metrics: Array<[keyof CycleMetrics, string]> = [
+    ['staticCyclicNodes', 'static cyclic nodes'],
     ['staticLargestCycle', 'largest static cycle'],
-    ['allCycleComponents', 'all cycle components'],
+    ['allCyclicNodes', 'all-import cyclic nodes'],
     ['allLargestCycle', 'largest all-import cycle'],
   ]
   for (const [key, label] of metrics) {
@@ -1144,6 +1159,19 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
       regressions.push(`${label}: ${baseline[key]} -> ${stats[key]}`)
     }
   }
+  return regressions
+}
+
+function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
+  console.log(`architecture source files: ${stats.sourceFiles}`)
+  console.log(`architecture static edges: ${stats.staticEdges}`)
+  console.log(`architecture all local edges: ${stats.allEdges}`)
+  console.log(
+    `architecture cycles: static=${stats.staticCycleComponents} (nodes ${stats.staticCyclicNodes}, max ${stats.staticLargestCycle}), all=${stats.allCycleComponents} (nodes ${stats.allCyclicNodes}, max ${stats.allLargestCycle})`,
+  )
+  console.log(`unresolved local imports: ${stats.unresolvedLocalImports}`)
+
+  const regressions = getCycleMetricRegressions(stats, baseline)
 
   if (regressions.length > 0) {
     throw new Error(`architecture baseline regressions:\n- ${regressions.join('\n- ')}`)

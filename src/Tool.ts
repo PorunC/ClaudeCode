@@ -3,6 +3,7 @@ import type {
   ToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/index.mjs'
 import type {
+  ElicitRequestParams,
   ElicitRequestURLParams,
   ElicitResult,
 } from '@modelcontextprotocol/sdk/types.js'
@@ -13,6 +14,7 @@ import type { StopTask } from './application/ports/taskStopping.js'
 import type { RequestIt2Setup } from './application/ports/teammateSetup.js'
 import type { Command } from './commands.js'
 import type { ToolExecutionMetrics } from './application/ports/toolExecutionMetrics.js'
+import type { McpElicitationHookRuntime } from './application/ports/queryDeps.js'
 import type { CanUseToolFn } from './hooks/useCanUseTool.js'
 import type { ThinkingConfig } from './utils/thinking.js'
 
@@ -206,6 +208,11 @@ export type ToolUseContext = {
     params: ElicitRequestURLParams,
     signal: AbortSignal,
   ) => Promise<ElicitResult>
+  /** Hook runtime installed by query composition for MCP elicitation flows. */
+  mcpElicitationHooks?: McpElicitationHookRuntime<
+    ElicitRequestParams,
+    ElicitResult
+  >
   setToolJSX?: SetToolJSXFn
   requestIt2Setup?: RequestIt2Setup
   spawnTeammate: SpawnTeammate<ToolUseContext>

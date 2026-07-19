@@ -92,10 +92,26 @@ export type AutoCompactCall = (
   snipTokensFreed?: number,
 ) => Promise<AutoCompactResult>
 
+export type McpElicitationHookRuntime<Request, Result> = {
+  runElicitationHooks(
+    serverName: string,
+    params: Request,
+    signal: AbortSignal,
+  ): Promise<Result | undefined>
+  runElicitationResultHooks(
+    serverName: string,
+    result: Result,
+    signal: AbortSignal,
+    mode?: 'form' | 'url',
+    elicitationId?: string,
+  ): Promise<Result>
+}
+
 /** Runtime services required by the application query loop. */
 export type QueryDeps = {
   callModel: QueryModelCall
   microcompact: MicrocompactCall
   autocompact: AutoCompactCall
+  mcpElicitationHooks: McpElicitationHookRuntime<any, any>
   uuid: () => string
 }

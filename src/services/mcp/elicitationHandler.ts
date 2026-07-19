@@ -6,6 +6,7 @@ import {
   type ElicitResult,
 } from '@modelcontextprotocol/sdk/types.js'
 import type { AppState } from '../../state/AppStateStore.js'
+import type { McpElicitationHookRuntime } from '../../application/ports/queryDeps.js'
 import {
   executeElicitationHooks,
   executeElicitationResultHooks,
@@ -310,4 +311,12 @@ export async function runElicitationResultHooks(
     })
     return result
   }
+}
+
+export const mcpElicitationHookRuntime: McpElicitationHookRuntime<
+  ElicitRequestParams,
+  ElicitResult
+> = {
+  runElicitationHooks,
+  runElicitationResultHooks,
 }

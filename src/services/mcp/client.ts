@@ -103,11 +103,6 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
-import {
-  type ElicitationWaitingState,
-  runElicitationHooks,
-  runElicitationResultHooks,
-} from './elicitationHandler.js'
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import { getLoggingSafeMcpBaseUrl } from './utils.js'
@@ -1830,6 +1825,7 @@ export const fetchToolsForClient = memoizeWithLRU(
                           }
                         : undefined,
                     handleElicitation: context.handleElicitation,
+                    elicitationHooks: context.mcpElicitationHooks,
                   })
 
                   // Emit progress when tool completes successfully
@@ -2784,6 +2780,7 @@ export async function callMCPToolWithUrlElicitationRetry({
   onProgress,
   callToolFn = callMCPTool,
   handleElicitation,
+  elicitationHooks,
 }: {
   client: ConnectedMCPServer
   clientConnection: MCPServerConnection
@@ -2809,6 +2806,7 @@ export async function callMCPToolWithUrlElicitationRetry({
     params: ElicitRequestURLParams,
     signal: AbortSignal,
   ) => Promise<ElicitResult>
+  elicitationHooks?: ToolUseContext['mcpElicitationHooks']
 }): Promise<MCPToolCallResult> {
   const MAX_URL_ELICITATION_RETRIES = 3
   for (let attempt = 0; ; attempt++) {
@@ -2884,11 +2882,12 @@ export async function callMCPToolWithUrlElicitationRetry({
         const { elicitationId } = elicitation
 
         // Run elicitation hooks — they can resolve URL elicitations programmatically
-        const hookResponse = await runElicitationHooks(
-          serverName,
-          elicitation,
-          signal,
-        )
+        const hookResponse =
+          await elicitationHooks?.runElicitationHooks(
+            serverName,
+            elicitation,
+            signal,
+          )
         if (hookResponse) {
           logMCPDebug(
             serverName,
@@ -2910,7 +2909,7 @@ export async function callMCPToolWithUrlElicitationRetry({
           userResult = await handleElicitation(serverName, elicitation, signal)
         } else {
           // REPL mode: queue for ElicitationDialog with two-phase consent/waiting flow
-          const waitingState: ElicitationWaitingState = {
+          const waitingState = {
             actionLabel: 'Retry now',
             showCancel: true,
           }
@@ -2960,13 +2959,15 @@ export async function callMCPToolWithUrlElicitationRetry({
         }
 
         // Run ElicitationResult hooks — they can modify or block the response
-        const finalResult = await runElicitationResultHooks(
-          serverName,
-          userResult,
-          signal,
-          'url',
-          elicitationId,
-        )
+        const finalResult = elicitationHooks
+          ? await elicitationHooks.runElicitationResultHooks(
+              serverName,
+              userResult,
+              signal,
+              'url',
+              elicitationId,
+            )
+          : userResult
 
         if (finalResult.action !== 'accept') {
           logMCPDebug(

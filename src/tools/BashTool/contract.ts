@@ -12,3 +12,4 @@ export type BashToolInput = {
 }
 
 export type BashReadOnlyChecker = (input: BashToolInput) => boolean
+export type BashSandboxChecker = (input: BashToolInput) => boolean

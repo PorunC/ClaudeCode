@@ -76,8 +76,11 @@ import {
 import { checkPermissionMode } from './modeValidation.js'
 import { checkPathConstraints } from './pathValidation.js'
 import { checkSedConstraints } from './sedValidation.js'
-import { shouldUseSandbox } from './shouldUseSandbox.js'
-import type { BashReadOnlyChecker, BashToolInput } from './contract.js'
+import type {
+  BashReadOnlyChecker,
+  BashSandboxChecker,
+  BashToolInput,
+} from './contract.js'
 import { BASH_TOOL_NAME } from './toolName.js'
 
 // DCE cliff: Bun's feature() evaluator has a per-function complexity budget.
@@ -1679,6 +1682,15 @@ async function resolveBashReadOnlyChecker(
     'allow'
 }
 
+async function resolveBashSandboxChecker(
+  checker: BashSandboxChecker | undefined,
+): Promise<BashSandboxChecker> {
+  if (checker) return checker
+
+  const { shouldUseSandbox } = await import('./shouldUseSandbox.js')
+  return shouldUseSandbox
+}
+
 /**
  * The main implementation to check if we need to ask for user permission to call BashTool with a given input
  */
@@ -1687,12 +1699,14 @@ export async function bashToolHasPermission(
   context: ToolUseContext,
   getCommandSubcommandPrefixFn?: CommandSubcommandPrefixExtractor,
   isReadOnlyBashInput?: BashReadOnlyChecker,
+  shouldUseSandboxInput?: BashSandboxChecker,
 ): Promise<PermissionResult> {
   return bashToolHasPermissionWithDependencies(
     input,
     context,
     getCommandSubcommandPrefixFn,
     await resolveBashReadOnlyChecker(isReadOnlyBashInput),
+    await resolveBashSandboxChecker(shouldUseSandboxInput),
   )
 }
 
@@ -1701,6 +1715,7 @@ async function bashToolHasPermissionWithDependencies(
   context: ToolUseContext,
   getCommandSubcommandPrefixFn: CommandSubcommandPrefixExtractor | undefined,
   checkReadOnlyInput: BashReadOnlyChecker,
+  shouldUseSandboxInput: BashSandboxChecker,
 ): Promise<PermissionResult> {
   let appState = context.getAppState()
 
@@ -1868,7 +1883,7 @@ async function bashToolHasPermissionWithDependencies(
   if (
     SandboxManager.isSandboxingEnabled() &&
     SandboxManager.isAutoAllowBashIfSandboxedEnabled() &&
-    shouldUseSandbox(input)
+    shouldUseSandboxInput(input)
   ) {
     const sandboxAutoAllowResult = checkSandboxAutoAllow(
       input,
@@ -2021,6 +2036,7 @@ async function bashToolHasPermissionWithDependencies(
         context,
         getCommandSubcommandPrefixFn,
         checkReadOnlyInput,
+        shouldUseSandboxInput,
       ),
     { isNormalizedCdCommand, isNormalizedGitCommand },
     astRoot,

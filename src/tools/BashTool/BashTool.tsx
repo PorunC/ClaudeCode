@@ -543,7 +543,7 @@ export const BashTool = buildTool({
     };
   },
   async checkPermissions(input, context): Promise<PermissionResult> {
-    return bashToolHasPermission(input, context, undefined, isReadOnlyBashInput);
+    return bashToolHasPermission(input, context, undefined, isReadOnlyBashInput, shouldUseSandbox);
   },
   renderToolUseMessage,
   renderToolUseProgressMessage,

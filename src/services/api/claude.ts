@@ -236,13 +236,13 @@ import {
   getErrorMessageIfRefusal,
 } from './errors.js'
 import {
-  EMPTY_USAGE,
-  type GlobalCacheStrategy,
   logAPIError,
   logAPIQuery,
   logAPISuccessAndDuration,
-  type NonNullableUsage,
-} from './logging.js'
+} from '../../bootstrap/apiLogging.js'
+import type { GlobalCacheStrategy } from '../../domain/telemetry/apiLogging.js'
+import type { NonNullableUsage } from '../../entrypoints/sdk/sdkUtilityTypes.js'
+import { EMPTY_USAGE } from './emptyUsage.js'
 import {
   CACHE_TTL_1HOUR_MS,
   checkResponseForCacheBreak,
@@ -2777,8 +2777,8 @@ async function* queryModel(
       costUSD,
       queryTracking: options.queryTracking,
       permissionMode: permissionContext.mode,
-      // Pass newMessages for beta tracing - extraction happens in logging.ts
-      // only when beta tracing is enabled
+      // Pass newMessages for beta tracing; API logging composition extracts
+      // output only when beta tracing is enabled.
       newMessages,
       llmSpan,
       globalCacheStrategy,

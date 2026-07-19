@@ -20,7 +20,8 @@ import {
   logEvent,
 } from '../services/analytics/index.js'
 import { accumulateUsage, updateUsage } from '../services/api/claude.js'
-import { EMPTY_USAGE, type NonNullableUsage } from '../services/api/logging.js'
+import type { NonNullableUsage } from '../entrypoints/sdk/sdkUtilityTypes.js'
+import { EMPTY_USAGE } from '../services/api/emptyUsage.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { AgentDefinition } from '../tools/AgentTool/loadAgentsDir.js'
 import type { AgentId } from '../types/ids.js'

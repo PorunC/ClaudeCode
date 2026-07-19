@@ -60,6 +60,7 @@ const FIRST_TOKEN_DATE_FACADE = 'src/services/api/firstTokenDate.ts'
 const DUMP_PROMPTS_FACADE = 'src/services/api/dumpPrompts.ts'
 const PROMPT_CACHE_BREAK_FACADE =
   'src/services/api/promptCacheBreakDetection.ts'
+const API_LOGGING_FACADE = 'src/services/api/logging.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -543,6 +544,14 @@ const PROMPT_CACHE_BREAK_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/promptCacheBreakDetection.ts',
   ],
 ])
+const API_LOGGING_FACADE_EXPORT_OWNERS = new Map([
+  ['EMPTY_USAGE', 'services/api/emptyUsage.ts'],
+  ['GlobalCacheStrategy', 'domain/telemetry/apiLogging.ts'],
+  ['NonNullableUsage', 'entrypoints/sdk/sdkUtilityTypes.ts'],
+  ['logAPIError', 'bootstrap/apiLogging.ts'],
+  ['logAPIQuery', 'bootstrap/apiLogging.ts'],
+  ['logAPISuccessAndDuration', 'bootstrap/apiLogging.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -593,6 +602,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
     PROMPT_CACHE_BREAK_FACADE,
     PROMPT_CACHE_BREAK_FACADE_EXPORT_OWNERS,
   ],
+  [API_LOGGING_FACADE, API_LOGGING_FACADE_EXPORT_OWNERS],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

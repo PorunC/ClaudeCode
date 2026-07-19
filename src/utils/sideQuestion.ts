@@ -8,7 +8,7 @@
 
 import { formatAPIError } from '../shared/errors/apiErrorFormatting.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
-import type { NonNullableUsage } from '../services/api/logging.js'
+import type { NonNullableUsage } from '../entrypoints/sdk/sdkUtilityTypes.js'
 import type { Message, SystemAPIErrorMessage } from '../types/message.js'
 import { type CacheSafeParams, runForkedAgent } from './forkedAgent.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'

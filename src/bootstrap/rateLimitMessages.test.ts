@@ -53,5 +53,8 @@ describe('rate limit message composition', () => {
     expect(legacyLimits.getUsingOverageText).toBe(
       messages.getUsingOverageText,
     )
+    expect(legacyLimits.getRateLimitDisplayName).toBe(
+      presentation.getRateLimitDisplayName,
+    )
   })
 })

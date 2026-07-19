@@ -387,6 +387,10 @@ const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
   ['extractQuotaStatusFromError', 'bootstrap/quotaState.ts'],
   ['extractQuotaStatusFromHeaders', 'bootstrap/quotaState.ts'],
   ['getRateLimitErrorMessage', 'bootstrap/rateLimitMessages.ts'],
+  [
+    'getRateLimitDisplayName',
+    'presentation/rateLimits/rateLimitMessages.ts',
+  ],
   ['getRateLimitWarning', 'bootstrap/rateLimitMessages.ts'],
   ['getRawUtilization', 'application/rateLimits/state.ts'],
   ['getUsingOverageText', 'bootstrap/rateLimitMessages.ts'],

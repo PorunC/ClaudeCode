@@ -14,6 +14,18 @@ import type {
 
 const FEEDBACK_CHANNEL_ANT = '#briarpatch-cc'
 
+const RATE_LIMIT_DISPLAY_NAMES: Record<RateLimitType, string> = {
+  five_hour: 'session limit',
+  seven_day: 'weekly limit',
+  seven_day_opus: 'Opus limit',
+  seven_day_sonnet: 'Sonnet limit',
+  overage: 'extra usage limit',
+}
+
+export function getRateLimitDisplayName(type: RateLimitType): string {
+  return RATE_LIMIT_DISPLAY_NAMES[type] || type
+}
+
 export const RATE_LIMIT_ERROR_PREFIXES = [
   "You've hit your",
   "You've used",

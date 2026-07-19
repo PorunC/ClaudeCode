@@ -1,4 +1,3 @@
-import type { RateLimitType } from '../application/rateLimits/state.js'
 export {
   type ClaudeAILimits,
   currentLimits,
@@ -13,6 +12,7 @@ export {
   extractQuotaStatusFromHeaders,
 } from '../bootstrap/quotaState.js'
 export { checkQuotaStatus } from '../bootstrap/quotaPreflight.js'
+export { getRateLimitDisplayName } from '../presentation/rateLimits/rateLimitMessages.js'
 
 // Re-export message functions from centralized location
 export {
@@ -20,15 +20,3 @@ export {
   getRateLimitWarning,
   getUsingOverageText,
 } from '../bootstrap/rateLimitMessages.js'
-
-const RATE_LIMIT_DISPLAY_NAMES: Record<RateLimitType, string> = {
-  five_hour: 'session limit',
-  seven_day: 'weekly limit',
-  seven_day_opus: 'Opus limit',
-  seven_day_sonnet: 'Sonnet limit',
-  overage: 'extra usage limit',
-}
-
-export function getRateLimitDisplayName(type: RateLimitType): string {
-  return RATE_LIMIT_DISPLAY_NAMES[type] || type
-}

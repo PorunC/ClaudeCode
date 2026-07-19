@@ -5,6 +5,7 @@ import {
   formatRateLimitMessage,
   formatRateLimitWarning,
   formatUsingOverageText,
+  getRateLimitDisplayName,
   isRateLimitErrorMessage,
   type RateLimitMessageRuntime,
 } from './rateLimitMessages.js'
@@ -67,6 +68,14 @@ const allowedLimits: ClaudeAILimits = {
 }
 
 describe('rate limit message presentation', () => {
+  test('formats every rate-limit type with its established display name', () => {
+    expect(getRateLimitDisplayName('five_hour')).toBe('session limit')
+    expect(getRateLimitDisplayName('seven_day')).toBe('weekly limit')
+    expect(getRateLimitDisplayName('seven_day_opus')).toBe('Opus limit')
+    expect(getRateLimitDisplayName('seven_day_sonnet')).toBe('Sonnet limit')
+    expect(getRateLimitDisplayName('overage')).toBe('extra usage limit')
+  })
+
   test('short-circuits silent and fixed overage paths without account reads', () => {
     const { runtime, calls } = createRuntime()
 

@@ -382,8 +382,12 @@ const CONVERSATION_TOKENS_FACADE_EXPORT_OWNERS = new Map([
 const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
   ['ClaudeAILimits', 'domain/rateLimits/model.ts'],
   ['currentLimits', 'application/rateLimits/state.ts'],
+  ['emitStatusChange', 'bootstrap/quotaState.ts'],
+  ['extractQuotaStatusFromError', 'bootstrap/quotaState.ts'],
+  ['extractQuotaStatusFromHeaders', 'bootstrap/quotaState.ts'],
   ['getRateLimitErrorMessage', 'bootstrap/rateLimitMessages.ts'],
   ['getRateLimitWarning', 'bootstrap/rateLimitMessages.ts'],
+  ['getRawUtilization', 'application/rateLimits/state.ts'],
   ['getUsingOverageText', 'bootstrap/rateLimitMessages.ts'],
   ['OverageDisabledReason', 'domain/rateLimits/model.ts'],
   ['RateLimitType', 'domain/rateLimits/model.ts'],

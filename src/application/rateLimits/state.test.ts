@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
   getCurrentClaudeAiLimits,
+  getRawUtilization,
   publishClaudeAiLimits,
+  publishRawUtilization,
   subscribeClaudeAiLimits,
 } from './state.js'
 
@@ -35,5 +37,19 @@ describe('Claude AI limit application state', () => {
     expect(legacy.currentLimits).toBe(getCurrentClaudeAiLimits())
     const state = await import('./state.js')
     expect(legacy.statusListeners).toBe(state.statusListeners)
+  })
+
+  test('publishes raw utilization independently from quota status', () => {
+    const original = getRawUtilization()
+    const next = {
+      five_hour: { utilization: 0.5, resets_at: 123 },
+    }
+
+    try {
+      publishRawUtilization(next)
+      expect(getRawUtilization()).toBe(next)
+    } finally {
+      publishRawUtilization(original)
+    }
   })
 })

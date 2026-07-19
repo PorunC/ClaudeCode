@@ -243,6 +243,10 @@ import {
   type AtMentionedFileAttachmentDependencies,
 } from '../application/conversation/atMentionedFileAttachments.js'
 import {
+  getNestedMemoryAttachments as getNestedMemoryAttachmentsApplication,
+  type NestedMemoryAttachmentFlowDependencies,
+} from '../application/conversation/nestedMemoryAttachmentFlow.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -1671,71 +1675,37 @@ async function getNestedMemoryAttachmentsForFile(
   toolUseContext: ToolUseContext,
   appState: { toolPermissionContext: ToolPermissionContext },
 ): Promise<Attachment[]> {
-  const attachments: Attachment[] = []
-
-  try {
-    // Early return if path is not in allowed working path
-    if (!pathInAllowedWorkingPath(filePath, appState.toolPermissionContext)) {
-      return attachments
-    }
-
-    const processedPaths = new Set<string>()
-    const originalCwd = getOriginalCwd()
-
-    // Phase 1: Process Managed and User conditional rules
-    const managedUserRules = await getManagedAndUserConditionalRules(
-      filePath,
-      processedPaths,
-    )
-    attachments.push(
-      ...memoryFilesToAttachments(managedUserRules, toolUseContext, filePath),
-    )
-
-    // Phase 2: Get directories to process
-    const { nestedDirs, cwdLevelDirs } = getDirectoriesToProcess(
-      filePath,
-      originalCwd,
-    )
-
-    const skipProjectLevel = getFeatureValue_CACHED_MAY_BE_STALE(
-      'tengu_paper_halyard',
-      false,
-    )
-
-    // Phase 3: Process nested directories (CWD → target)
-    // Each directory gets: CLAUDE.md + unconditional rules + conditional rules
-    for (const dir of nestedDirs) {
-      const memoryFiles = (
-        await getMemoryFilesForNestedDirectory(dir, filePath, processedPaths)
-      ).filter(
-        f => !skipProjectLevel || (f.type !== 'Project' && f.type !== 'Local'),
-      )
-      attachments.push(
-        ...memoryFilesToAttachments(memoryFiles, toolUseContext, filePath),
-      )
-    }
-
-    // Phase 4: Process CWD-level directories (root → CWD)
-    // Only conditional rules (unconditional rules are already loaded eagerly)
-    for (const dir of cwdLevelDirs) {
-      const conditionalRules = (
-        await getConditionalRulesForCwdLevelDirectory(
-          dir,
-          filePath,
-          processedPaths,
-        )
-      ).filter(
-        f => !skipProjectLevel || (f.type !== 'Project' && f.type !== 'Local'),
-      )
-      attachments.push(
-        ...memoryFilesToAttachments(conditionalRules, toolUseContext, filePath),
-      )
-    }
-  } catch (error) {
-    logError(error)
+  const dependencies: NestedMemoryAttachmentFlowDependencies<
+    ToolUseContext,
+    ToolPermissionContext,
+    MemoryFileInfo,
+    Attachment
+  > = {
+    isPathAllowed: pathInAllowedWorkingPath,
+    getOriginalCwd,
+    getManagedAndUserConditionalRules,
+    getDirectoriesToProcess,
+    shouldSkipProjectLevel: () =>
+      getFeatureValue_CACHED_MAY_BE_STALE('tengu_paper_halyard', false),
+    getMemoryFilesForNestedDirectory,
+    getConditionalRulesForCwdLevelDirectory,
+    toAttachments: (memoryFiles, context, triggerFilePath) =>
+      memoryFilesToAttachments(
+        memoryFiles as MemoryFileInfo[],
+        context,
+        triggerFilePath,
+      ),
+    reportError: logError,
   }
 
-  return attachments
+  return getNestedMemoryAttachmentsApplication(
+    {
+      filePath,
+      context: toolUseContext,
+      permissionContext: appState.toolPermissionContext,
+    },
+    dependencies,
+  )
 }
 
 const ideAttachmentDependencies: IdeAttachmentDependencies<

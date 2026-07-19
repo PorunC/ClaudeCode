@@ -31,12 +31,15 @@ describe('message normalization runtime composition', () => {
     expect(runtime.isToolReferenceDeferralEnabled()).toBe(true)
     expect(runtime.isToolReferenceDeferralEnabled()).toBe(true)
     expect(runtime.isSystemReminderSmooshingEnabled()).toBe(false)
+    expect(runtime.isHistorySnipEnabled()).toBe(true)
     expect(runtime.shouldAppendMessageIds()).toBe(true)
     runtime.validateImages(['message'])
     expect(calls).toEqual([
       'toolref',
       'toolref',
       'smoosh',
+      'compiled',
+      'runtime',
       'compiled',
       'environment',
       'runtime',

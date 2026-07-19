@@ -1,5 +1,6 @@
 import { feature } from 'bun:bundle'
 import {
+  isHistorySnipEnabled,
   shouldAppendMessageIds,
   type MessageNormalizationRuntime,
 } from '../application/conversation/messageNormalizationRuntime.js'
@@ -27,6 +28,7 @@ export function createMessageNormalizationRuntime<Message>(
       adapters.isToolReferenceDeferralEnabled(),
     isSystemReminderSmooshingEnabled: () =>
       adapters.isSystemReminderSmooshingEnabled(),
+    isHistorySnipEnabled: () => isHistorySnipEnabled(adapters),
     shouldAppendMessageIds: () => shouldAppendMessageIds(adapters),
     validateImages: messages => adapters.validateImages(messages),
   })

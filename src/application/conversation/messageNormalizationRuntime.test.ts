@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  isHistorySnipEnabled,
   shouldAppendMessageIds,
   type MessageIdTagPolicyDependencies,
 } from './messageNormalizationRuntime.js'
@@ -26,6 +27,22 @@ function createDependencies(
 }
 
 describe('message normalization runtime policy', () => {
+  test('loads snip runtime only when the compile feature exists', () => {
+    const disabledCalls: string[] = []
+    const disabled = createDependencies(disabledCalls, {
+      isHistorySnipCompiled: () => {
+        disabledCalls.push('compiled')
+        return false
+      },
+    })
+    expect(isHistorySnipEnabled(disabled)).toBe(false)
+    expect(disabledCalls).toEqual(['compiled'])
+
+    const enabledCalls: string[] = []
+    expect(isHistorySnipEnabled(createDependencies(enabledCalls))).toBe(true)
+    expect(enabledCalls).toEqual(['compiled', 'runtime'])
+  })
+
   test('short-circuits before environment and runtime when snip is not compiled', () => {
     const calls: string[] = []
     const dependencies = createDependencies(calls, {

@@ -199,9 +199,7 @@ import {
   type FileAttachmentGenerationDependencies,
 } from '../infrastructure/filesystem/fileAttachmentGeneration.js'
 import {
-  isHumanTurn,
   isToolResultBlock,
-  isThinkingMessage,
 } from '../domain/conversation/messageRules.js'
 import {
   countAutoModeAttachmentsSinceLastExit,
@@ -209,6 +207,12 @@ import {
   getAutoModeAttachmentTurnCount,
   getPlanModeAttachmentTurnCount,
 } from '../domain/conversation/modeAttachmentCounts.js'
+import {
+  getTaskReminderTurnCounts,
+  getTodoReminderTurnCounts,
+  getVerifyPlanReminderTurnCount,
+} from '../domain/conversation/reminderTurnCounts.js'
+export { getVerifyPlanReminderTurnCount }
 import {
   collectRecentSuccessfulTools,
   collectSurfacedMemories,
@@ -317,6 +321,11 @@ export const TODO_REMINDER_CONFIG = {
   TURNS_SINCE_WRITE: 10,
   TURNS_BETWEEN_REMINDERS: 10,
 } as const
+
+const TASK_MANAGEMENT_TOOL_NAMES = new Set([
+  TASK_CREATE_TOOL_NAME,
+  TASK_UPDATE_TOOL_NAME,
+])
 
 export const PLAN_MODE_ATTACHMENT_CONFIG = {
   TURNS_BETWEEN_ATTACHMENTS: 5,
@@ -2510,60 +2519,6 @@ export async function* getAttachmentMessages(
   )
 }
 
-function getTodoReminderTurnCounts(messages: Message[]): {
-  turnsSinceLastTodoWrite: number
-  turnsSinceLastReminder: number
-} {
-  let lastTodoWriteIndex = -1
-  let lastReminderIndex = -1
-  let assistantTurnsSinceWrite = 0
-  let assistantTurnsSinceReminder = 0
-
-  // Iterate backwards to find most recent events
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-
-    if (message?.type === 'assistant') {
-      if (isThinkingMessage(message)) {
-        // Skip thinking messages
-        continue
-      }
-
-      // Check for TodoWrite usage BEFORE incrementing counter
-      // (we don't want to count the TodoWrite message itself as "1 turn since write")
-      if (
-        lastTodoWriteIndex === -1 &&
-        'message' in message &&
-        Array.isArray(message.message?.content) &&
-        message.message.content.some(
-          block => block.type === 'tool_use' && block.name === 'TodoWrite',
-        )
-      ) {
-        lastTodoWriteIndex = i
-      }
-
-      // Count assistant turns before finding events
-      if (lastTodoWriteIndex === -1) assistantTurnsSinceWrite++
-      if (lastReminderIndex === -1) assistantTurnsSinceReminder++
-    } else if (
-      lastReminderIndex === -1 &&
-      message?.type === 'attachment' &&
-      message.attachment.type === 'todo_reminder'
-    ) {
-      lastReminderIndex = i
-    }
-
-    if (lastTodoWriteIndex !== -1 && lastReminderIndex !== -1) {
-      break
-    }
-  }
-
-  return {
-    turnsSinceLastTodoWrite: assistantTurnsSinceWrite,
-    turnsSinceLastReminder: assistantTurnsSinceReminder,
-  }
-}
-
 async function getTodoReminderAttachments(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext,
@@ -2595,7 +2550,7 @@ async function getTodoReminderAttachments(
   }
 
   const { turnsSinceLastTodoWrite, turnsSinceLastReminder } =
-    getTodoReminderTurnCounts(messages)
+    getTodoReminderTurnCounts(messages, TODO_WRITE_TOOL_NAME)
 
   // Check if we should show a reminder
   if (
@@ -2615,62 +2570,6 @@ async function getTodoReminderAttachments(
   }
 
   return []
-}
-
-function getTaskReminderTurnCounts(messages: Message[]): {
-  turnsSinceLastTaskManagement: number
-  turnsSinceLastReminder: number
-} {
-  let lastTaskManagementIndex = -1
-  let lastReminderIndex = -1
-  let assistantTurnsSinceTaskManagement = 0
-  let assistantTurnsSinceReminder = 0
-
-  // Iterate backwards to find most recent events
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-
-    if (message?.type === 'assistant') {
-      if (isThinkingMessage(message)) {
-        // Skip thinking messages
-        continue
-      }
-
-      // Check for TaskCreate or TaskUpdate usage BEFORE incrementing counter
-      if (
-        lastTaskManagementIndex === -1 &&
-        'message' in message &&
-        Array.isArray(message.message?.content) &&
-        message.message.content.some(
-          block =>
-            block.type === 'tool_use' &&
-            (block.name === TASK_CREATE_TOOL_NAME ||
-              block.name === TASK_UPDATE_TOOL_NAME),
-        )
-      ) {
-        lastTaskManagementIndex = i
-      }
-
-      // Count assistant turns before finding events
-      if (lastTaskManagementIndex === -1) assistantTurnsSinceTaskManagement++
-      if (lastReminderIndex === -1) assistantTurnsSinceReminder++
-    } else if (
-      lastReminderIndex === -1 &&
-      message?.type === 'attachment' &&
-      message.attachment.type === 'task_reminder'
-    ) {
-      lastReminderIndex = i
-    }
-
-    if (lastTaskManagementIndex !== -1 && lastReminderIndex !== -1) {
-      break
-    }
-  }
-
-  return {
-    turnsSinceLastTaskManagement: assistantTurnsSinceTaskManagement,
-    turnsSinceLastReminder: assistantTurnsSinceReminder,
-  }
 }
 
 async function getTaskReminderAttachments(
@@ -2712,7 +2611,7 @@ async function getTaskReminderAttachments(
   }
 
   const { turnsSinceLastTaskManagement, turnsSinceLastReminder } =
-    getTaskReminderTurnCounts(messages)
+    getTaskReminderTurnCounts(messages, TASK_MANAGEMENT_TOOL_NAMES)
 
   // Check if we should show a reminder
   if (
@@ -3160,33 +3059,6 @@ function getMaxBudgetUsdAttachment(maxBudgetUsd?: number): Attachment[] {
       remaining: remainingBudget,
     },
   ]
-}
-
-/**
- * Count human turns since plan mode exit (plan_mode_exit attachment).
- * Returns 0 if no plan_mode_exit attachment found.
- *
- * tool_result messages are type:'user' without isMeta, so filter by
- * toolUseResult to avoid counting them — otherwise the 10-turn reminder
- * interval fires every ~10 tool calls instead of ~10 human turns.
- */
-export function getVerifyPlanReminderTurnCount(messages: Message[]): number {
-  let turnCount = 0
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (message && isHumanTurn(message)) {
-      turnCount++
-    }
-    // Stop counting at plan_mode_exit attachment (marks when implementation started)
-    if (
-      message?.type === 'attachment' &&
-      message.attachment.type === 'plan_mode_exit'
-    ) {
-      return turnCount
-    }
-  }
-  // No plan_mode_exit found
-  return 0
 }
 
 /**

@@ -30,6 +30,7 @@ const SOURCE_GLOB = 'src/**/*.{ts,tsx,js,jsx}'
 const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const MESSAGE_FACADE = 'src/utils/messages.ts'
+const ADVISOR_FACADE = 'src/utils/advisor.ts'
 const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
@@ -254,6 +255,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['reorderMessagesInUI', 'presentation/messages/messageOrdering.ts'],
   [
+    'stripAdvisorBlocks',
+    'infrastructure/messages/advisorBlockFiltering.ts',
+  ],
+  [
     'stripCallerFieldFromAssistantMessage',
     'infrastructure/messages/apiMessagePreparation.ts',
   ],
@@ -280,6 +285,12 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
 ])
 const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
   ['isHumanTurn', 'domain/conversation/messageRules.ts'],
+])
+const ADVISOR_FACADE_EXPORT_OWNERS = new Map([
+  ['AdvisorBlock', 'domain/conversation/advisorBlocks.ts'],
+  ['AdvisorServerToolUseBlock', 'domain/conversation/advisorBlocks.ts'],
+  ['AdvisorToolResultBlock', 'domain/conversation/advisorBlocks.ts'],
+  ['isAdvisorBlock', 'domain/conversation/advisorBlocks.ts'],
 ])
 const TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS = new Map([
   ['TOOL_SEARCH_TOOL_NAME', 'tools/ToolSearchTool/constants.ts'],
@@ -384,6 +395,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
+  [ADVISOR_FACADE, ADVISOR_FACADE_EXPORT_OWNERS],
   [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],

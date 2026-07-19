@@ -76,11 +76,11 @@ import {
   stripCallerFieldFromAssistantMessage,
   stripToolReferenceBlocksFromUserMessage,
 } from '../../infrastructure/messages/apiMessagePreparation.js'
+import { stripAdvisorBlocks } from '../../infrastructure/messages/advisorBlockFiltering.js'
 import { ensureToolResultPairing } from '../../bootstrap/toolResultPairing.js'
 import {
   normalizeContentFromAPI,
   normalizeMessagesForAPI,
-  stripAdvisorBlocks,
 } from '../../utils/messages.js'
 import {
   getDefaultOpusModel,

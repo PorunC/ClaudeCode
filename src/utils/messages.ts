@@ -87,7 +87,6 @@ import type {
   ToolUseSummaryMessage,
   UserMessage,
 } from '../types/message.js'
-import { isAdvisorBlock } from './advisor.js'
 import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import {
   type Attachment,
@@ -205,6 +204,7 @@ export {
   createProgressMessage,
   createToolUseSummaryMessage,
 } from '../infrastructure/messages/createProgressMessage.js'
+export { stripAdvisorBlocks } from '../infrastructure/messages/advisorBlockFiltering.js'
 export {
   buildMessageLookups,
   buildSubagentLookups,
@@ -2972,40 +2972,6 @@ export function stripSignatureBlocks(messages: Message[]): Message[] {
     } as typeof msg
   })
 
-  return changed ? result : messages
-}
-
-/**
- * Strip advisor blocks from messages. The API rejects server_tool_use blocks
- * with name "advisor" unless the advisor beta header is present.
- */
-export function stripAdvisorBlocks(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[] {
-  let changed = false
-  const result = messages.map(msg => {
-    if (msg.type !== 'assistant') return msg
-    const content = msg.message.content
-    const filtered = content.filter(b => !isAdvisorBlock(b))
-    if (filtered.length === content.length) return msg
-    changed = true
-    if (
-      filtered.length === 0 ||
-      filtered.every(
-        b =>
-          b.type === 'thinking' ||
-          b.type === 'redacted_thinking' ||
-          (b.type === 'text' && (!b.text || !b.text.trim())),
-      )
-    ) {
-      filtered.push({
-        type: 'text' as const,
-        text: '[Advisor response]',
-        citations: [],
-      })
-    }
-    return { ...msg, message: { ...msg.message, content: filtered } }
-  })
   return changed ? result : messages
 }
 

@@ -57,7 +57,7 @@ import type { SettingSource } from './settings/constants.js'
 import { jsonStringify } from './slowOperations.js'
 import { buildEffectiveSystemPrompt } from './systemPrompt.js'
 import type { Theme } from './theme.js'
-import { getCurrentUsage } from './tokens.js'
+import { getCurrentUsage } from '../domain/conversation/tokenAccounting.js'
 import { isToolSearchEnabled } from './toolSearch.js'
 
 const RESERVED_CATEGORY_NAME = 'Autocompact buffer'

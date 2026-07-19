@@ -84,8 +84,8 @@ import {
 import {
   doesMostRecentAssistantMessageExceed200k,
   finalContextTokensFromLastResponse,
-  tokenCountWithEstimation,
-} from './utils/tokens.js'
+} from './domain/conversation/tokenAccounting.js'
+import { tokenCountWithEstimation } from './bootstrap/conversationTokens.js'
 import { ESCALATED_MAX_TOKENS } from './utils/context.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from './services/analytics/growthbook.js'
 import { SLEEP_TOOL_NAME } from './tools/SleepTool/prompt.js'

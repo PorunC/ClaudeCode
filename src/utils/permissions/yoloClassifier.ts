@@ -32,7 +32,7 @@ import { getMainLoopModel } from '../model/model.js'
 import { getAutoModeConfig } from '../settings/settings.js'
 import { sideQuery } from '../sideQuery.js'
 import { jsonStringify } from '../slowOperations.js'
-import { tokenCountWithEstimation } from '../tokens.js'
+import { tokenCountWithEstimation } from '../../bootstrap/conversationTokens.js'
 import {
   getBashPromptAllowDescriptions,
   getBashPromptDenyDescriptions,

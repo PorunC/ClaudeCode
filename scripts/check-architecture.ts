@@ -35,6 +35,7 @@ const IMAGE_VALIDATION_FACADE = 'src/utils/imageValidation.ts'
 const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
+const CONVERSATION_TOKENS_FACADE = 'src/utils/tokens.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
 const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
 const CLAUDE_API_FACADE = 'src/services/api/claude.ts'
@@ -348,6 +349,32 @@ const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/roughTokenEstimation.ts',
   ],
 ])
+const CONVERSATION_TOKENS_FACADE_EXPORT_OWNERS = new Map([
+  [
+    'doesMostRecentAssistantMessageExceed200k',
+    'domain/conversation/tokenAccounting.ts',
+  ],
+  [
+    'finalContextTokensFromLastResponse',
+    'domain/conversation/tokenAccounting.ts',
+  ],
+  [
+    'getAssistantMessageContentLength',
+    'bootstrap/conversationTokens.ts',
+  ],
+  ['getCurrentUsage', 'domain/conversation/tokenAccounting.ts'],
+  ['getTokenCountFromUsage', 'domain/conversation/tokenAccounting.ts'],
+  ['getTokenUsage', 'domain/conversation/tokenAccounting.ts'],
+  [
+    'messageTokenCountFromLastAPIResponse',
+    'domain/conversation/tokenAccounting.ts',
+  ],
+  ['tokenCountWithEstimation', 'bootstrap/conversationTokens.ts'],
+  [
+    'tokenCountFromLastAPIResponse',
+    'domain/conversation/tokenAccounting.ts',
+  ],
+])
 const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
   ['ClaudeAILimits', 'application/rateLimits/state.ts'],
   ['currentLimits', 'application/rateLimits/state.ts'],
@@ -437,6 +464,10 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
+  [
+    CONVERSATION_TOKENS_FACADE,
+    CONVERSATION_TOKENS_FACADE_EXPORT_OWNERS,
+  ],
   [CLAUDE_AI_LIMITS_FACADE, CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS],
   [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],
   [BASH_COMMANDS_FACADE, BASH_COMMANDS_FACADE_EXPORT_OWNERS],

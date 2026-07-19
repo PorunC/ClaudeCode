@@ -65,7 +65,7 @@ import { createAssistantAPIErrorMessage } from '../../infrastructure/messages/cr
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import { evictTaskOutput } from '../../utils/task/diskOutput.js'
 import { evictTerminalTask } from '../../utils/task/framework.js'
-import { tokenCountWithEstimation } from '../../utils/tokens.js'
+import { tokenCountWithEstimation } from '../../bootstrap/conversationTokens.js'
 import { createAbortController } from '../abortController.js'
 import { type AgentContext, runWithAgentContext } from '../agentContext.js'
 import { count } from '../array.js'

@@ -87,8 +87,8 @@ import { getTaskOutputPath } from '../../utils/task/diskOutput.js'
 import {
   getTokenUsage,
   tokenCountFromLastAPIResponse,
-  tokenCountWithEstimation,
-} from '../../utils/tokens.js'
+} from '../../domain/conversation/tokenAccounting.js'
+import { tokenCountWithEstimation } from '../../bootstrap/conversationTokens.js'
 import {
   extractDiscoveredToolNames,
   isToolSearchEnabled,

@@ -211,8 +211,8 @@ const sessionTranscriptModule = feature('KAIROS')
 import { hasUltrathinkKeyword, isUltrathinkEnabled } from './thinking.js'
 import {
   tokenCountFromLastAPIResponse,
-  tokenCountWithEstimation,
-} from './tokens.js'
+} from '../domain/conversation/tokenAccounting.js'
+import { tokenCountWithEstimation } from '../bootstrap/conversationTokens.js'
 import {
   getEffectiveContextWindowSize,
   isAutoCompactEnabled,

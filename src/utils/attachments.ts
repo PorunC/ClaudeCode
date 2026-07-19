@@ -216,6 +216,10 @@ import {
   getTodoReminderTurnCounts,
   getVerifyPlanReminderTurnCount,
 } from '../domain/conversation/reminderTurnCounts.js'
+import {
+  getQueuedCommandAttachments as getQueuedCommandAttachmentsApplication,
+  type QueuedCommandAttachmentDependencies,
+} from '../application/conversation/queuedCommandAttachments.js'
 export { getVerifyPlanReminderTurnCount }
 import {
   collectRecentSuccessfulTools,
@@ -330,6 +334,13 @@ const contextReminderDependencies: ContextReminderDependencies = {
   getEffectiveContextWindowSize,
   tokenCountWithEstimation,
 }
+
+const queuedCommandAttachmentDependencies: QueuedCommandAttachmentDependencies =
+  {
+    buildImageContentBlocks: pastedContents =>
+      buildImageContentBlocksInfrastructure(pastedContents),
+    getImagePasteIds,
+  }
 
 export const TODO_REMINDER_CONFIG = {
   TURNS_SINCE_WRITE: 10,
@@ -1193,45 +1204,13 @@ async function maybe<A>(label: string, f: () => Promise<A[]>): Promise<A[]> {
   }
 }
 
-const INLINE_NOTIFICATION_MODES = new Set(['prompt', 'task-notification'])
-
 export async function getQueuedCommandAttachments(
   queuedCommands: QueuedCommand[],
 ): Promise<Attachment[]> {
-  if (!queuedCommands) {
-    return []
-  }
-  // Include both 'prompt' and 'task-notification' commands as attachments.
-  // During proactive agentic loops, task-notification commands would otherwise
-  // stay in the queue permanently (useQueueProcessor can't run while a query
-  // is active), causing hasPendingNotifications() to return true and Sleep to
-  // wake immediately with 0ms duration in an infinite loop.
-  const filtered = queuedCommands.filter(_ =>
-    INLINE_NOTIFICATION_MODES.has(_.mode),
-  )
-  return Promise.all(
-    filtered.map(async _ => {
-      const imageBlocks = await buildImageContentBlocks(_.pastedContents)
-      let prompt: string | Array<ContentBlockParam> = _.value
-      if (imageBlocks.length > 0) {
-        // Build content block array with text + images so the model sees them
-        const textValue =
-          typeof _.value === 'string'
-            ? _.value
-            : extractTextContent(_.value, '\n')
-        prompt = [{ type: 'text' as const, text: textValue }, ...imageBlocks]
-      }
-      return {
-        type: 'queued_command' as const,
-        prompt,
-        source_uuid: _.uuid,
-        imagePasteIds: getImagePasteIds(_.pastedContents),
-        commandMode: _.mode,
-        origin: _.origin,
-        isMeta: _.isMeta,
-      }
-    }),
-  )
+  return (await getQueuedCommandAttachmentsApplication(
+    queuedCommands,
+    queuedCommandAttachmentDependencies,
+  )) as Attachment[]
 }
 
 export function getAgentPendingMessageAttachments(
@@ -1250,14 +1229,6 @@ export function getAgentPendingMessageAttachments(
     origin: { kind: 'coordinator' as const },
     isMeta: true,
   }))
-}
-
-async function buildImageContentBlocks(
-  pastedContents: Parameters<
-    typeof buildImageContentBlocksInfrastructure
-  >[0],
-): ReturnType<typeof buildImageContentBlocksInfrastructure> {
-  return buildImageContentBlocksInfrastructure(pastedContents)
 }
 
 async function getPlanModeAttachments(

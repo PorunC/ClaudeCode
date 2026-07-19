@@ -42,13 +42,13 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import {
-  dedupClaudeAiMcpServers,
   doesEnterpriseMcpConfigExist,
   filterMcpServersByPolicy,
   getClaudeCodeMcpConfigs,
-  isMcpServerDisabled,
   setMcpServerEnabled,
 } from 'src/services/mcp/config.js'
+import { dedupClaudeAiMcpServers } from '../../bootstrap/mcpConfigDeduplication.js'
+import { isMcpServerDisabled } from '../../bootstrap/mcpServerEnablement.js'
 import type { AppState } from 'src/state/AppStateStore.js'
 import type { PluginError } from 'src/types/plugin.js'
 import { logForDebugging } from 'src/utils/debug.js'

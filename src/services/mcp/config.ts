@@ -5,6 +5,14 @@ import memoize from 'lodash-es/memoize.js'
 import { dirname, join, parse } from 'path'
 import { getPlatform } from 'src/utils/platform.js'
 import {
+  dedupClaudeAiMcpServers as dedupClaudeAiConfigs,
+  dedupPluginMcpServers as dedupPluginConfigs,
+} from '../../application/mcp/deduplicateConfigs.js'
+import {
+  isDefaultDisabledMcpServer,
+  isMcpServerDisabled,
+} from '../../bootstrap/mcpServerEnablement.js'
+import {
   commandArraysMatch,
   getServerCommandArray,
   getServerUrl,
@@ -63,7 +71,11 @@ import {
 } from './types.js'
 import { getProjectMcpServerStatus } from './utils.js'
 
-export { getMcpServerSignature, unwrapCcrProxyUrl }
+export {
+  getMcpServerSignature,
+  isMcpServerDisabled,
+  unwrapCcrProxyUrl,
+}
 
 /**
  * Get the path to the managed MCP configuration file
@@ -155,42 +167,10 @@ export function dedupPluginMcpServers(
   servers: Record<string, ScopedMcpServerConfig>
   suppressed: Array<{ name: string; duplicateOf: string }>
 } {
-  // Map signature -> server name so we can report which server a dup matches
-  const manualSigs = new Map<string, string>()
-  for (const [name, config] of Object.entries(manualServers)) {
-    const sig = getMcpServerSignature(config)
-    if (sig && !manualSigs.has(sig)) manualSigs.set(sig, name)
-  }
-
-  const servers: Record<string, ScopedMcpServerConfig> = {}
-  const suppressed: Array<{ name: string; duplicateOf: string }> = []
-  const seenPluginSigs = new Map<string, string>()
-  for (const [name, config] of Object.entries(pluginServers)) {
-    const sig = getMcpServerSignature(config)
-    if (sig === null) {
-      servers[name] = config
-      continue
-    }
-    const manualDup = manualSigs.get(sig)
-    if (manualDup !== undefined) {
-      logForDebugging(
-        `Suppressing plugin MCP server "${name}": duplicates manually-configured "${manualDup}"`,
-      )
-      suppressed.push({ name, duplicateOf: manualDup })
-      continue
-    }
-    const pluginDup = seenPluginSigs.get(sig)
-    if (pluginDup !== undefined) {
-      logForDebugging(
-        `Suppressing plugin MCP server "${name}": duplicates earlier plugin server "${pluginDup}"`,
-      )
-      suppressed.push({ name, duplicateOf: pluginDup })
-      continue
-    }
-    seenPluginSigs.set(sig, name)
-    servers[name] = config
-  }
-  return { servers, suppressed }
+  return dedupPluginConfigs<ScopedMcpServerConfig>(pluginServers, manualServers, {
+    getSignature: getMcpServerSignature,
+    logDebug: logForDebugging,
+  })
 }
 
 /**
@@ -213,28 +193,11 @@ export function dedupClaudeAiMcpServers(
   servers: Record<string, ScopedMcpServerConfig>
   suppressed: Array<{ name: string; duplicateOf: string }>
 } {
-  const manualSigs = new Map<string, string>()
-  for (const [name, config] of Object.entries(manualServers)) {
-    if (isMcpServerDisabled(name)) continue
-    const sig = getMcpServerSignature(config)
-    if (sig && !manualSigs.has(sig)) manualSigs.set(sig, name)
-  }
-
-  const servers: Record<string, ScopedMcpServerConfig> = {}
-  const suppressed: Array<{ name: string; duplicateOf: string }> = []
-  for (const [name, config] of Object.entries(claudeAiServers)) {
-    const sig = getMcpServerSignature(config)
-    const manualDup = sig !== null ? manualSigs.get(sig) : undefined
-    if (manualDup !== undefined) {
-      logForDebugging(
-        `Suppressing claude.ai connector "${name}": duplicates manually-configured "${manualDup}"`,
-      )
-      suppressed.push({ name, duplicateOf: manualDup })
-      continue
-    }
-    servers[name] = config
-  }
-  return { servers, suppressed }
+  return dedupClaudeAiConfigs<ScopedMcpServerConfig>(claudeAiServers, manualServers, {
+    getSignature: getMcpServerSignature,
+    isManualServerDisabled: isMcpServerDisabled,
+    logDebug: logForDebugging,
+  })
 }
 
 /**
@@ -1431,38 +1394,6 @@ export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
   )
 }
 
-/**
- * Built-in MCP server that defaults to disabled. Unlike user-configured servers
- * (opt-out via disabledMcpServers), this requires explicit opt-in via
- * enabledMcpServers. Shows up in /mcp as disabled until the user enables it.
- */
-/* eslint-disable @typescript-eslint/no-require-imports */
-const DEFAULT_DISABLED_BUILTIN = feature('CHICAGO_MCP')
-  ? (
-      require('../../utils/computerUse/common.js') as typeof import('../../utils/computerUse/common.js')
-    ).COMPUTER_USE_MCP_SERVER_NAME
-  : null
-/* eslint-enable @typescript-eslint/no-require-imports */
-
-function isDefaultDisabledBuiltin(name: string): boolean {
-  return DEFAULT_DISABLED_BUILTIN !== null && name === DEFAULT_DISABLED_BUILTIN
-}
-
-/**
- * Check if an MCP server is disabled
- * @param name The name of the server
- * @returns true if the server is disabled
- */
-export function isMcpServerDisabled(name: string): boolean {
-  const projectConfig = getCurrentProjectConfig()
-  if (isDefaultDisabledBuiltin(name)) {
-    const enabledServers = projectConfig.enabledMcpServers || []
-    return !enabledServers.includes(name)
-  }
-  const disabledServers = projectConfig.disabledMcpServers || []
-  return disabledServers.includes(name)
-}
-
 function toggleMembership(
   list: string[],
   name: string,
@@ -1480,10 +1411,11 @@ function toggleMembership(
  */
 export function setMcpServerEnabled(name: string, enabled: boolean): void {
   const isBuiltinStateChange =
-    isDefaultDisabledBuiltin(name) && isMcpServerDisabled(name) === enabled
+    isDefaultDisabledMcpServer(name) &&
+    isMcpServerDisabled(name) === enabled
 
   saveCurrentProjectConfig(current => {
-    if (isDefaultDisabledBuiltin(name)) {
+    if (isDefaultDisabledMcpServer(name)) {
       const prev = current.enabledMcpServers || []
       const next = toggleMembership(prev, name, enabled)
       if (next === prev) return current

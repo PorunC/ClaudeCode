@@ -70,6 +70,7 @@ import {
   getAutoModeInstructions,
   getPlanModeInstructions,
 } from '../bootstrap/modeReminderMessages.js'
+import { getAttachmentReminderMessages } from '../bootstrap/attachmentReminderMessages.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
@@ -88,7 +89,6 @@ import {
   memoryHeader,
 } from './attachments.js'
 import { quote } from './bash/shellQuote.js'
-import { formatNumber } from './format.js'
 import { jsonStringify } from './slowOperations.js'
 import { isSystemLocalCommandMessage } from '../domain/conversation/messageRules.js'
 export { deriveShortMessageId } from '../domain/conversation/ids.js'
@@ -97,7 +97,6 @@ import { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 export { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 import {
   ensureSystemReminderWrap,
-  wrapInSystemReminder,
   wrapMessagesInSystemReminder,
 } from '../domain/conversation/systemReminder.js'
 export {
@@ -147,11 +146,7 @@ import type {
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import { AGENT_TOOL_NAME } from 'src/tools/AgentTool/constants.js'
 import { BashTool } from 'src/tools/BashTool/BashTool.js'
-import { ExitPlanModeV2Tool } from 'src/tools/ExitPlanModeTool/ExitPlanModeV2Tool.js'
-import {
-  FILE_READ_TOOL_NAME,
-  MAX_LINES_TO_READ,
-} from 'src/tools/FileReadTool/prompt.js'
+import { MAX_LINES_TO_READ } from 'src/tools/FileReadTool/prompt.js'
 import type { DeepImmutable } from 'src/types/utils.js'
 import {
   COMMAND_ARGS_TAG,
@@ -166,10 +161,6 @@ import {
   FileReadTool,
   type Output as FileReadToolOutput,
 } from '../tools/FileReadTool/FileReadTool.js'
-import { SEND_MESSAGE_TOOL_NAME } from '../tools/SendMessageTool/constants.js'
-import { TASK_CREATE_TOOL_NAME } from '../tools/TaskCreateTool/constants.js'
-import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
-import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import {
   createToolResultMessage,
@@ -269,7 +260,6 @@ export {
 import { normalizeToolInputForAPI } from '../infrastructure/tools/toolInputNormalization.js'
 import { logAntError } from './debug.js'
 import { stripIdeContextTags } from './displayTags.js'
-import { formatFileSize } from './format.js'
 import { logMCPDebug } from './log.js'
 import { isTodoV2Enabled } from './tasks.js'
 import { extractTag } from '../shared/text/extractTag.js'
@@ -790,12 +780,7 @@ Read the team config to discover your teammates' names. Check the task list peri
       ])
     }
     case 'edited_text_file':
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `Note: ${attachment.filename} was modified, either by the user or by a linter. This change was intentional, so make sure to take it into account as you proceed (ie. don't revert it unless the user asks you to). Don't tell the user this, since they are already aware. Here are the relevant changes (shown with line numbers):\n${attachment.snippet}`,
-          isMeta: true,
-        }),
-      ])
+      return getAttachmentReminderMessages(attachment)
     case 'file': {
       const fileContent = attachment.content as FileReadToolOutput
       switch (fileContent.type) {
@@ -851,122 +836,22 @@ Read the team config to discover your teammates' names. Check the task list peri
       }
       break
     }
-    case 'compact_file_reference': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `Note: ${attachment.filename} was read before the last conversation was summarized, but the contents are too large to include. Use ${FileReadTool.name} tool if you need to access it.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'pdf_reference': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content:
-            `PDF file: ${attachment.filename} (${attachment.pageCount} pages, ${formatFileSize(attachment.fileSize)}). ` +
-            `This PDF is too large to read all at once. You MUST use the ${FILE_READ_TOOL_NAME} tool with the pages parameter ` +
-            `to read specific page ranges (e.g., pages: "1-5"). Do NOT call ${FILE_READ_TOOL_NAME} without the pages parameter ` +
-            `or it will fail. Start by reading the first few pages to understand the structure, then read more as needed. ` +
-            `Maximum 20 pages per request.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'selected_lines_in_ide': {
-      const maxSelectionLength = 2000
-      const content =
-        attachment.content.length > maxSelectionLength
-          ? attachment.content.substring(0, maxSelectionLength) +
-            '\n... (truncated)'
-          : attachment.content
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The user selected the lines ${attachment.lineStart} to ${attachment.lineEnd} from ${attachment.filename}:\n${content}\n\nThis may or may not be related to the current task.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'opened_file_in_ide': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The user opened the file ${attachment.filename} in the IDE. This may or may not be related to the current task.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'plan_file_reference': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `A plan file exists from plan mode at: ${attachment.planFilePath}\n\nPlan contents:\n\n${attachment.planContent}\n\nIf this plan is relevant to the current work and not already complete, continue working on it.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'invoked_skills': {
-      if (attachment.skills.length === 0) {
-        return []
-      }
-
-      const skillsContent = attachment.skills
-        .map(
-          skill =>
-            `### Skill: ${skill.name}\nPath: ${skill.path}\n\n${skill.content}`,
-        )
-        .join('\n\n---\n\n')
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The following skills were invoked in this session. Continue to follow these guidelines:\n\n${skillsContent}`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'todo_reminder': {
-      const todoItems = attachment.content
-        .map((todo, index) => `${index + 1}. [${todo.status}] ${todo.content}`)
-        .join('\n')
-
-      let message = `The TodoWrite tool hasn't been used recently. If you're working on tasks that would benefit from tracking progress, consider using the TodoWrite tool to track progress. Also consider cleaning up the todo list if has become stale and no longer matches what you are working on. Only use it if it's relevant to the current work. This is just a gentle reminder - ignore if not applicable. Make sure that you NEVER mention this reminder to the user\n`
-      if (todoItems.length > 0) {
-        message += `\n\nHere are the existing contents of your todo list:\n\n[${todoItems}]`
-      }
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: message,
-          isMeta: true,
-        }),
-      ])
-    }
+    case 'compact_file_reference':
+    case 'pdf_reference':
+    case 'selected_lines_in_ide':
+    case 'opened_file_in_ide':
+    case 'plan_file_reference':
+    case 'invoked_skills':
+    case 'todo_reminder':
+      return getAttachmentReminderMessages(attachment)
     case 'task_reminder': {
       if (!isTodoV2Enabled()) {
         return []
       }
-      const taskItems = attachment.content
-        .map(task => `#${task.id}. [${task.status}] ${task.subject}`)
-        .join('\n')
-
-      let message = `The task tools haven't been used recently. If you're working on tasks that would benefit from tracking progress, consider using ${TASK_CREATE_TOOL_NAME} to add new tasks and ${TASK_UPDATE_TOOL_NAME} to update task status (set to in_progress when starting, completed when done). Also consider cleaning up the task list if it has become stale. Only use these if relevant to the current work. This is just a gentle reminder - ignore if not applicable. Make sure that you NEVER mention this reminder to the user\n`
-      if (taskItems.length > 0) {
-        message += `\n\nHere are the existing tasks:\n\n${taskItems}`
-      }
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: message,
-          isMeta: true,
-        }),
-      ])
+      return getAttachmentReminderMessages(attachment)
     }
-    case 'nested_memory': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `Contents of ${attachment.content.path}:\n\n${attachment.content.content}`,
-          isMeta: true,
-        }),
-      ])
-    }
+    case 'nested_memory':
+      return getAttachmentReminderMessages(attachment)
     case 'relevant_memories': {
       return wrapMessagesInSystemReminder(
         attachment.memories.map(m => {
@@ -982,22 +867,9 @@ Read the team config to discover your teammates' names. Check the task list peri
         }),
       )
     }
-    case 'dynamic_skill': {
-      // Dynamic skills are informational for the UI only - the skills themselves
-      // are loaded separately and available via the Skill tool
-      return []
-    }
-    case 'skill_listing': {
-      if (!attachment.content) {
-        return []
-      }
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The following skills are available for use with the Skill tool:\n\n${attachment.content}`,
-          isMeta: true,
-        }),
-      ])
-    }
+    case 'dynamic_skill':
+    case 'skill_listing':
+      return getAttachmentReminderMessages(attachment)
     case 'queued_command': {
       // Prefer explicit origin carried from the queue; fall back to commandMode
       // for task notifications (which predate origin).
@@ -1088,54 +960,15 @@ Read the team config to discover your teammates' names. Check the task list peri
     case 'plan_mode': {
       return getPlanModeInstructions(attachment)
     }
-    case 'plan_mode_reentry': {
-      const content = `## Re-entering Plan Mode
-
-You are returning to plan mode after having previously exited it. A plan file exists at ${attachment.planFilePath} from your previous planning session.
-
-**Before proceeding with any new planning, you should:**
-1. Read the existing plan file to understand what was previously planned
-2. Evaluate the user's current request against that plan
-3. Decide how to proceed:
-   - **Different task**: If the user's request is for a different task—even if it's similar or related—start fresh by overwriting the existing plan
-   - **Same task, continuing**: If this is explicitly a continuation or refinement of the exact same task, modify the existing plan while cleaning up outdated or irrelevant sections
-4. Continue on with the plan process and most importantly you should always edit the plan file one way or the other before calling ${ExitPlanModeV2Tool.name}
-
-Treat this as a fresh planning session. Do not assume the existing plan is relevant without evaluating it first.`
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content, isMeta: true }),
-      ])
-    }
-    case 'plan_mode_exit': {
-      const planReference = attachment.planExists
-        ? ` The plan file is located at ${attachment.planFilePath} if you need to reference it.`
-        : ''
-      const content = `## Exited Plan Mode
-
-You have exited plan mode. You can now make edits, run tools, and take actions.${planReference}`
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content, isMeta: true }),
-      ])
-    }
+    case 'plan_mode_reentry':
+    case 'plan_mode_exit':
+      return getAttachmentReminderMessages(attachment)
     case 'auto_mode': {
       return getAutoModeInstructions(attachment)
     }
-    case 'auto_mode_exit': {
-      const content = `## Exited Auto Mode
-
-You have exited auto mode. The user may now want to interact more directly. You should ask clarifying questions when the approach is ambiguous rather than making assumptions.`
-
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content, isMeta: true }),
-      ])
-    }
-    case 'critical_system_reminder': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content: attachment.content, isMeta: true }),
-      ])
-    }
+    case 'auto_mode_exit':
+    case 'critical_system_reminder':
+      return getAttachmentReminderMessages(attachment)
     case 'mcp_resource': {
       // Format the resource content similar to how file attachments work
       const content = attachment.content
@@ -1205,86 +1038,9 @@ You have exited auto mode. The user may now want to interact more directly. You 
         ])
       }
     }
-    case 'agent_mention': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The user has expressed a desire to invoke the agent "${attachment.agentType}". Please invoke the agent appropriately, passing in the required context to it. `,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'task_status': {
-      const displayStatus =
-        attachment.status === 'killed' ? 'stopped' : attachment.status
-
-      // For stopped tasks, keep it brief — the work was interrupted and
-      // the raw transcript delta isn't useful context.
-      if (attachment.status === 'killed') {
-        return [
-          createUserMessage({
-            content: wrapInSystemReminder(
-              `Task "${attachment.description}" (${attachment.taskId}) was stopped by the user.`,
-            ),
-            isMeta: true,
-          }),
-        ]
-      }
-
-      // For running tasks, warn against spawning a duplicate — this attachment
-      // is only emitted post-compaction, where the original spawn message is gone.
-      if (attachment.status === 'running') {
-        const parts = [
-          `Background agent "${attachment.description}" (${attachment.taskId}) is still running.`,
-        ]
-        if (attachment.deltaSummary) {
-          parts.push(`Progress: ${attachment.deltaSummary}`)
-        }
-        if (attachment.outputFilePath) {
-          parts.push(
-            `Do NOT spawn a duplicate. You will be notified when it completes. You can read partial output at ${attachment.outputFilePath} or send it a message with ${SEND_MESSAGE_TOOL_NAME}.`,
-          )
-        } else {
-          parts.push(
-            `Do NOT spawn a duplicate. You will be notified when it completes. You can check its progress with the ${TASK_OUTPUT_TOOL_NAME} tool or send it a message with ${SEND_MESSAGE_TOOL_NAME}.`,
-          )
-        }
-        return [
-          createUserMessage({
-            content: wrapInSystemReminder(parts.join(' ')),
-            isMeta: true,
-          }),
-        ]
-      }
-
-      // For completed/failed tasks, include the full delta
-      const messageParts: string[] = [
-        `Task ${attachment.taskId}`,
-        `(type: ${attachment.taskType})`,
-        `(status: ${displayStatus})`,
-        `(description: ${attachment.description})`,
-      ]
-
-      if (attachment.deltaSummary) {
-        messageParts.push(`Delta: ${attachment.deltaSummary}`)
-      }
-
-      if (attachment.outputFilePath) {
-        messageParts.push(
-          `Read the output file to retrieve the result: ${attachment.outputFilePath}`,
-        )
-      } else {
-        messageParts.push(
-          `You can check its output using the ${TASK_OUTPUT_TOOL_NAME} tool.`,
-        )
-      }
-
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(messageParts.join(' ')),
-          isMeta: true,
-        }),
-      ]
-    }
+    case 'agent_mention':
+    case 'task_status':
+      return getAttachmentReminderMessages(attachment)
     case 'async_hook_response': {
       const response = attachment.response
       const messages: UserMessage[] = []
@@ -1318,95 +1074,14 @@ You have exited auto mode. The user may now want to interact more directly. You 
     // Note: 'teammate_mailbox' and 'team_context' are handled BEFORE switch
     // to avoid case label strings leaking into compiled output
     case 'token_usage':
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `Token usage: ${attachment.used}/${attachment.total}; ${attachment.remaining} remaining`,
-          ),
-          isMeta: true,
-        }),
-      ]
     case 'budget_usd':
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `USD budget: $${attachment.used}/$${attachment.total}; $${attachment.remaining} remaining`,
-          ),
-          isMeta: true,
-        }),
-      ]
-    case 'output_token_usage': {
-      const turnText =
-        attachment.budget !== null
-          ? `${formatNumber(attachment.turn)} / ${formatNumber(attachment.budget)}`
-          : formatNumber(attachment.turn)
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `Output tokens \u2014 turn: ${turnText} \u00b7 session: ${formatNumber(attachment.session)}`,
-          ),
-          isMeta: true,
-        }),
-      ]
-    }
+    case 'output_token_usage':
     case 'hook_blocking_error':
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `${attachment.hookName} hook blocking error from command: "${attachment.blockingError.command}": ${attachment.blockingError.blockingError}`,
-          ),
-          isMeta: true,
-        }),
-      ]
     case 'hook_success':
-      if (
-        attachment.hookEvent !== 'SessionStart' &&
-        attachment.hookEvent !== 'UserPromptSubmit'
-      ) {
-        return []
-      }
-      if (attachment.content === '') {
-        return []
-      }
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `${attachment.hookName} hook success: ${attachment.content}`,
-          ),
-          isMeta: true,
-        }),
-      ]
-    case 'hook_additional_context': {
-      if (attachment.content.length === 0) {
-        return []
-      }
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `${attachment.hookName} hook additional context: ${attachment.content.join('\n')}`,
-          ),
-          isMeta: true,
-        }),
-      ]
-    }
+    case 'hook_additional_context':
     case 'hook_stopped_continuation':
-      return [
-        createUserMessage({
-          content: wrapInSystemReminder(
-            `${attachment.hookName} hook stopped continuation: ${attachment.message}`,
-          ),
-          isMeta: true,
-        }),
-      ]
-    case 'compaction_reminder': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content:
-            'Auto-compact is enabled. When the context window is nearly full, older messages will be automatically summarized so you can continue working seamlessly. There is no need to stop or rush \u2014 you have unlimited context through automatic compaction.',
-          isMeta: true,
-        }),
-      ])
-    }
+    case 'compaction_reminder':
+      return getAttachmentReminderMessages(attachment)
     case 'context_efficiency': {
       if (feature('HISTORY_SNIP')) {
         const { SNIP_NUDGE_TEXT } =
@@ -1421,76 +1096,12 @@ You have exited auto mode. The user may now want to interact more directly. You 
       }
       return []
     }
-    case 'date_change': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The date has changed. Today's date is now ${attachment.newDate}. DO NOT mention this to the user explicitly because they are already aware.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'ultrathink_effort': {
-      return wrapMessagesInSystemReminder([
-        createUserMessage({
-          content: `The user has requested reasoning effort level: ${attachment.level}. Apply this to the current turn.`,
-          isMeta: true,
-        }),
-      ])
-    }
-    case 'deferred_tools_delta': {
-      const parts: string[] = []
-      if (attachment.addedLines.length > 0) {
-        parts.push(
-          `The following deferred tools are now available via ToolSearch:\n${attachment.addedLines.join('\n')}`,
-        )
-      }
-      if (attachment.removedNames.length > 0) {
-        parts.push(
-          `The following deferred tools are no longer available (their MCP server disconnected). Do not search for them — ToolSearch will return no match:\n${attachment.removedNames.join('\n')}`,
-        )
-      }
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content: parts.join('\n\n'), isMeta: true }),
-      ])
-    }
-    case 'agent_listing_delta': {
-      const parts: string[] = []
-      if (attachment.addedLines.length > 0) {
-        const header = attachment.isInitial
-          ? 'Available agent types for the Agent tool:'
-          : 'New agent types are now available for the Agent tool:'
-        parts.push(`${header}\n${attachment.addedLines.join('\n')}`)
-      }
-      if (attachment.removedTypes.length > 0) {
-        parts.push(
-          `The following agent types are no longer available:\n${attachment.removedTypes.map(t => `- ${t}`).join('\n')}`,
-        )
-      }
-      if (attachment.isInitial && attachment.showConcurrencyNote) {
-        parts.push(
-          `Launch multiple agents concurrently whenever possible, to maximize performance; to do that, use a single message with multiple tool uses.`,
-        )
-      }
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content: parts.join('\n\n'), isMeta: true }),
-      ])
-    }
-    case 'mcp_instructions_delta': {
-      const parts: string[] = []
-      if (attachment.addedBlocks.length > 0) {
-        parts.push(
-          `# MCP Server Instructions\n\nThe following MCP servers have provided instructions for how to use their tools and resources:\n\n${attachment.addedBlocks.join('\n\n')}`,
-        )
-      }
-      if (attachment.removedNames.length > 0) {
-        parts.push(
-          `The following MCP servers have disconnected. Their instructions above no longer apply:\n${attachment.removedNames.join('\n')}`,
-        )
-      }
-      return wrapMessagesInSystemReminder([
-        createUserMessage({ content: parts.join('\n\n'), isMeta: true }),
-      ])
-    }
+    case 'date_change':
+    case 'ultrathink_effort':
+    case 'deferred_tools_delta':
+    case 'agent_listing_delta':
+    case 'mcp_instructions_delta':
+      return getAttachmentReminderMessages(attachment)
     case 'companion_intro': {
       return wrapMessagesInSystemReminder([
         createUserMessage({
@@ -1520,7 +1131,7 @@ You have exited auto mode. The user may now want to interact more directly. You 
     case 'hook_system_message':
     case 'structured_output':
     case 'hook_permission_decision':
-      return []
+      return getAttachmentReminderMessages(attachment)
   }
 
   // Handle legacy attachments that were removed

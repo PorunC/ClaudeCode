@@ -32,9 +32,9 @@ import {
 } from '../../types/textInputTypes.js'
 import {
   type AgentMentionAttachment,
-  createAttachmentMessage,
   getAttachmentMessages,
 } from '../attachments.js'
+import { createAttachmentMessage } from '../../infrastructure/messages/createAttachmentMessage.js'
 import type { PastedContent } from '../config.js'
 import type { EffortValue } from '../effort.js'
 import { toArray } from '../generators.js'

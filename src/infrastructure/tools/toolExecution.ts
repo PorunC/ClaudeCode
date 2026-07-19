@@ -57,7 +57,7 @@ import type {
   StopHookInfo,
 } from '../../types/message.js'
 import { count } from '../../utils/array.js'
-import { createAttachmentMessage } from '../../utils/attachments.js'
+import { createAttachmentMessage } from '../messages/createAttachmentMessage.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
   AbortError,

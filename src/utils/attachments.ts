@@ -62,7 +62,7 @@ import {
   getImagePasteIds,
   isValidImagePaste,
 } from 'src/types/textInputTypes.js'
-import { randomUUID, type UUID } from 'crypto'
+import type { UUID } from 'crypto'
 import { getSettings_DEPRECATED } from './settings/settings.js'
 import { getSnippetForTwoFileDiff } from 'src/tools/FileEditTool/utils.js'
 import type {
@@ -191,6 +191,7 @@ import {
   extractTextContent,
   getUserMessageText,
 } from '../domain/conversation/messageText.js'
+import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
 import {
   hasToolResultContent,
   isHumanTurn,
@@ -739,6 +740,10 @@ export type Attachment =
       warningCount: number
       sample: string
     }
+
+export const createAttachmentMessage: (
+  attachment: Attachment,
+) => AttachmentMessage = createAttachmentMessageInfrastructure
 
 export type TeammateMailboxAttachment = {
   type: 'teammate_mailbox'
@@ -3033,17 +3038,6 @@ export async function generateFileAttachment(
   } catch {
     logEvent(errorEventName, {})
     return null
-  }
-}
-
-export function createAttachmentMessage(
-  attachment: Attachment,
-): AttachmentMessage {
-  return {
-    attachment,
-    type: 'attachment',
-    uuid: randomUUID(),
-    timestamp: new Date().toISOString(),
   }
 }
 

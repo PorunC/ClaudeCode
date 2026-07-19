@@ -140,7 +140,7 @@ import {
   emitHookResponse,
   startHookProgressInterval,
 } from './hooks/hookEvents.js'
-import { createAttachmentMessage } from './attachments.js'
+import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
 import { all } from './generators.js'
 import { findToolByName, type Tools, type ToolUseContext } from '../Tool.js'
 import { execPromptHook } from './hooks/execPromptHook.js'

@@ -47,6 +47,7 @@ import { createAssistantAPIErrorMessage } from './infrastructure/messages/create
 import { createToolUseSummaryMessage } from './infrastructure/messages/createProgressMessage.js'
 import { createUserMessage } from './infrastructure/messages/createUserMessage.js'
 import { createUserInterruptionMessage } from './infrastructure/messages/userInputMessages.js'
+import { createAttachmentMessage } from './infrastructure/messages/createAttachmentMessage.js'
 import { getMessagesAfterCompactBoundary } from './bootstrap/compactBoundary.js'
 import { stripSignatureBlocks } from './bootstrap/signatureBlocks.js'
 import {
@@ -57,7 +58,6 @@ import { normalizeMessagesForAPI } from './bootstrap/apiMessageNormalization.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
 import { prependUserContext, appendSystemContext } from './utils/api.js'
 import {
-  createAttachmentMessage,
   getAttachmentMessages,
   startRelevantMemoryPrefetch,
 } from './utils/attachments.js'

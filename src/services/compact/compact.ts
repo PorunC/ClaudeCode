@@ -32,7 +32,6 @@ import type {
   UserMessage,
 } from '../../types/message.js'
 import {
-  createAttachmentMessage,
   generateFileAttachment,
   getAgentListingDeltaAttachment,
   getDeferredToolsDeltaAttachment,
@@ -62,6 +61,7 @@ import { isCompactBoundaryMessage } from '../../domain/conversation/messageRules
 import { getMessagesAfterCompactBoundary } from '../../bootstrap/compactBoundary.js'
 import { MEMORY_TYPE_VALUES } from '../../utils/memory/types.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
+import { createAttachmentMessage } from '../../infrastructure/messages/createAttachmentMessage.js'
 import {
   createCompactBoundaryMessage,
 } from '../../infrastructure/messages/createSystemMessage.js'

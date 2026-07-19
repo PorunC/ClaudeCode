@@ -349,6 +349,10 @@ const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
 ])
 const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
   [
+    'createAttachmentMessage',
+    'infrastructure/messages/createAttachmentMessage.ts',
+  ],
+  [
     'collectRecentSuccessfulTools',
     'domain/conversation/memorySelectionContext.ts',
   ],

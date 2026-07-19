@@ -8,7 +8,7 @@ import {
   type SetupHookTrigger,
 } from '../application/hooks/sessionLifecycle.js'
 import type { HookResultMessage } from '../types/message.js'
-import { createAttachmentMessage } from '../utils/attachments.js'
+import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
 import { logForDebugging } from '../utils/debug.js'
 import { withDiagnosticsTiming } from '../utils/diagLogs.js'
 import { isBareMode } from '../utils/envUtils.js'

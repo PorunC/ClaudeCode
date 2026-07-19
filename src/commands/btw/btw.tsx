@@ -8,7 +8,7 @@ import { SpinnerGlyph } from '../../components/Spinner/SpinnerGlyph.js';
 import { DOWN_ARROW, UP_ARROW } from '../../constants/figures.js';
 import { getSystemPrompt } from '../../constants/prompts.js';
 import { useModalOrTerminalSize } from '../../context/modalContext.js';
-import { getSystemContext, getUserContext } from '../../context.js';
+import { getSystemContext, getUserContext } from '../../bootstrap/conversationContext.js';
 import { useTerminalSize } from '../../hooks/useTerminalSize.js';
 import ScrollBox, { type ScrollBoxHandle } from '../../ink/components/ScrollBox.js';
 import type { KeyboardEvent } from '../../ink/events/keyboard-event.js';

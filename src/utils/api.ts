@@ -4,7 +4,10 @@ import type {
   BetaToolUnion,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import { createHash } from 'crypto'
-import { getSystemContext, getUserContext } from 'src/context.js'
+import {
+  getSystemContext,
+  getUserContext,
+} from '../bootstrap/conversationContext.js'
 import { isAnalyticsDisabled } from 'src/services/analytics/config.js'
 import {
   checkStatsigFeatureGate_CACHED_MAY_BE_STALE,

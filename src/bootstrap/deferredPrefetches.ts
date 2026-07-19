@@ -1,4 +1,4 @@
-import { getSystemContext, getUserContext } from '../context.js'
+import { getSystemContext, getUserContext } from './conversationContext.js'
 import {
   type DeferredPrefetchDependencies,
   startDeferredPrefetches as runDeferredPrefetches,

@@ -64,6 +64,7 @@ const API_LOGGING_FACADE = 'src/services/api/logging.ts'
 const API_RETRY_FACADE = 'src/services/api/withRetry.ts'
 const SESSION_INGRESS_FACADE = 'src/services/api/sessionIngress.ts'
 const PLUGIN_CACHE_FACADE = 'src/utils/plugins/cacheUtils.ts'
+const CONVERSATION_CONTEXT_FACADE = 'src/context.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -586,6 +587,13 @@ const PLUGIN_CACHE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/plugins/orphanedVersionStorage.ts',
   ],
 ])
+const CONVERSATION_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
+  ['getGitStatus', 'bootstrap/conversationContext.ts'],
+  ['getSystemContext', 'bootstrap/conversationContext.ts'],
+  ['getSystemPromptInjection', 'bootstrap/conversationContext.ts'],
+  ['getUserContext', 'bootstrap/conversationContext.ts'],
+  ['setSystemPromptInjection', 'bootstrap/conversationContext.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -643,6 +651,10 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
     SESSION_INGRESS_FACADE_EXPORT_OWNERS,
   ],
   [PLUGIN_CACHE_FACADE, PLUGIN_CACHE_FACADE_EXPORT_OWNERS],
+  [
+    CONVERSATION_CONTEXT_FACADE,
+    CONVERSATION_CONTEXT_FACADE_EXPORT_OWNERS,
+  ],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

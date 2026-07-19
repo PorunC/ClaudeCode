@@ -15,7 +15,7 @@ import {
   getSystemContext,
   getUserContext,
   setSystemPromptInjection,
-} from '../../context.js'
+} from '../../bootstrap/conversationContext.js'
 import { clearFileSuggestionCaches } from '../../hooks/fileSuggestions.js'
 import { clearAllPendingCallbacks } from '../../hooks/useSwarmPermissionPoller.js'
 import { clearAllDumpState } from '../../bootstrap/dumpPrompts.js'

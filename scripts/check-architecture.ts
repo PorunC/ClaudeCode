@@ -54,6 +54,7 @@ const AWAY_SUMMARY_FACADE = 'src/services/awaySummary.ts'
 const AWAY_SUMMARY_HOOK_FACADE = 'src/hooks/useAwaySummary.ts'
 const RATE_LIMIT_MESSAGES_FACADE = 'src/services/rateLimitMessages.ts'
 const NOTIFIER_FACADE = 'src/services/notifier.ts'
+const PREVENT_SLEEP_FACADE = 'src/services/preventSleep.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -500,6 +501,11 @@ const NOTIFIER_FACADE_EXPORT_OWNERS = new Map([
   ['NotificationOptions', 'application/notifications/sendNotification.ts'],
   ['sendNotification', 'bootstrap/notification.ts'],
 ])
+const PREVENT_SLEEP_FACADE_EXPORT_OWNERS = new Map([
+  ['forceStopPreventSleep', 'bootstrap/preventSleep.ts'],
+  ['startPreventSleep', 'bootstrap/preventSleep.ts'],
+  ['stopPreventSleep', 'bootstrap/preventSleep.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -542,6 +548,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [AWAY_SUMMARY_HOOK_FACADE, AWAY_SUMMARY_HOOK_FACADE_EXPORT_OWNERS],
   [RATE_LIMIT_MESSAGES_FACADE, RATE_LIMIT_MESSAGES_FACADE_EXPORT_OWNERS],
   [NOTIFIER_FACADE, NOTIFIER_FACADE_EXPORT_OWNERS],
+  [PREVENT_SLEEP_FACADE, PREVENT_SLEEP_FACADE_EXPORT_OWNERS],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

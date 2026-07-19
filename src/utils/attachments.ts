@@ -191,6 +191,11 @@ import {
   type ChangedFileAttachmentDependencies,
   type ChangedFileReadResult,
 } from '../application/conversation/changedFileAttachments.js'
+import {
+  getOpenedFileFromIDE as getOpenedFileFromIDEApplication,
+  getSelectedLinesFromIDE as getSelectedLinesFromIDEApplication,
+  type IdeAttachmentDependencies,
+} from '../application/conversation/ideAttachments.js'
 import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
 import { tryGetPDFReference as tryGetPDFReferenceInfrastructure } from '../infrastructure/filesystem/pdfReferenceAttachment.js'
 import {
@@ -1590,38 +1595,6 @@ function getOutputStyleAttachment(): Attachment[] {
   ]
 }
 
-async function getSelectedLinesFromIDE(
-  ideSelection: IDESelection | null,
-  toolUseContext: ToolUseContext,
-): Promise<Attachment[]> {
-  const ideName = getConnectedIdeName(toolUseContext.options.mcpClients)
-  if (
-    !ideName ||
-    ideSelection?.lineStart === undefined ||
-    !ideSelection.text ||
-    !ideSelection.filePath
-  ) {
-    return []
-  }
-
-  const appState = toolUseContext.getAppState()
-  if (isFileReadDenied(ideSelection.filePath, appState.toolPermissionContext)) {
-    return []
-  }
-
-  return [
-    {
-      type: 'selected_lines_in_ide',
-      ideName,
-      lineStart: ideSelection.lineStart,
-      lineEnd: ideSelection.lineStart + ideSelection.lineCount - 1,
-      filename: ideSelection.filePath,
-      content: ideSelection.text,
-      displayPath: relative(getCwd(), ideSelection.filePath),
-    },
-  ]
-}
-
 /**
  * Loads nested memory files for a given file path and returns them as attachments.
  * This function performs directory traversal to find CLAUDE.md files and conditional rules
@@ -1709,34 +1682,37 @@ async function getNestedMemoryAttachmentsForFile(
   return attachments
 }
 
+const ideAttachmentDependencies: IdeAttachmentDependencies<
+  ToolUseContext,
+  ReturnType<ToolUseContext['getAppState']>,
+  Attachment
+> = {
+  getIdeName: context => getConnectedIdeName(context.options.mcpClients),
+  isFileReadDenied,
+  getDisplayPath: path => relative(getCwd(), path),
+  getNestedMemoryAttachments: getNestedMemoryAttachmentsForFile,
+}
+
+async function getSelectedLinesFromIDE(
+  ideSelection: IDESelection | null,
+  toolUseContext: ToolUseContext,
+): Promise<Attachment[]> {
+  return getSelectedLinesFromIDEApplication(
+    ideSelection,
+    toolUseContext,
+    ideAttachmentDependencies,
+  )
+}
+
 async function getOpenedFileFromIDE(
   ideSelection: IDESelection | null,
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  if (!ideSelection?.filePath || ideSelection.text) {
-    return []
-  }
-
-  const appState = toolUseContext.getAppState()
-  if (isFileReadDenied(ideSelection.filePath, appState.toolPermissionContext)) {
-    return []
-  }
-
-  // Get nested memory files
-  const nestedMemoryAttachments = await getNestedMemoryAttachmentsForFile(
-    ideSelection.filePath,
+  return (await getOpenedFileFromIDEApplication(
+    ideSelection,
     toolUseContext,
-    appState,
-  )
-
-  // Return nested memory attachments followed by the opened file attachment
-  return [
-    ...nestedMemoryAttachments,
-    {
-      type: 'opened_file_in_ide',
-      filename: ideSelection.filePath,
-    },
-  ]
+    ideAttachmentDependencies,
+  )) as Attachment[]
 }
 
 async function processAtMentionedFiles(

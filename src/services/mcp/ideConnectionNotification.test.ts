@@ -18,3 +18,9 @@ test('notifies an IDE client with the current process id', async () => {
     },
   ])
 })
+
+test('preserves the legacy IDE utility export identity', async () => {
+  const ideFacade = await import('../../utils/ide.js')
+
+  expect(ideFacade.maybeNotifyIDEConnected).toBe(notifyIdeConnected)
+})

@@ -45,6 +45,12 @@ import {
 import { sleep } from './sleep.js'
 import { jsonParse } from './slowOperations.js'
 
+// Compatibility export for callers that historically imported the MCP
+// notification helper from the IDE utility module.
+export {
+  notifyIdeConnected as maybeNotifyIDEConnected,
+} from '../services/mcp/ideConnectionNotification.js'
+
 function isProcessRunning(pid: number): boolean {
   try {
     process.kill(pid, 0)

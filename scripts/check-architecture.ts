@@ -68,6 +68,7 @@ const CONVERSATION_CONTEXT_FACADE = 'src/context.ts'
 const SESSION_LIFECYCLE_HOOKS_FACADE = 'src/utils/sessionStart.ts'
 const PERMISSION_SETUP_FACADE =
   'src/utils/permissions/permissionSetup.ts'
+const MCP_CONFIG_FACADE = 'src/services/mcp/config.ts'
 const DANGEROUS_PATTERNS_FACADE =
   'src/utils/permissions/dangerousPatterns.ts'
 const SESSION_NAME_GENERATOR_FACADE =
@@ -662,6 +663,10 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ['transitionPlanAutoMode', 'bootstrap/permissionModeTransitions.ts'],
   ['verifyAutoModeGateAccess', 'bootstrap/autoModeGate.ts'],
 ])
+const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
+  ['getMcpServerSignature', 'infrastructure/mcp/configIdentity.ts'],
+  ['unwrapCcrProxyUrl', 'domain/mcp/configIdentity.ts'],
+])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([
   [
     'CROSS_PLATFORM_CODE_EXEC',
@@ -735,6 +740,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
     SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS,
   ],
   [PERMISSION_SETUP_FACADE, PERMISSION_SETUP_FACADE_EXPORT_OWNERS],
+  [MCP_CONFIG_FACADE, MCP_CONFIG_FACADE_EXPORT_OWNERS],
   [
     DANGEROUS_PATTERNS_FACADE,
     DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS,

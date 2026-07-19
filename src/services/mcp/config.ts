@@ -4,6 +4,13 @@ import mapValues from 'lodash-es/mapValues.js'
 import memoize from 'lodash-es/memoize.js'
 import { dirname, join, parse } from 'path'
 import { getPlatform } from 'src/utils/platform.js'
+import {
+  commandArraysMatch,
+  getServerCommandArray,
+  getServerUrl,
+  unwrapCcrProxyUrl,
+} from '../../domain/mcp/configIdentity.js'
+import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
 import type { PluginError } from '../../types/plugin.js'
 import { getPluginErrorMessage } from '../../types/plugin.js'
 import { isClaudeInChromeMCPServer } from '../../utils/claudeInChrome/common.js'
@@ -55,6 +62,8 @@ import {
   type ScopedMcpServerConfig,
 } from './types.js'
 import { getProjectMcpServerStatus } from './utils.js'
+
+export { getMcpServerSignature, unwrapCcrProxyUrl }
 
 /**
  * Get the path to the managed MCP configuration file
@@ -128,87 +137,6 @@ async function writeMcpjsonFile(config: McpJsonConfig): Promise<void> {
     }
     throw e
   }
-}
-
-/**
- * Extract command array from server config (stdio servers only)
- * Returns null for non-stdio servers
- */
-function getServerCommandArray(config: McpServerConfig): string[] | null {
-  // Non-stdio servers don't have commands
-  if (config.type !== undefined && config.type !== 'stdio') {
-    return null
-  }
-  const stdioConfig = config as McpStdioServerConfig
-  return [stdioConfig.command, ...(stdioConfig.args ?? [])]
-}
-
-/**
- * Check if two command arrays match exactly
- */
-function commandArraysMatch(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) {
-    return false
-  }
-  return a.every((val, idx) => val === b[idx])
-}
-
-/**
- * Extract URL from server config (remote servers only)
- * Returns null for stdio/sdk servers
- */
-function getServerUrl(config: McpServerConfig): string | null {
-  return 'url' in config ? config.url : null
-}
-
-/**
- * CCR proxy URL path markers. In remote sessions, claude.ai connectors arrive
- * via --mcp-config with URLs rewritten to route through the CCR/session-ingress
- * SHTTP proxy. The original vendor URL is preserved in the mcp_url query param
- * so the proxy knows where to forward. See api-go/ccr/internal/ccrshared/
- * mcp_url_rewriter.go and api-go/ccr/internal/mcpproxy/proxy.go.
- */
-const CCR_PROXY_PATH_MARKERS = [
-  '/v2/session_ingress/shttp/mcp/',
-  '/v2/ccr-sessions/',
-]
-
-/**
- * If the URL is a CCR proxy URL, extract the original vendor URL from the
- * mcp_url query parameter. Otherwise return the URL unchanged. This lets
- * signature-based dedup match a plugin's raw vendor URL against a connector's
- * rewritten proxy URL when both point at the same MCP server.
- */
-export function unwrapCcrProxyUrl(url: string): string {
-  if (!CCR_PROXY_PATH_MARKERS.some(m => url.includes(m))) {
-    return url
-  }
-  try {
-    const parsed = new URL(url)
-    const original = parsed.searchParams.get('mcp_url')
-    return original || url
-  } catch {
-    return url
-  }
-}
-
-/**
- * Compute a dedup signature for an MCP server config.
- * Two configs with the same signature are considered "the same server" for
- * plugin deduplication. Ignores env (plugins always inject CLAUDE_PLUGIN_ROOT)
- * and headers (same URL = same server regardless of auth).
- * Returns null only for configs with neither command nor url (sdk type).
- */
-export function getMcpServerSignature(config: McpServerConfig): string | null {
-  const cmd = getServerCommandArray(config)
-  if (cmd) {
-    return `stdio:${jsonStringify(cmd)}`
-  }
-  const url = getServerUrl(config)
-  if (url) {
-    return `url:${unwrapCcrProxyUrl(url)}`
-  }
-  return null
 }
 
 /**

@@ -154,6 +154,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/createSystemMessage.ts',
   ],
   [
+    'createToolResultStopMessage',
+    'domain/conversation/toolResult.ts',
+  ],
+  [
     'createSyntheticUserCaveatMessage',
     'infrastructure/messages/userInputMessages.ts',
   ],

@@ -9,6 +9,7 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { CANCEL_MESSAGE } from '../../domain/conversation/messageText.js'
+import { createToolResultStopMessage } from '../../domain/conversation/toolResult.js'
 import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
@@ -72,7 +73,6 @@ import { createProgressMessage } from '../messages/createProgressMessage.js'
 import {
   createStopHookSummaryMessage,
 } from '../messages/createSystemMessage.js'
-import { createToolResultStopMessage } from '../../utils/messages.js'
 import { withMemoryCorrectionHint } from '../messages/memoryCorrectionHint.js'
 import type {
   PermissionDecisionReason,

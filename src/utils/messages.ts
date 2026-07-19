@@ -105,6 +105,7 @@ import {
   selectNonOrphanedThinkingMessages,
   selectNonWhitespaceAssistantMessages,
 } from '../domain/conversation/recoveryFilters.js'
+import { createToolResultStopMessage as createToolResultStopMessageCore } from '../domain/conversation/toolResult.js'
 export { filterUnresolvedToolUses } from '../domain/conversation/recoveryFilters.js'
 export {
   isCompactBoundaryMessage,
@@ -300,16 +301,9 @@ function isSyntheticApiErrorMessage(
   )
 }
 
-export function createToolResultStopMessage(
+export const createToolResultStopMessage: (
   toolUseID: string,
-): ToolResultBlockParam {
-  return {
-    type: 'tool_result',
-    content: CANCEL_MESSAGE,
-    is_error: true,
-    tool_use_id: toolUseID,
-  }
-}
+) => ToolResultBlockParam = createToolResultStopMessageCore
 
 /**
  * Strips tool_reference blocks for tools that no longer exist from tool_result content.

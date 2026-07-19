@@ -179,6 +179,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['EMPTY_LOOKUPS', 'presentation/messages/messageLookups.ts'],
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
+  ['ensureToolResultPairing', 'bootstrap/toolResultPairing.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['filterUnresolvedToolUses', 'domain/conversation/recoveryFilters.ts'],
   ['formatCommandInputTags', 'domain/conversation/localCommand.ts'],
@@ -264,6 +265,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   [
     'SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX',
     'domain/permissions/rejectionMessages.ts',
+  ],
+  [
+    'SYNTHETIC_TOOL_RESULT_PLACEHOLDER',
+    'domain/conversation/toolResultPairing.ts',
   ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
   ['SYNTHETIC_MODEL', 'domain/model/identity.ts'],

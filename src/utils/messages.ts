@@ -122,9 +122,11 @@ export {
 export {
   getMessagesAfterCompactBoundary,
 } from '../bootstrap/compactBoundary.js'
+export { ensureToolResultPairing } from '../bootstrap/toolResultPairing.js'
 export {
   buildYoloRejectionMessage,
 } from '../bootstrap/permissionRejectionMessages.js'
+export { SYNTHETIC_TOOL_RESULT_PLACEHOLDER } from '../domain/conversation/toolResultPairing.js'
 export { withMemoryCorrectionHint } from '../infrastructure/messages/memoryCorrectionHint.js'
 export { formatCommandInputTags } from '../domain/conversation/localCommand.js'
 
@@ -151,7 +153,6 @@ import { FileWriteTool } from 'src/tools/FileWriteTool/FileWriteTool.js'
 import { GLOB_TOOL_NAME } from 'src/tools/GlobTool/prompt.js'
 import { GREP_TOOL_NAME } from 'src/tools/GrepTool/prompt.js'
 import type { DeepImmutable } from 'src/types/utils.js'
-import { getStrictToolResultPairing } from '../bootstrap/state.js'
 import type { SpinnerMode } from '../components/Spinner.js'
 import {
   COMMAND_ARGS_TAG,
@@ -173,6 +174,10 @@ import { TASK_CREATE_TOOL_NAME } from '../tools/TaskCreateTool/constants.js'
 import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
 import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
+import {
+  smooshIntoToolResult,
+  smooshSystemReminderSiblings,
+} from '../infrastructure/messages/systemReminderSiblings.js'
 export { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 export {
   createModelSwitchBreadcrumbs,
@@ -283,13 +288,6 @@ export function deriveShortMessageId(uuid: string): string {
   // Convert to base36 for shorter representation, take 6 chars
   return parseInt(hex, 16).toString(36).slice(0, 6)
 }
-
-// Synthetic tool_result content inserted by ensureToolResultPairing when a
-// tool_use block has no matching tool_result. Exported so HFI submission can
-// reject any payload containing it — placeholder satisfies pairing structurally
-// but the content is fake, which poisons training data if submitted.
-export const SYNTHETIC_TOOL_RESULT_PLACEHOLDER =
-  '[Tool result missing due to internal error]'
 
 function isSyntheticApiErrorMessage(
   message: Message,
@@ -485,62 +483,6 @@ function ensureSystemReminderWrap(msg: UserMessage): UserMessage {
   return changed
     ? { ...msg, message: { ...msg.message, content: newContent } }
     : msg
-}
-
-/**
- * Final pass: smoosh any `<system-reminder>`-prefixed text siblings into the
- * last tool_result of the same user message. Catches siblings from:
- * - PreToolUse hook additionalContext (Gap F: attachment between assistant and
- *   tool_result → standalone push → mergeUserMessages → hoist → sibling)
- * - relocateToolReferenceSiblings output (Gap E)
- * - any attachment-origin text that escaped merge-time smoosh
- *
- * Non-system-reminder text (real user input, TOOL_REFERENCE_TURN_BOUNDARY,
- * context-collapse `<collapsed>` summaries) stays untouched — a Human: boundary
- * before actual user input is semantically correct. A/B (sai-20260310-161901,
- * Arm B) confirms: real user input left as sibling + 2 SR-text teachers
- * removed → 0%.
- *
- * Idempotent. Pure function of shape.
- */
-function smooshSystemReminderSiblings(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[] {
-  return messages.map(msg => {
-    if (msg.type !== 'user') return msg
-    const content = msg.message.content
-    if (!Array.isArray(content)) return msg
-
-    const hasToolResult = content.some(b => b.type === 'tool_result')
-    if (!hasToolResult) return msg
-
-    const srText: TextBlockParam[] = []
-    const kept: ContentBlockParam[] = []
-    for (const b of content) {
-      if (b.type === 'text' && b.text.startsWith('<system-reminder>')) {
-        srText.push(b)
-      } else {
-        kept.push(b)
-      }
-    }
-    if (srText.length === 0) return msg
-
-    // Smoosh into the LAST tool_result (positionally adjacent in rendered prompt)
-    const lastTrIdx = kept.findLastIndex(b => b.type === 'tool_result')
-    const lastTr = kept[lastTrIdx] as ToolResultBlockParam
-    const smooshed = smooshIntoToolResult(lastTr, srText)
-    if (smooshed === null) return msg // tool_ref constraint — leave alone
-
-    const newContent = [
-      ...kept.slice(0, lastTrIdx),
-      smooshed,
-      ...kept.slice(lastTrIdx + 1),
-    ]
-    return {
-      ...msg,
-      message: { ...msg.message, content: newContent },
-    }
-  })
 }
 
 /**
@@ -1183,89 +1125,6 @@ function joinTextAtSeam(
     return [...a.slice(0, -1), { ...lastA, text: lastA.text + '\n' }, ...b]
   }
   return [...a, ...b]
-}
-
-type ToolResultContentItem = Extract<
-  ToolResultBlockParam['content'],
-  readonly unknown[]
->[number]
-
-/**
- * Fold content blocks into a tool_result's content. Returns the updated
- * tool_result, or `null` if smoosh is impossible (tool_reference constraint).
- *
- * Valid block types inside tool_result.content per SDK: text, image,
- * search_result, document. All of these smoosh. tool_reference (beta) cannot
- * mix with other types — server ValueError — so we bail with null.
- *
- * - string/undefined content + all-text blocks → string (preserve legacy shape)
- * - array content with tool_reference → null
- * - otherwise → array, with adjacent text merged (notebook.ts idiom)
- */
-function smooshIntoToolResult(
-  tr: ToolResultBlockParam,
-  blocks: ContentBlockParam[],
-): ToolResultBlockParam | null {
-  if (blocks.length === 0) return tr
-
-  const existing = tr.content
-  if (Array.isArray(existing) && existing.some(isToolReferenceBlock)) {
-    return null
-  }
-
-  // API constraint: is_error tool_results must contain only text blocks.
-  // Queued-command siblings can carry images (pasted screenshot) — smooshing
-  // those into an error result produces a transcript that 400s on every
-  // subsequent call and can't be recovered by /fork. The image isn't lost:
-  // it arrives as a proper user turn anyway.
-  if (tr.is_error) {
-    blocks = blocks.filter(b => b.type === 'text')
-    if (blocks.length === 0) return tr
-  }
-
-  const allText = blocks.every(b => b.type === 'text')
-
-  // Preserve string shape when existing was string/undefined and all incoming
-  // blocks are text — this is the common case (hook reminders into Bash/Read
-  // results) and matches the legacy smoosh output shape.
-  if (allText && (existing === undefined || typeof existing === 'string')) {
-    const joined = [
-      (existing ?? '').trim(),
-      ...blocks.map(b => (b as TextBlockParam).text.trim()),
-    ]
-      .filter(Boolean)
-      .join('\n\n')
-    return { ...tr, content: joined }
-  }
-
-  // General case: normalize to array, concat, merge adjacent text
-  const base: ToolResultContentItem[] =
-    existing === undefined
-      ? []
-      : typeof existing === 'string'
-        ? existing.trim()
-          ? [{ type: 'text', text: existing.trim() }]
-          : []
-        : [...existing]
-
-  const merged: ToolResultContentItem[] = []
-  for (const b of [...base, ...blocks]) {
-    if (b.type === 'text') {
-      const t = b.text.trim()
-      if (!t) continue
-      const prev = merged.at(-1)
-      if (prev?.type === 'text') {
-        merged[merged.length - 1] = { ...prev, text: `${prev.text}\n\n${t}` } // lvalue
-      } else {
-        merged.push({ type: 'text', text: t })
-      }
-    } else {
-      // image / search_result / document — pass through
-      merged.push(b as ToolResultContentItem)
-    }
-  }
-
-  return { ...tr, content: merged }
 }
 
 export function mergeUserContentBlocks(
@@ -3124,350 +2983,6 @@ export function stripSignatureBlocks(messages: Message[]): Message[] {
   })
 
   return changed ? result : messages
-}
-
-/**
- * Defensive validation: ensure tool_use/tool_result pairing is correct.
- *
- * Handles both directions:
- * - Forward: inserts synthetic error tool_result blocks for tool_use blocks missing results
- * - Reverse: strips orphaned tool_result blocks referencing non-existent tool_use blocks
- *
- * Logs when this activates to help identify the root cause.
- *
- * Strict mode: when getStrictToolResultPairing() is true (HFI opts in at
- * startup), any mismatch throws instead of repairing. For training-data
- * collection, a model response conditioned on synthetic placeholders is
- * tainted — fail the trajectory rather than waste labeler time on a turn
- * that will be rejected at submission anyway.
- */
-export function ensureToolResultPairing(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[] {
-  const result: (UserMessage | AssistantMessage)[] = []
-  let repaired = false
-
-  // Cross-message tool_use ID tracking. The per-message seenToolUseIds below
-  // only caught duplicates within a single assistant's content array (the
-  // normalizeMessagesForAPI-merged case). When two assistants with DIFFERENT
-  // message.id carry the same tool_use ID — e.g. orphan handler re-pushed an
-  // assistant already present in mutableMessages with a fresh message.id, or
-  // normalizeMessagesForAPI's backward walk broke on an intervening user
-  // message — the dup lived in separate result entries and the API rejected
-  // with "tool_use ids must be unique", deadlocking the session (CC-1212).
-  const allSeenToolUseIds = new Set<string>()
-
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i]!
-
-    if (msg.type !== 'assistant') {
-      // A user message with tool_result blocks but NO preceding assistant
-      // message in the output has orphaned tool_results. The assistant
-      // lookahead below only validates assistant→user adjacency; it never
-      // sees user messages at index 0 or user messages preceded by another
-      // user. This happens on resume when the transcript starts mid-turn
-      // (e.g. messages[0] is a tool_result whose assistant pair was dropped
-      // by earlier compaction — API rejects with "messages.0.content:
-      // unexpected tool_use_id").
-      if (
-        msg.type === 'user' &&
-        Array.isArray(msg.message.content) &&
-        result.at(-1)?.type !== 'assistant'
-      ) {
-        const stripped = msg.message.content.filter(
-          block =>
-            !(
-              typeof block === 'object' &&
-              'type' in block &&
-              block.type === 'tool_result'
-            ),
-        )
-        if (stripped.length !== msg.message.content.length) {
-          repaired = true
-          // If stripping emptied the message and nothing has been pushed yet,
-          // keep a placeholder so the payload still starts with a user
-          // message (normalizeMessagesForAPI runs before us, so messages[1]
-          // is an assistant — dropping messages[0] entirely would yield a
-          // payload starting with assistant, a different 400).
-          const content =
-            stripped.length > 0
-              ? stripped
-              : result.length === 0
-                ? [
-                    {
-                      type: 'text' as const,
-                      text: '[Orphaned tool result removed due to conversation resume]',
-                    },
-                  ]
-                : null
-          if (content !== null) {
-            result.push({
-              ...msg,
-              message: { ...msg.message, content },
-            })
-          }
-          continue
-        }
-      }
-      result.push(msg)
-      continue
-    }
-
-    // Collect server-side tool result IDs (*_tool_result blocks have tool_use_id).
-    const serverResultIds = new Set<string>()
-    for (const c of msg.message.content) {
-      if ('tool_use_id' in c && typeof c.tool_use_id === 'string') {
-        serverResultIds.add(c.tool_use_id)
-      }
-    }
-
-    // Dedupe tool_use blocks by ID. Checks against the cross-message
-    // allSeenToolUseIds Set so a duplicate in a LATER assistant (different
-    // message.id, not merged by normalizeMessagesForAPI) is also stripped.
-    // The per-message seenToolUseIds tracks only THIS assistant's surviving
-    // IDs — the orphan/missing-result detection below needs a per-message
-    // view, not the cumulative one.
-    //
-    // Also strip orphaned server-side tool use blocks (server_tool_use,
-    // mcp_tool_use) whose result blocks live in the SAME assistant message.
-    // If the stream was interrupted before the result arrived, the use block
-    // has no matching *_tool_result and the API rejects with e.g. "advisor
-    // tool use without corresponding advisor_tool_result".
-    const seenToolUseIds = new Set<string>()
-    const finalContent = msg.message.content.filter(block => {
-      if (block.type === 'tool_use') {
-        if (allSeenToolUseIds.has(block.id)) {
-          repaired = true
-          return false
-        }
-        allSeenToolUseIds.add(block.id)
-        seenToolUseIds.add(block.id)
-      }
-      if (
-        (block.type === 'server_tool_use' || block.type === 'mcp_tool_use') &&
-        !serverResultIds.has((block as { id: string }).id)
-      ) {
-        repaired = true
-        return false
-      }
-      return true
-    })
-
-    const assistantContentChanged =
-      finalContent.length !== msg.message.content.length
-
-    // If stripping orphaned server tool uses empties the content array,
-    // insert a placeholder so the API doesn't reject empty assistant content.
-    if (finalContent.length === 0) {
-      finalContent.push({
-        type: 'text' as const,
-        text: '[Tool use interrupted]',
-        citations: [],
-      })
-    }
-
-    const assistantMsg = assistantContentChanged
-      ? {
-          ...msg,
-          message: { ...msg.message, content: finalContent },
-        }
-      : msg
-
-    result.push(assistantMsg)
-
-    // Collect tool_use IDs from this assistant message
-    const toolUseIds = [...seenToolUseIds]
-
-    // Check the next message for matching tool_results. Also track duplicate
-    // tool_result blocks (same tool_use_id appearing twice) — for transcripts
-    // corrupted before Fix 1 shipped, the orphan handler ran to completion
-    // multiple times, producing [asst(X), user(tr_X), asst(X), user(tr_X)] which
-    // normalizeMessagesForAPI merges to [asst([X,X]), user([tr_X,tr_X])]. The
-    // tool_use dedup above strips the second X; without also stripping the
-    // second tr_X, the API rejects with a duplicate-tool_result 400 and the
-    // session stays stuck.
-    const nextMsg = messages[i + 1]
-    const existingToolResultIds = new Set<string>()
-    let hasDuplicateToolResults = false
-
-    if (nextMsg?.type === 'user') {
-      const content = nextMsg.message.content
-      if (Array.isArray(content)) {
-        for (const block of content) {
-          if (
-            typeof block === 'object' &&
-            'type' in block &&
-            block.type === 'tool_result'
-          ) {
-            const trId = (block as ToolResultBlockParam).tool_use_id
-            if (existingToolResultIds.has(trId)) {
-              hasDuplicateToolResults = true
-            }
-            existingToolResultIds.add(trId)
-          }
-        }
-      }
-    }
-
-    // Find missing tool_result IDs (forward direction: tool_use without tool_result)
-    const toolUseIdSet = new Set(toolUseIds)
-    const missingIds = toolUseIds.filter(id => !existingToolResultIds.has(id))
-
-    // Find orphaned tool_result IDs (reverse direction: tool_result without tool_use)
-    const orphanedIds = [...existingToolResultIds].filter(
-      id => !toolUseIdSet.has(id),
-    )
-
-    if (
-      missingIds.length === 0 &&
-      orphanedIds.length === 0 &&
-      !hasDuplicateToolResults
-    ) {
-      continue
-    }
-
-    repaired = true
-
-    // Build synthetic error tool_result blocks for missing IDs
-    const syntheticBlocks: ToolResultBlockParam[] = missingIds.map(id => ({
-      type: 'tool_result' as const,
-      tool_use_id: id,
-      content: SYNTHETIC_TOOL_RESULT_PLACEHOLDER,
-      is_error: true,
-    }))
-
-    if (nextMsg?.type === 'user') {
-      // Next message is already a user message - patch it
-      let content: (ContentBlockParam | ContentBlock)[] = Array.isArray(
-        nextMsg.message.content,
-      )
-        ? nextMsg.message.content
-        : [{ type: 'text' as const, text: nextMsg.message.content }]
-
-      // Strip orphaned tool_results and dedupe duplicate tool_result IDs
-      if (orphanedIds.length > 0 || hasDuplicateToolResults) {
-        const orphanedSet = new Set(orphanedIds)
-        const seenTrIds = new Set<string>()
-        content = content.filter(block => {
-          if (
-            typeof block === 'object' &&
-            'type' in block &&
-            block.type === 'tool_result'
-          ) {
-            const trId = (block as ToolResultBlockParam).tool_use_id
-            if (orphanedSet.has(trId)) return false
-            if (seenTrIds.has(trId)) return false
-            seenTrIds.add(trId)
-          }
-          return true
-        })
-      }
-
-      const patchedContent = [...syntheticBlocks, ...content]
-
-      // If content is now empty after stripping orphans, skip the user message
-      if (patchedContent.length > 0) {
-        const patchedNext: UserMessage = {
-          ...nextMsg,
-          message: {
-            ...nextMsg.message,
-            content: patchedContent,
-          },
-        }
-        i++
-        // Prepending synthetics to existing content can produce a
-        // [tool_result, text] sibling the smoosh inside normalize never saw
-        // (pairing runs after normalize). Re-smoosh just this one message.
-        result.push(
-          checkStatsigFeatureGate_CACHED_MAY_BE_STALE('tengu_chair_sermon')
-            ? smooshSystemReminderSiblings([patchedNext])[0]!
-            : patchedNext,
-        )
-      } else {
-        // Content is empty after stripping orphaned tool_results. We still
-        // need a user message here to maintain role alternation — otherwise
-        // the assistant placeholder we just pushed would be immediately
-        // followed by the NEXT assistant message, which the API rejects with
-        // a role-alternation 400 (not the duplicate-id 400 we handle).
-        i++
-        result.push(
-          createUserMessage({
-            content: NO_CONTENT_MESSAGE,
-            isMeta: true,
-          }),
-        )
-      }
-    } else {
-      // No user message follows - insert a synthetic user message (only if missing IDs)
-      if (syntheticBlocks.length > 0) {
-        result.push(
-          createUserMessage({
-            content: syntheticBlocks,
-            isMeta: true,
-          }),
-        )
-      }
-    }
-  }
-
-  if (repaired) {
-    // Capture diagnostic info to help identify root cause
-    const messageTypes = messages.map((m, idx) => {
-      if (m.type === 'assistant') {
-        const toolUses = m.message.content
-          .filter(b => b.type === 'tool_use')
-          .map(b => (b as ToolUseBlock | ToolUseBlockParam).id)
-        const serverToolUses = m.message.content
-          .filter(
-            b => b.type === 'server_tool_use' || b.type === 'mcp_tool_use',
-          )
-          .map(b => (b as { id: string }).id)
-        const parts = [
-          `id=${m.message.id}`,
-          `tool_uses=[${toolUses.join(',')}]`,
-        ]
-        if (serverToolUses.length > 0) {
-          parts.push(`server_tool_uses=[${serverToolUses.join(',')}]`)
-        }
-        return `[${idx}] assistant(${parts.join(', ')})`
-      }
-      if (m.type === 'user' && Array.isArray(m.message.content)) {
-        const toolResults = m.message.content
-          .filter(
-            b =>
-              typeof b === 'object' && 'type' in b && b.type === 'tool_result',
-          )
-          .map(b => (b as ToolResultBlockParam).tool_use_id)
-        if (toolResults.length > 0) {
-          return `[${idx}] user(tool_results=[${toolResults.join(',')}])`
-        }
-      }
-      return `[${idx}] ${m.type}`
-    })
-
-    if (getStrictToolResultPairing()) {
-      throw new Error(
-        `ensureToolResultPairing: tool_use/tool_result pairing mismatch detected (strict mode). ` +
-          `Refusing to repair — would inject synthetic placeholders into model context. ` +
-          `Message structure: ${messageTypes.join('; ')}. See inc-4977.`,
-      )
-    }
-
-    logEvent('tengu_tool_result_pairing_repaired', {
-      messageCount: messages.length,
-      repairedMessageCount: result.length,
-      messageTypes: messageTypes.join(
-        '; ',
-      ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    })
-    logError(
-      new Error(
-        `ensureToolResultPairing: repaired missing tool_result blocks (${messages.length} -> ${result.length} messages). Message structure: ${messageTypes.join('; ')}`,
-      ),
-    )
-  }
-
-  return result
 }
 
 /**

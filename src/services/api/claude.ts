@@ -76,8 +76,8 @@ import {
   stripCallerFieldFromAssistantMessage,
   stripToolReferenceBlocksFromUserMessage,
 } from '../../infrastructure/messages/apiMessagePreparation.js'
+import { ensureToolResultPairing } from '../../bootstrap/toolResultPairing.js'
 import {
-  ensureToolResultPairing,
   normalizeContentFromAPI,
   normalizeMessagesForAPI,
   stripAdvisorBlocks,

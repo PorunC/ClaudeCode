@@ -34,3 +34,13 @@ export type ClaudeAILimits = {
   isUsingOverage?: boolean
   surpassedThreshold?: number
 }
+
+export type RawWindowUtilization = {
+  utilization: number
+  resets_at: number
+}
+
+export type RawUtilization = {
+  five_hour?: RawWindowUtilization
+  seven_day?: RawWindowUtilization
+}

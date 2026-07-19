@@ -1,5 +1,6 @@
 import { createRenameSessionUseCase } from '../../bootstrap/sessionNaming.js'
 import { getSessionId } from '../../bootstrap/state.js'
+import { getMessagesAfterCompactBoundary } from '../../bootstrap/compactBoundary.js'
 import { startBridgeSessionTitleSync } from '../../infrastructure/bridge/sessionTitle.js'
 import {
   getCurrentSessionTranscriptPath,
@@ -12,7 +13,6 @@ import type {
   LocalJSXCommandContext,
   LocalJSXCommandOnDone,
 } from '../../types/command.js'
-import { getMessagesAfterCompactBoundary } from '../../utils/messages.js'
 import { isTeammate } from '../../utils/teammate.js'
 import { generateSessionName } from '../../bootstrap/sessionNameGeneration.js'
 

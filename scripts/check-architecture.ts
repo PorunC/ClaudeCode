@@ -161,8 +161,16 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['filterUnresolvedToolUses', 'domain/conversation/recoveryFilters.ts'],
+  [
+    'findLastCompactBoundaryIndex',
+    'domain/conversation/compactBoundary.ts',
+  ],
   ['getAssistantMessageText', 'domain/conversation/messageText.ts'],
   ['getContentText', 'domain/conversation/messageText.ts'],
+  [
+    'getMessagesAfterCompactBoundary',
+    'bootstrap/compactBoundary.ts',
+  ],
   ['getLastAssistantMessage', 'domain/conversation/messageHistory.ts'],
   [
     'getProgressMessagesFromLookup',
@@ -189,6 +197,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['INTERRUPT_MESSAGE', 'domain/conversation/messageText.ts'],
   ['INTERRUPT_MESSAGE_FOR_TOOL_USE', 'domain/conversation/messageText.ts'],
+  [
+    'isCompactBoundaryMessage',
+    'domain/conversation/messageRules.ts',
+  ],
   ['isEmptyMessageText', 'domain/conversation/messageText.ts'],
   ['isClassifierDenial', 'domain/permissions/rejectionMessages.ts'],
   ['isNotEmptyMessage', 'domain/conversation/messageRules.ts'],

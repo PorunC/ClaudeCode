@@ -4,6 +4,7 @@
 
 import type { AgentId } from '../../types/ids.js'
 import type { HookResultMessage, Message } from '../../types/message.js'
+import { isCompactBoundaryMessage } from '../../domain/conversation/messageRules.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { isEnvTruthy } from '../../utils/envUtils.js'
 import { errorMessage } from '../../utils/errors.js'
@@ -11,9 +12,6 @@ import { createUserMessage } from '../../infrastructure/messages/createUserMessa
 import {
   createCompactBoundaryMessage,
 } from '../../infrastructure/messages/createSystemMessage.js'
-import {
-  isCompactBoundaryMessage,
-} from '../../utils/messages.js'
 import { getMainLoopModel } from '../../utils/model/model.js'
 import { getSessionMemoryPath } from '../../utils/permissions/filesystem.js'
 import { processSessionStartHooks } from '../../utils/sessionStart.js'

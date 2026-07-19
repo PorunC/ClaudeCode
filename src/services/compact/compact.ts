@@ -58,14 +58,14 @@ import {
 import { logError } from '../../utils/log.js'
 import { getLastAssistantMessage } from '../../domain/conversation/messageHistory.js'
 import { getAssistantMessageText } from '../../domain/conversation/messageText.js'
+import { isCompactBoundaryMessage } from '../../domain/conversation/messageRules.js'
+import { getMessagesAfterCompactBoundary } from '../../bootstrap/compactBoundary.js'
 import { MEMORY_TYPE_VALUES } from '../../utils/memory/types.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import {
   createCompactBoundaryMessage,
 } from '../../infrastructure/messages/createSystemMessage.js'
 import {
-  getMessagesAfterCompactBoundary,
-  isCompactBoundaryMessage,
   normalizeMessagesForAPI,
 } from '../../utils/messages.js'
 import { expandPath } from '../../utils/path.js'

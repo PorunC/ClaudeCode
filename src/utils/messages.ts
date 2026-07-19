@@ -106,10 +106,7 @@ import { quote } from './bash/shellQuote.js'
 import { formatNumber } from './format.js'
 import { getPewterLedgerVariant } from './planModeV2.js'
 import { jsonStringify } from './slowOperations.js'
-import {
-  isCompactBoundaryMessage,
-  isToolReferenceBlock,
-} from '../domain/conversation/messageRules.js'
+import { isToolReferenceBlock } from '../domain/conversation/messageRules.js'
 import {
   selectNonOrphanedThinkingMessages,
   selectNonWhitespaceAssistantMessages,
@@ -123,6 +120,12 @@ export {
   isToolUseRequestMessage,
   isToolUseResultMessage,
 } from '../domain/conversation/messageRules.js'
+export {
+  findLastCompactBoundaryIndex,
+} from '../domain/conversation/compactBoundary.js'
+export {
+  getMessagesAfterCompactBoundary,
+} from '../bootstrap/compactBoundary.js'
 
 import type {
   BetaContentBlock,
@@ -2962,50 +2965,6 @@ function createToolUseMessage(
     content: `Called the ${toolName} tool with the following input: ${jsonStringify(input)}`,
     isMeta: true,
   })
-}
-
-/**
- * Finds the index of the last compact boundary marker in the messages array
- * @returns The index of the last compact boundary, or -1 if none found
- */
-export function findLastCompactBoundaryIndex<
-  T extends Message | NormalizedMessage,
->(messages: T[]): number {
-  // Scan backwards to find the most recent compact boundary
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (message && isCompactBoundaryMessage(message)) {
-      return i
-    }
-  }
-  return -1 // No boundary found
-}
-
-/**
- * Returns messages from the last compact boundary onward (including the boundary).
- * If no boundary exists, returns all messages.
- *
- * Also filters snipped messages by default (when HISTORY_SNIP is enabled) —
- * the REPL keeps full history for UI scrollback, so model-facing paths need
- * both compact-slice AND snip-filter applied. Pass `{ includeSnipped: true }`
- * to opt out (e.g., REPL.tsx fullscreen compact handler which preserves
- * snipped messages in scrollback).
- *
- * Note: The boundary itself is a system message and will be filtered by normalizeMessagesForAPI.
- */
-export function getMessagesAfterCompactBoundary<
-  T extends Message | NormalizedMessage,
->(messages: T[], options?: { includeSnipped?: boolean }): T[] {
-  const boundaryIndex = findLastCompactBoundaryIndex(messages)
-  const sliced = boundaryIndex === -1 ? messages : messages.slice(boundaryIndex)
-  if (!options?.includeSnipped && feature('HISTORY_SNIP')) {
-    /* eslint-disable @typescript-eslint/no-require-imports */
-    const { projectSnippedView } =
-      require('../services/compact/snipProjection.js') as typeof import('../services/compact/snipProjection.js')
-    /* eslint-enable @typescript-eslint/no-require-imports */
-    return projectSnippedView(sliced as Message[]) as T[]
-  }
-  return sliced
 }
 
 export function shouldShowUserMessage(

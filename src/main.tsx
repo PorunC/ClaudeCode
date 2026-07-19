@@ -22,7 +22,6 @@ import { feature } from 'bun:bundle';
 import { Command as CommanderCommand, InvalidArgumentError, Option } from '@commander-js/extra-typings';
 import chalk from 'chalk';
 import { readFileSync } from 'fs';
-import mapValues from 'lodash-es/mapValues.js';
 import pickBy from 'lodash-es/pickBy.js';
 import uniqBy from 'lodash-es/uniqBy.js';
 import React from 'react';
@@ -37,7 +36,7 @@ import { hasGrowthBookEnvOverride, initializeGrowthBook, refreshGrowthBookAfterA
 import { fetchBootstrapData } from './infrastructure/api/bootstrap.js';
 import { type DownloadResult, downloadSessionFiles, type FilesApiConfig, parseFileSpecs } from './services/api/filesApi.js';
 import { prefetchPassesEligibility } from './infrastructure/api/referral.js';
-import type { McpSdkServerConfig, McpServerConfig, ScopedMcpServerConfig } from './services/mcp/types.js';
+import type { McpSdkServerConfig, ScopedMcpServerConfig } from './services/mcp/types.js';
 import { isPolicyAllowed, loadPolicyLimits, refreshPolicyLimits, waitForPolicyLimitsToLoad } from './services/policyLimits/index.js';
 import { loadRemoteManagedSettings, refreshRemoteManagedSettings } from './bootstrap/remoteManagedSettings.js';
 import { createTeleportPrerequisiteCheck } from './bootstrap/teleportPrerequisites.js';
@@ -92,6 +91,7 @@ import { exitWithError, exitWithMessage, getRenderContext, renderAndRun, showSet
 import { initBuiltinPlugins } from './plugins/bundled/index.js';
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { checkQuotaStatus } from './bootstrap/quotaPreflight.js';
+import { loadDynamicMcpConfig } from './bootstrap/dynamicMcpConfig.js';
 import { getMcpToolsCommandsAndResources, prefetchAllMcpResources } from './services/mcp/client.js';
 import { VALID_INSTALLABLE_SCOPES, VALID_UPDATE_SCOPES } from './services/plugins/pluginCliCommands.js';
 import { initBundledSkills } from './skills/bundled/index.js';
@@ -130,7 +130,6 @@ import { cacheSessionTitle, getSessionIdFromLog, loadTranscriptFromFile, saveAge
 import { ensureMdmSettingsLoaded } from './utils/settings/mdm/settings.js';
 import { getInitialSettings, getManagedSettingsKeysForLogging, getSettingsForSource, getSettingsWithErrors } from './utils/settings/settings.js';
 import { resetSettingsCache } from './utils/settings/settingsCache.js';
-import type { ValidationError } from './utils/settings/validation.js';
 import { DEFAULT_TASKS_MODE_TASK_LIST_ID, TASK_STATUSES } from './utils/tasks.js';
 import { logPluginLoadErrors, logPluginsEnabledForSession } from './utils/telemetry/pluginTelemetry.js';
 import { logSkillsLoaded } from './utils/telemetry/skillLoadedEvent.js';
@@ -143,11 +142,11 @@ import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
 import { clearServerCache } from 'src/services/mcp/client.js';
-import { areMcpConfigsAllowedWithEnterpriseMcpConfig, dedupClaudeAiMcpServers, doesEnterpriseMcpConfigExist, filterMcpServersByPolicy, getClaudeCodeMcpConfigs, getMcpServerSignature, parseMcpConfig, parseMcpConfigFromFilePath } from 'src/services/mcp/config.js';
+import { areMcpConfigsAllowedWithEnterpriseMcpConfig, dedupClaudeAiMcpServers, doesEnterpriseMcpConfigExist, filterMcpServersByPolicy, getClaudeCodeMcpConfigs, getMcpServerSignature } from 'src/services/mcp/config.js';
 import { excludeCommandsByServer, excludeResourcesByServer } from 'src/services/mcp/utils.js';
 import { isXaaEnabled } from 'src/services/mcp/xaaIdpLogin.js';
 import { logContextMetrics } from 'src/utils/api.js';
-import { CLAUDE_IN_CHROME_MCP_SERVER_NAME, isClaudeInChromeMCPServer } from 'src/utils/claudeInChrome/common.js';
+import { formatBlockedDynamicMcpServersWarning, formatDynamicMcpConfigValidationError } from './presentation/mcp/dynamicConfigMessages.js';
 import { registerCleanup } from 'src/utils/cleanupRegistry.js';
 import { eagerParseCliFlag } from 'src/utils/cliArgs.js';
 import { createEmptyAttributionState } from 'src/utils/commitAttribution.js';
@@ -1341,111 +1340,25 @@ async function run(): Promise<CommanderCommand> {
     // Parse the MCP config files/strings if provided
     let dynamicMcpConfig: Record<string, ScopedMcpServerConfig> = {};
     if (mcpConfig && mcpConfig.length > 0) {
-      // Process mcpConfig array
-      const processedConfigs = mcpConfig.map(config => config.trim()).filter(config => config.length > 0);
-      let allConfigs: Record<string, McpServerConfig> = {};
-      const allErrors: ValidationError[] = [];
-      for (const configItem of processedConfigs) {
-        let configs: Record<string, McpServerConfig> | null = null;
-        let errors: ValidationError[] = [];
-
-        // First try to parse as JSON string
-        const parsedJson = safeParseJSON(configItem);
-        if (parsedJson) {
-          const result = parseMcpConfig({
-            configObject: parsedJson,
-            filePath: 'command line',
-            expandVars: true,
-            scope: 'dynamic'
-          });
-          if (result.config) {
-            configs = result.config.mcpServers;
-          } else {
-            errors = result.errors;
-          }
-        } else {
-          // Try as file path
-          const configPath = resolve(configItem);
-          const result = parseMcpConfigFromFilePath({
-            filePath: configPath,
-            expandVars: true,
-            scope: 'dynamic'
-          });
-          if (result.config) {
-            configs = result.config.mcpServers;
-          } else {
-            errors = result.errors;
-          }
-        }
-        if (errors.length > 0) {
-          allErrors.push(...errors);
-        } else if (configs) {
-          // Merge configs, later ones override earlier ones
-          allConfigs = {
-            ...allConfigs,
-            ...configs
-          };
-        }
-      }
-      if (allErrors.length > 0) {
-        const formattedErrors = allErrors.map(err => `${err.path ? err.path + ': ' : ''}${err.message}`).join('\n');
-        logForDebugging(`--mcp-config validation failed (${allErrors.length} errors): ${formattedErrors}`, {
+      const result = await loadDynamicMcpConfig(mcpConfig);
+      if (result.status === 'validation-error') {
+        const messages = formatDynamicMcpConfigValidationError(result.errors);
+        logForDebugging(messages.debugMessage, {
           level: 'error'
         });
-        process.stderr.write(`Error: Invalid MCP configuration:\n${formattedErrors}\n`);
+        process.stderr.write(messages.stderrMessage);
         process.exit(1);
-      }
-      if (Object.keys(allConfigs).length > 0) {
-        // SDK hosts (Nest/Desktop) own their server naming and may reuse
-        // built-in names — skip reserved-name checks for type:'sdk'.
-        const nonSdkConfigNames = Object.entries(allConfigs).filter(([, config]) => config.type !== 'sdk').map(([name]) => name);
-        let reservedNameError: string | null = null;
-        if (nonSdkConfigNames.some(isClaudeInChromeMCPServer)) {
-          reservedNameError = `Invalid MCP configuration: "${CLAUDE_IN_CHROME_MCP_SERVER_NAME}" is a reserved MCP name.`;
-        } else if (feature('CHICAGO_MCP')) {
-          const {
-            isComputerUseMCPServer,
-            COMPUTER_USE_MCP_SERVER_NAME
-          } = await import('src/utils/computerUse/common.js');
-          if (nonSdkConfigNames.some(isComputerUseMCPServer)) {
-            reservedNameError = `Invalid MCP configuration: "${COMPUTER_USE_MCP_SERVER_NAME}" is a reserved MCP name.`;
-          }
-        }
-        if (reservedNameError) {
-          // stderr+exit(1) — a throw here becomes a silent unhandled
-          // rejection in stream-json mode (void main() in cli.tsx).
-          process.stderr.write(`Error: ${reservedNameError}\n`);
-          process.exit(1);
-        }
-
-        // Add dynamic scope to all configs. type:'sdk' entries pass through
-        // unchanged — they're extracted into sdkMcpConfigs downstream and
-        // passed to print.ts. The Python SDK relies on this path (it doesn't
-        // send sdkMcpServers in the initialize message). Dropping them here
-        // broke Coworker (inc-5122). The policy filter below already exempts
-        // type:'sdk', and the entries are inert without an SDK transport on
-        // stdin, so there's no bypass risk from letting them through.
-        const scopedConfigs = mapValues(allConfigs, config => ({
-          ...config,
-          scope: 'dynamic' as const
-        }));
-
-        // Enforce managed policy (allowedMcpServers / deniedMcpServers) on
-        // --mcp-config servers. Without this, the CLI flag bypasses the
-        // enterprise allowlist that user/project/local configs go through in
-        // getClaudeCodeMcpConfigs — callers spread dynamicMcpConfig back on
-        // top of filtered results. Filter here at the source so all
-        // downstream consumers see the policy-filtered set.
-        const {
-          allowed,
-          blocked
-        } = filterMcpServersByPolicy(scopedConfigs);
-        if (blocked.length > 0) {
-          process.stderr.write(`Warning: MCP ${plural(blocked.length, 'server')} blocked by enterprise policy: ${blocked.join(', ')}\n`);
-        }
+      } else if (result.status === 'reserved-name-error') {
+        // stderr+exit(1) — a throw here becomes a silent unhandled rejection
+        // in stream-json mode (void main() in cli.tsx).
+        process.stderr.write(`Error: ${result.error}\n`);
+        process.exit(1);
+      } else {
+        const warning = formatBlockedDynamicMcpServersWarning(result.blocked);
+        if (warning) process.stderr.write(warning);
         dynamicMcpConfig = {
           ...dynamicMcpConfig,
-          ...allowed
+          ...result.configs
         };
       }
     }

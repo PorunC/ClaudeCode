@@ -193,6 +193,7 @@ import {
 } from '../domain/conversation/messageText.js'
 import { collectAttachmentMessagesForTurn } from '../bootstrap/attachmentMessageCollection.js'
 import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
+import { tryGetPDFReference as tryGetPDFReferenceInfrastructure } from '../infrastructure/filesystem/pdfReferenceAttachment.js'
 import {
   hasToolResultContent,
   isHumanTurn,
@@ -252,8 +253,6 @@ import {
 import { jsonStringify } from './slowOperations.js'
 import { isPDFExtension } from './pdfUtils.js'
 import { getLocalISODate } from '../constants/common.js'
-import { getPDFPageCount } from './pdf.js'
-import { PDF_AT_MENTION_INLINE_THRESHOLD } from '../constants/apiLimits.js'
 import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import { findRelevantMemories } from '../memdir/findRelevantMemories.js'
 import { memoryAge, memoryFreshnessText } from '../memdir/memoryAge.js'
@@ -345,6 +344,10 @@ export type PDFReferenceAttachment = {
   /** Path relative to CWD at creation time, for stable display */
   displayPath: string
 }
+
+export const tryGetPDFReference: (
+  filename: string,
+) => Promise<PDFReferenceAttachment | null> = tryGetPDFReferenceInfrastructure
 
 export type AlreadyReadFileAttachment = {
   type: 'already_read_file'
@@ -2802,53 +2805,9 @@ export async function* getAttachmentMessages(
 }
 
 /**
- * Generates a file attachment by reading a file with proper validation and truncation.
- * This is the core file reading logic shared between @-mentioned files and post-compact restoration.
- *
- * @param filename The absolute path to the file to read
- * @param toolUseContext The tool use context for calling FileReadTool
- * @param options Optional configuration for file reading
- * @returns A new_file attachment or null if the file couldn't be read
+ * Generates a file attachment by reading a file with validation and truncation.
+ * This is shared by @-mentioned files and post-compact restoration.
  */
-/**
- * Check if a PDF file should be represented as a lightweight reference
- * instead of being inlined. Returns a PDFReferenceAttachment for large PDFs
- * (more than PDF_AT_MENTION_INLINE_THRESHOLD pages), or null otherwise.
- */
-export async function tryGetPDFReference(
-  filename: string,
-): Promise<PDFReferenceAttachment | null> {
-  const ext = parse(filename).ext.toLowerCase()
-  if (!isPDFExtension(ext)) {
-    return null
-  }
-  try {
-    const [stats, pageCount] = await Promise.all([
-      getFsImplementation().stat(filename),
-      getPDFPageCount(filename),
-    ])
-    // Use page count if available, otherwise fall back to size heuristic (~100KB per page)
-    const effectivePageCount = pageCount ?? Math.ceil(stats.size / (100 * 1024))
-    if (effectivePageCount > PDF_AT_MENTION_INLINE_THRESHOLD) {
-      logEvent('tengu_pdf_reference_attachment', {
-        pageCount: effectivePageCount,
-        fileSize: stats.size,
-        hadPdfinfo: pageCount !== null,
-      } as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS)
-      return {
-        type: 'pdf_reference',
-        filename,
-        pageCount: effectivePageCount,
-        fileSize: stats.size,
-        displayPath: relative(getCwd(), filename),
-      }
-    }
-  } catch {
-    // If we can't stat the file, return null to proceed with normal reading
-  }
-  return null
-}
-
 export async function generateFileAttachment(
   filename: string,
   toolUseContext: ToolUseContext,

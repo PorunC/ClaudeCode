@@ -364,6 +364,10 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
     'filterDuplicateMemoryAttachments',
     'bootstrap/memoryAttachmentDeduplication.ts',
   ],
+  [
+    'tryGetPDFReference',
+    'infrastructure/filesystem/pdfReferenceAttachment.ts',
+  ],
   ['extractAgentMentions', 'domain/conversation/mentions.ts'],
   ['extractAtMentionedFiles', 'domain/conversation/mentions.ts'],
   ['extractMcpResourceMentions', 'domain/conversation/mentions.ts'],

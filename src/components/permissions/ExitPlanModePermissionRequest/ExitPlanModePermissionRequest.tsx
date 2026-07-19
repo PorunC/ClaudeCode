@@ -4,20 +4,15 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useNotifications } from 'src/context/notifications.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from 'src/services/analytics/index.js';
 import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStateHooks.js';
-import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
-import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
 import { respondToEmptyPlanApproval } from '../../../bootstrap/emptyPlanApproval.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
 import { editPlanExternally } from '../../../bootstrap/planExternalEditor.js';
 import { loadInitialPlanApprovalContent, loadPlanApprovalView } from '../../../bootstrap/planApprovalLoading.js';
 import { cancelPlanApproval } from '../../../bootstrap/planApprovalCancellation.js';
-import { exitPlanAutoMode } from '../../../bootstrap/planAutoModeExit.js';
 import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
-import { rejectPlan } from '../../../bootstrap/planRejection.js';
-import { acceptStandardPlan } from '../../../bootstrap/standardPlanAcceptance.js';
+import { routePlanResponse as runPlanResponse } from '../../../bootstrap/planResponseRouting.js';
 import { getSdkBetas } from '../../../bootstrap/state.js';
-import { refinePlanWithUltraplan } from '../../../bootstrap/ultraplanRefinement.js';
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
 import { Box, Text } from '../../../ink.js';
 import type { AppState } from '../../../state/AppStateStore.js';
@@ -196,117 +191,41 @@ export function ExitPlanModePermissionRequest({
     }
   };
   async function handleResponse(value: ResponseValue): Promise<void> {
-    const trimmedFeedback = planFeedback.trim();
-    const acceptFeedback = trimmedFeedback || undefined;
-
-    // Ultraplan: reject locally, teleport the plan to CCR as a seed draft.
-    // Dialog dismisses immediately so the query loop unblocks; the teleport
-    // runs detached and its launch message lands via the command queue.
-    if (value === 'ultraplan') {
-      refinePlanWithUltraplan({
-        plan: currentPlan,
-        planStructureVariant,
-        getAppState: store.getState,
-        setAppState: store.setState,
-        onDone,
-        onReject,
-        rejectToolUse: message => toolUseConfirm.onReject(message)
-      });
-      return;
-    }
-
-    // V1: pass plan in input. V2: plan is on disk, but if the user edited it
-    // via Ctrl+G we pass it through so the tool echoes the edit in tool_result
-    // (otherwise the model never sees the user's changes).
-    const updatedInput = isV2 && !planEditedLocally ? {} : {
-      plan: currentPlan
-    };
-
-    // If auto was active during plan (from auto mode or opt-in) and NOT going
-    // to auto, deactivate auto + restore permissions + fire exit attachment.
-    exitPlanAutoMode({
-      outcome: value,
-      updateToolPermissionContext: update => setAppState(prev => ({
-        ...prev,
-        toolPermissionContext: update(prev.toolPermissionContext)
-      }))
-    });
-
-    // Clear-context options: set pending plan implementation and reject the dialog
-    // The REPL will handle context clear and trigger a fresh query
-    // Keep-context options skip this block and go through the normal flow below
-    const isResumeAutoOption = feature('TRANSCRIPT_CLASSIFIER') ? value === 'yes-resume-auto-mode' : false;
-    const isKeepContextOption = value === 'yes-accept-edits-keep-context' || value === 'yes-default-keep-context' || isResumeAutoOption;
-    if (value !== 'no') {
-      autoNameSessionFromPlan(currentPlan, setAppState, !isKeepContextOption);
-    }
-    if (value !== 'no' && !isKeepContextOption) {
-      acceptPlanWithClearContext({
-        outcome: value,
-        plan: currentPlan,
-        feedback: acceptFeedback,
-        planStructureVariant,
-        allowedPrompts,
-        setPendingInitialMessage: initialMessage => setAppState(prev => ({
-          ...prev,
-          initialMessage
-        })),
-        onDone,
-        onReject,
-        rejectToolUse: () => toolUseConfirm.onReject()
-      });
-      return;
-    }
-
-    const handledCurrentContext = acceptPlanWithCurrentContext({
+    return runPlanResponse({
       outcome: value,
       plan: currentPlan,
-      feedback: acceptFeedback,
+      feedback: planFeedback,
       planStructureVariant,
+      fileBacked: isV2,
+      planEditedLocally,
       allowedPrompts,
       bypassPermissionsAvailable: toolPermissionContext.isBypassPermissionsModeAvailable,
-      toolInput: updatedInput,
+      images: imageAttachments,
+      getAppState: store.getState,
+      setAppState: store.setState,
       updateToolPermissionContext: update => setAppState(prev => ({
         ...prev,
         toolPermissionContext: update(prev.toolPermissionContext)
       })),
-      onDone,
-      allowToolUse: (input, permissionUpdates, feedback) => toolUseConfirm.onAllow(input, permissionUpdates, feedback)
+      setPendingInitialMessage: initialMessage => setAppState(prev => ({
+        ...prev,
+        initialMessage
+      })),
+      setDisplayedSessionName: name => setAppState(prev => {
+        if (prev.standaloneAgentContext?.name === name) return prev;
+        return {
+          ...prev,
+          standaloneAgentContext: {
+            ...prev.standaloneAgentContext,
+            name
+          }
+        };
+      }),
+      onDone: () => onDone(),
+      onReject: () => onReject(),
+      allowToolUse: (input, permissionUpdates, feedback) => toolUseConfirm.onAllow(input, permissionUpdates, feedback),
+      rejectToolUse: (feedback, imageBlocks) => toolUseConfirm.onReject(feedback, imageBlocks)
     });
-    if (handledCurrentContext) {
-      return;
-    }
-
-    const handledStandard = acceptStandardPlan({
-      outcome: value,
-      plan: currentPlan,
-      feedback: acceptFeedback,
-      planStructureVariant,
-      allowedPrompts,
-      toolInput: updatedInput,
-      onDone,
-      allowToolUse: (input, permissionUpdates, feedback) => toolUseConfirm.onAllow(input, permissionUpdates, feedback)
-    });
-    if (handledStandard) {
-      return;
-    }
-
-    // Handle 'no' - stay in plan mode
-    if (value === 'no') {
-      await rejectPlan({
-        plan: currentPlan,
-        feedback: planFeedback,
-        planStructureVariant,
-        images: imageAttachments.map(image => ({
-          content: image.content,
-          mediaType: image.mediaType
-        })),
-        onDone,
-        onReject,
-        rejectToolUse: (feedback, imageBlocks) => toolUseConfirm.onReject(feedback, imageBlocks)
-      });
-      return;
-    }
   }
   const editor = getExternalEditor();
   const editorName = editor ? toIDEDisplayName(editor) : null;

@@ -248,13 +248,13 @@ import {
   checkResponseForCacheBreak,
   recordPromptState,
 } from '../../bootstrap/promptCacheBreakDetection.js'
+import { withRetry } from '../../bootstrap/apiRetry.js'
 import {
   CannotRetryError,
   FallbackTriggeredError,
-  is529Error,
   type RetryContext,
-  withRetry,
-} from './withRetry.js'
+} from '../../domain/api/retryPolicy.js'
+import { isApi529Error as is529Error } from '../../infrastructure/api/retryErrorInspection.js'
 import { getAPIMetadata } from '../../bootstrap/apiRequestMetadata.js'
 export { getAPIMetadata } from '../../bootstrap/apiRequestMetadata.js'
 import { getExtraBodyParams } from '../../bootstrap/apiRequestBody.js'

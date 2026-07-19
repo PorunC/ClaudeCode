@@ -71,6 +71,7 @@ import {
 } from '../bootstrap/modeReminderMessages.js'
 import { getAttachmentReminderMessages } from '../bootstrap/attachmentReminderMessages.js'
 import { getQueuedCommandMessages } from '../bootstrap/queuedCommandMessages.js'
+import { getMcpResourceMessages } from '../bootstrap/mcpResourceMessages.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
@@ -258,7 +259,6 @@ export {
 import { normalizeToolInputForAPI } from '../infrastructure/tools/toolInputNormalization.js'
 import { logAntError } from './debug.js'
 import { stripIdeContextTags } from './displayTags.js'
-import { logMCPDebug } from './log.js'
 import { isTodoV2Enabled } from './tasks.js'
 import { extractTag } from '../shared/text/extractTag.js'
 export { extractTag } from '../shared/text/extractTag.js'
@@ -911,75 +911,8 @@ Read the team config to discover your teammates' names. Check the task list peri
     case 'auto_mode_exit':
     case 'critical_system_reminder':
       return getAttachmentReminderMessages(attachment)
-    case 'mcp_resource': {
-      // Format the resource content similar to how file attachments work
-      const content = attachment.content
-      if (!content || !content.contents || content.contents.length === 0) {
-        return wrapMessagesInSystemReminder([
-          createUserMessage({
-            content: `<mcp-resource server="${attachment.server}" uri="${attachment.uri}">(No content)</mcp-resource>`,
-            isMeta: true,
-          }),
-        ])
-      }
-
-      // Transform each content item using the MCP transform function
-      const transformedBlocks: ContentBlockParam[] = []
-
-      // Handle the resource contents - only process text content
-      for (const item of content.contents) {
-        if (item && typeof item === 'object') {
-          if ('text' in item && typeof item.text === 'string') {
-            transformedBlocks.push(
-              {
-                type: 'text',
-                text: 'Full contents of resource:',
-              },
-              {
-                type: 'text',
-                text: item.text,
-              },
-              {
-                type: 'text',
-                text: 'Do NOT read this resource again unless you think it may have changed, since you already have the full contents.',
-              },
-            )
-          } else if ('blob' in item) {
-            // Skip binary content including images
-            const mimeType =
-              'mimeType' in item
-                ? String(item.mimeType)
-                : 'application/octet-stream'
-            transformedBlocks.push({
-              type: 'text',
-              text: `[Binary content: ${mimeType}]`,
-            })
-          }
-        }
-      }
-
-      // If we have any content blocks, return them as a message
-      if (transformedBlocks.length > 0) {
-        return wrapMessagesInSystemReminder([
-          createUserMessage({
-            content: transformedBlocks,
-            isMeta: true,
-          }),
-        ])
-      } else {
-        logMCPDebug(
-          attachment.server,
-          `No displayable content found in MCP resource ${attachment.uri}.`,
-        )
-        // Fallback if no content could be transformed
-        return wrapMessagesInSystemReminder([
-          createUserMessage({
-            content: `<mcp-resource server="${attachment.server}" uri="${attachment.uri}">(No displayable content)</mcp-resource>`,
-            isMeta: true,
-          }),
-        ])
-      }
-    }
+    case 'mcp_resource':
+      return getMcpResourceMessages(attachment)
     case 'agent_mention':
     case 'task_status':
       return getAttachmentReminderMessages(attachment)

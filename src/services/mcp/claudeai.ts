@@ -6,12 +6,15 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { getClaudeAIOAuthTokens } from 'src/utils/auth.js'
-import { getGlobalConfig, saveGlobalConfig } from 'src/utils/config.js'
 import { logForDebugging } from 'src/utils/debug.js'
 import { isEnvDefinedFalsy } from 'src/utils/envUtils.js'
-import { clearMcpAuthCache } from './client.js'
+import { clearMcpAuthCache } from '../../infrastructure/mcp/authCache.js'
 import { normalizeNameForMCP } from './normalization.js'
 import type { ScopedMcpServerConfig } from './types.js'
+export {
+  hasClaudeAiMcpEverConnected,
+  markClaudeAiMcpConnected,
+} from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
 
 type ClaudeAIMcpServer = {
   type: 'mcp_server'
@@ -141,24 +144,4 @@ export function clearClaudeAIMcpConfigsCache(): void {
   fetchClaudeAIMcpConfigsIfEligible.cache.clear?.()
   // Also clear the auth cache so freshly-authorized servers get re-connected
   clearMcpAuthCache()
-}
-
-/**
- * Record that a claude.ai connector successfully connected. Idempotent.
- *
- * Gates the "N connectors unavailable/need auth" startup notifications: a
- * connector that was working yesterday and is now failed is a state change
- * worth surfacing; an org-configured connector that's been needs-auth since
- * it showed up is one the user has demonstrably ignored.
- */
-export function markClaudeAiMcpConnected(name: string): void {
-  saveGlobalConfig(current => {
-    const seen = current.claudeAiMcpEverConnected ?? []
-    if (seen.includes(name)) return current
-    return { ...current, claudeAiMcpEverConnected: [...seen, name] }
-  })
-}
-
-export function hasClaudeAiMcpEverConnected(name: string): boolean {
-  return (getGlobalConfig().claudeAiMcpEverConnected ?? []).includes(name)
 }

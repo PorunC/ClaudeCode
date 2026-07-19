@@ -1,10 +1,8 @@
 import reject from 'lodash-es/reject.js'
 import { z } from 'zod/v4'
+import { clearMcpAuthCache } from '../../infrastructure/mcp/authCache.js'
 import { performMCPOAuthFlow } from '../../services/mcp/auth.js'
-import {
-  clearMcpAuthCache,
-  reconnectMcpServerImpl,
-} from '../../services/mcp/client.js'
+import { reconnectMcpServerImpl } from '../../services/mcp/client.js'
 import {
   buildMcpToolName,
   getMcpPrefix,

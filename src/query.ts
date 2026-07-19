@@ -99,8 +99,10 @@ import { runTools } from './infrastructure/tools/toolOrchestration.js'
 import { applyToolResultBudget } from './utils/toolResultStorage.js'
 import { recordContentReplacement } from './utils/sessionStorage.js'
 import { buildQueryConfig } from './query/config.js'
-import { productionDeps } from './query/deps.js'
-import type { QueryDeps } from './application/ports/queryDeps.js'
+import {
+  resolveQueryDeps,
+  type QueryDeps,
+} from './application/ports/queryDeps.js'
 import type { QueryConfig } from './application/ports/queryConfig.js'
 import {
   advanceQueryState,
@@ -125,6 +127,16 @@ const snipModule = feature('HISTORY_SNIP')
 const taskSummaryModule = feature('BG_SESSIONS')
   ? (require('./utils/taskSummary.js') as typeof import('./utils/taskSummary.js'))
   : null
+
+type ProductionQueryDepsModule = {
+  productionDeps(): QueryDeps
+}
+
+function loadProductionQueryDeps(): QueryDeps {
+  return (
+    require('./query/deps.js') as ProductionQueryDepsModule
+  ).productionDeps()
+}
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 function* yieldMissingToolResultBlocks(
@@ -237,7 +249,8 @@ export async function* query(
   Terminal
 > {
   const consumedCommandUuids: string[] = []
-  const terminal = yield* queryLoop(params, consumedCommandUuids)
+  const deps = resolveQueryDeps(params.deps, loadProductionQueryDeps)
+  const terminal = yield* queryLoop(params, deps, consumedCommandUuids)
   // Only reached if queryLoop returned normally. Skipped on throw (error
   // propagates through yield*) and on .return() (Return completion closes
   // both generators). This gives the same asymmetric started-without-completed
@@ -250,6 +263,7 @@ export async function* query(
 
 async function* queryLoop(
   params: QueryParams,
+  deps: QueryDeps,
   consumedCommandUuids: string[],
 ): AsyncGenerator<
   | StreamEvent
@@ -270,7 +284,6 @@ async function* queryLoop(
     maxTurns,
     skipCacheWrite,
   } = params
-  const deps = params.deps ?? productionDeps()
 
   // Mutable cross-iteration state. The loop body destructures this at the top
   // of each iteration so reads stay bare-name (`messages`, `toolUseContext`).

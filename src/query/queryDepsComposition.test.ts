@@ -1,12 +1,42 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
-import type { StopHookCall } from '../application/ports/queryDeps.js'
+import {
+  resolveQueryDeps,
+  type QueryDeps,
+  type StopHookCall,
+} from '../application/ports/queryDeps.js'
 import {
   createLazyStopHookHandler,
   productionDeps,
 } from './deps.js'
 
 describe('query dependency composition', () => {
+  test('uses injected dependencies without loading production composition', () => {
+    const injected = {} as QueryDeps
+    let productionLoads = 0
+
+    const result = resolveQueryDeps(injected, () => {
+      productionLoads += 1
+      return {} as QueryDeps
+    })
+
+    expect(result).toBe(injected)
+    expect(productionLoads).toBe(0)
+  })
+
+  test('loads production composition when dependencies are not injected', () => {
+    const production = {} as QueryDeps
+    let productionLoads = 0
+
+    const result = resolveQueryDeps(undefined, () => {
+      productionLoads += 1
+      return production
+    })
+
+    expect(result).toBe(production)
+    expect(productionLoads).toBe(1)
+  })
+
   test('loads and delegates stop hooks only when the query consumes them', async () => {
     const args: Parameters<StopHookCall> = [
       ['message'],
@@ -68,6 +98,20 @@ describe('query dependency composition', () => {
           imported.path === './query/stopHooks.js',
       ),
     ).toBe(false)
+    expect(
+      queryImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === './query/deps.js',
+      ),
+    ).toBe(false)
+    expect(
+      queryImports.some(
+        imported =>
+          imported.kind === 'require-call' &&
+          imported.path === './query/deps.js',
+      ),
+    ).toBe(true)
 
     const depsSource = readFileSync(new URL('./deps.ts', import.meta.url), 'utf8')
     const depsImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(

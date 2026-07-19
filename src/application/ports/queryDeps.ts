@@ -139,3 +139,10 @@ export type QueryDeps = {
   mcpElicitationHooks: McpElicitationHookRuntime<any, any>
   uuid: () => string
 }
+
+export function resolveQueryDeps(
+  injected: QueryDeps | undefined,
+  loadProduction: () => QueryDeps,
+): QueryDeps {
+  return injected ?? loadProduction()
+}

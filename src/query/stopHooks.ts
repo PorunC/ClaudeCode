@@ -1,4 +1,5 @@
 import { feature } from 'bun:bundle'
+import type { StopHookResult } from '../application/ports/queryDeps.js'
 import { getShortcutDisplay } from '../keybindings/shortcutFormat.js'
 import { isExtractModeActive } from '../memdir/paths.js'
 import {
@@ -57,11 +58,6 @@ import {
   saveCacheSafeParams,
 } from '../utils/forkedAgent.js'
 
-type StopHookResult = {
-  blockingErrors: Message[]
-  preventContinuation: boolean
-}
-
 export async function* handleStopHooks(
   messagesForQuery: Message[],
   assistantMessages: AssistantMessage[],
@@ -77,7 +73,7 @@ export async function* handleStopHooks(
   | Message
   | TombstoneMessage
   | ToolUseSummaryMessage,
-  StopHookResult
+  StopHookResult<Message>
 > {
   const hookStartTime = Date.now()
 

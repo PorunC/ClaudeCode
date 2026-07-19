@@ -92,6 +92,29 @@ export type AutoCompactCall = (
   snipTokensFreed?: number,
 ) => Promise<AutoCompactResult>
 
+export type StopHookResult<MessageType = any> = {
+  blockingErrors: MessageType[]
+  preventContinuation: boolean
+}
+
+export type StopHookCall<
+  MessageType = any,
+  AssistantMessageType = any,
+  SystemPromptType = any,
+  ToolUseContextType = any,
+  QuerySourceType = any,
+  EventType = any,
+> = (
+  messagesForQuery: MessageType[],
+  assistantMessages: AssistantMessageType[],
+  systemPrompt: SystemPromptType,
+  userContext: { [k: string]: string },
+  systemContext: { [k: string]: string },
+  toolUseContext: ToolUseContextType,
+  querySource: QuerySourceType,
+  stopHookActive?: boolean,
+) => AsyncGenerator<EventType, StopHookResult<MessageType>>
+
 export type McpElicitationHookRuntime<Request, Result> = {
   runElicitationHooks(
     serverName: string,
@@ -112,6 +135,7 @@ export type QueryDeps = {
   callModel: QueryModelCall
   microcompact: MicrocompactCall
   autocompact: AutoCompactCall
+  handleStopHooks: StopHookCall
   mcpElicitationHooks: McpElicitationHookRuntime<any, any>
   uuid: () => string
 }

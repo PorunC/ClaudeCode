@@ -98,7 +98,6 @@ import { queryCheckpoint } from './utils/queryProfiler.js'
 import { runTools } from './infrastructure/tools/toolOrchestration.js'
 import { applyToolResultBudget } from './utils/toolResultStorage.js'
 import { recordContentReplacement } from './utils/sessionStorage.js'
-import { handleStopHooks } from './query/stopHooks.js'
 import { buildQueryConfig } from './query/config.js'
 import { productionDeps } from './query/deps.js'
 import type { QueryDeps } from './application/ports/queryDeps.js'
@@ -1265,7 +1264,7 @@ async function* queryLoop(
         return { reason: 'completed' }
       }
 
-      const stopHookResult = yield* handleStopHooks(
+      const stopHookResult = yield* deps.handleStopHooks(
         messagesForQuery,
         assistantMessages,
         systemPrompt,

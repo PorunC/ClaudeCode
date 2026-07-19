@@ -191,6 +191,7 @@ import {
   extractTextContent,
   getUserMessageText,
 } from '../domain/conversation/messageText.js'
+import { collectAttachmentMessagesForTurn } from '../bootstrap/attachmentMessageCollection.js'
 import { createAttachmentMessage as createAttachmentMessageInfrastructure } from '../infrastructure/messages/createAttachmentMessage.js'
 import {
   hasToolResultContent,
@@ -2787,29 +2788,17 @@ export async function* getAttachmentMessages(
   options?: { skipSkillDiscovery?: boolean },
 ): AsyncGenerator<AttachmentMessage, void> {
   // TODO: Compute this upstream
-  const attachments = await getAttachments(
-    input,
-    toolUseContext,
-    ideSelection,
-    queuedCommands,
-    messages,
-    querySource,
-    options,
+  yield* collectAttachmentMessagesForTurn(() =>
+    getAttachments(
+      input,
+      toolUseContext,
+      ideSelection,
+      queuedCommands,
+      messages,
+      querySource,
+      options,
+    ),
   )
-
-  if (attachments.length === 0) {
-    return
-  }
-
-  logEvent('tengu_attachments', {
-    attachment_types: attachments.map(
-      _ => _.type,
-    ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  })
-
-  for (const attachment of attachments) {
-    yield createAttachmentMessage(attachment)
-  }
 }
 
 /**

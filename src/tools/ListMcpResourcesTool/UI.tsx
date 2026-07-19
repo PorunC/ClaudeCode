@@ -5,7 +5,7 @@ import { Text } from '../../ink.js';
 import type { ToolProgressData } from '../../Tool.js';
 import type { ProgressMessage } from '../../types/message.js';
 import { jsonStringify } from '../../utils/slowOperations.js';
-import type { Output } from './ListMcpResourcesTool.js';
+import type { Output } from './schema.js';
 export function renderToolUseMessage(input: Partial<{
   server?: string;
 }>): React.ReactNode {

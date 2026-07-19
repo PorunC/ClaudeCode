@@ -50,10 +50,10 @@ import {
   type ToolCallProgress,
   toolMatchesName,
 } from '../../Tool.js'
-import { ListMcpResourcesTool } from '../../tools/ListMcpResourcesTool/ListMcpResourcesTool.js'
+import { createListMcpResourcesTool } from '../../tools/ListMcpResourcesTool/implementation.js'
 import { type MCPProgress, MCPTool } from '../../tools/MCPTool/MCPTool.js'
 import { createMcpAuthTool } from '../../tools/McpAuthTool/McpAuthTool.js'
-import { ReadMcpResourceTool } from '../../tools/ReadMcpResourceTool/ReadMcpResourceTool.js'
+import { createReadMcpResourceTool } from '../../tools/ReadMcpResourceTool/implementation.js'
 import { createAbortController } from '../../utils/abortController.js'
 import { count } from '../../utils/array.js'
 import {
@@ -144,6 +144,14 @@ import type {
   ScopedMcpServerConfig,
   ServerResource,
 } from './types.js'
+
+export const ListMcpResourcesTool = createListMcpResourcesTool({
+  ensureConnectedClient: client => ensureConnectedClient(client),
+  fetchResourcesForClient: client => fetchResourcesForClient(client),
+})
+export const ReadMcpResourceTool = createReadMcpResourceTool({
+  ensureConnectedClient: client => ensureConnectedClient(client),
+})
 
 /**
  * Custom error class to indicate that an MCP tool call failed due to

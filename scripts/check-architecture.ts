@@ -31,6 +31,7 @@ const APP_STATE_FACADE = 'src/state/AppState.tsx'
 const APP_STATE_STORE_FACADE = 'src/state/AppStateStore.ts'
 const MESSAGE_FACADE = 'src/utils/messages.ts'
 const ADVISOR_FACADE = 'src/utils/advisor.ts'
+const IMAGE_VALIDATION_FACADE = 'src/utils/imageValidation.ts'
 const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
@@ -294,6 +295,11 @@ const ADVISOR_FACADE_EXPORT_OWNERS = new Map([
   ['AdvisorToolResultBlock', 'domain/conversation/advisorBlocks.ts'],
   ['isAdvisorBlock', 'domain/conversation/advisorBlocks.ts'],
 ])
+const IMAGE_VALIDATION_FACADE_EXPORT_OWNERS = new Map([
+  ['ImageSizeError', 'infrastructure/messages/imageValidation.ts'],
+  ['OversizedImage', 'infrastructure/messages/imageValidation.ts'],
+  ['validateImagesForAPI', 'infrastructure/messages/imageValidation.ts'],
+])
 const TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS = new Map([
   ['TOOL_SEARCH_TOOL_NAME', 'tools/ToolSearchTool/constants.ts'],
 ])
@@ -398,6 +404,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
   [MESSAGE_FACADE, MESSAGE_FACADE_EXPORT_OWNERS],
   [ADVISOR_FACADE, ADVISOR_FACADE_EXPORT_OWNERS],
+  [IMAGE_VALIDATION_FACADE, IMAGE_VALIDATION_FACADE_EXPORT_OWNERS],
   [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],

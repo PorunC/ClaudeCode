@@ -69,6 +69,7 @@ import {
   getPdfTooLargeErrorMessage,
   getRequestTooLargeErrorMessage,
 } from '../services/api/errors.js'
+import { messageNormalizationRuntime } from '../bootstrap/messageNormalizationRuntime.js'
 import type { AnyObject } from '../Tool.js'
 import { isConnectorTextBlock } from '../types/connectorText.js'
 import type {
@@ -259,7 +260,6 @@ import { logAntError, logForDebugging } from './debug.js'
 import { stripIdeContextTags } from './displayTags.js'
 import { hasEmbeddedSearchTools } from './embeddedTools.js'
 import { formatFileSize } from './format.js'
-import { validateImagesForAPI } from './imageValidation.js'
 import { safeParseJSON } from './json.js'
 import { logError, logMCPDebug } from './log.js'
 import { normalizeLegacyToolName } from './permissions/permissionRuleParser.js'
@@ -763,9 +763,7 @@ export function normalizeMessagesForAPI(
           // that gets relocated, so skipping it saves a scan. When gate is
           // off, this is the fallback (same as pre-#21049 main).
           if (
-            !checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
-              'tengu_toolref_defer_j8m',
-            )
+            !messageNormalizationRuntime.isToolReferenceDeferralEnabled()
           ) {
             const contentAfterStrip = normalizedMessage.message.content
             if (
@@ -876,11 +874,10 @@ export function normalizeMessagesForAPI(
           const rawAttachmentMessage = normalizeAttachmentForAPI(
             message.attachment,
           )
-          const attachmentMessage = checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
-            'tengu_chair_sermon',
-          )
-            ? rawAttachmentMessage.map(ensureSystemReminderWrap)
-            : rawAttachmentMessage
+          const attachmentMessage =
+            messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
+              ? rawAttachmentMessage.map(ensureSystemReminderWrap)
+              : rawAttachmentMessage
 
           // If the last message is also a user message, merge them
           const lastMessage = last(result)
@@ -904,11 +901,10 @@ export function normalizeMessagesForAPI(
   // Runs after merge (siblings are in place) and before ID tagging (so
   // tags reflect final positions). When gate is OFF, this is a noop and
   // the TOOL_REFERENCE_TURN_BOUNDARY injection above serves as fallback.
-  const relocated = checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
-    'tengu_toolref_defer_j8m',
-  )
-    ? relocateToolReferenceSiblings(result)
-    : result
+  const relocated =
+    messageNormalizationRuntime.isToolReferenceDeferralEnabled()
+      ? relocateToolReferenceSiblings(result)
+      : result
 
   // Filter orphaned thinking-only assistant messages (likely introduced by
   // compaction slicing away intervening messages between a failed streaming
@@ -937,11 +933,10 @@ export function normalizeMessagesForAPI(
   // Gated together: the merge exists solely to feed the smoosh; running it
   // ungated changes VCR fixture hashes for @-mention scenarios (adjacent
   // [prompt, attachment] users) without any benefit when the smoosh is off.
-  const smooshed = checkStatsigFeatureGate_CACHED_MAY_BE_STALE(
-    'tengu_chair_sermon',
-  )
-    ? smooshSystemReminderSiblings(mergeAdjacentUserMessages(withNonEmpty))
-    : withNonEmpty
+  const smooshed =
+    messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
+      ? smooshSystemReminderSiblings(mergeAdjacentUserMessages(withNonEmpty))
+      : withNonEmpty
 
   // Unconditional — catches transcripts persisted before smooshIntoToolResult
   // learned to filter on is_error. Without this a resumed session with an
@@ -954,23 +949,18 @@ export function normalizeMessagesForAPI(
   // VCR fixture lookup. Gate must match SnipTool.isEnabled() — don't
   // inject [id:] tags when the tool isn't available (confuses the model
   // and wastes tokens on every non-meta user message for every ant).
-  if (feature('HISTORY_SNIP') && process.env.NODE_ENV !== 'test') {
-    const { isSnipRuntimeEnabled } =
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require('../services/compact/snipCompact.js') as typeof import('../services/compact/snipCompact.js')
-    if (isSnipRuntimeEnabled()) {
-      for (let i = 0; i < sanitized.length; i++) {
-        if (sanitized[i]!.type === 'user') {
-          sanitized[i] = appendMessageTagToUserMessage(
-            sanitized[i] as UserMessage,
-          )
-        }
+  if (messageNormalizationRuntime.shouldAppendMessageIds()) {
+    for (let i = 0; i < sanitized.length; i++) {
+      if (sanitized[i]!.type === 'user') {
+        sanitized[i] = appendMessageTagToUserMessage(
+          sanitized[i] as UserMessage,
+        )
       }
     }
   }
 
   // Validate all images are within API size limits before sending
-  validateImagesForAPI(sanitized)
+  messageNormalizationRuntime.validateImages(sanitized)
 
   return sanitized
 }

@@ -50,7 +50,7 @@ import {
 import { isEnvTruthy } from '../../utils/envUtils.js'
 import { formatFileSize } from '../../utils/format.js'
 import { ImageResizeError } from '../../utils/imageResizer.js'
-import { ImageSizeError } from '../../utils/imageValidation.js'
+import { ImageSizeError } from '../../infrastructure/messages/imageValidation.js'
 import {
   type ClaudeAILimits,
   type OverageDisabledReason,

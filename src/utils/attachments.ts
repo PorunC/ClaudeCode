@@ -18,7 +18,7 @@ import {
 import { FileTooLargeError, readFileInRange } from './readFileInRange.js'
 import { expandPath } from './path.js'
 import { countCharInString } from './stringUtils.js'
-import { count, uniq } from './array.js'
+import { count } from './array.js'
 import { getFsImplementation } from './fsOperations.js'
 import { readdir, stat } from 'fs/promises'
 import type { IDESelection } from '../hooks/useIdeSelection.js'
@@ -195,6 +195,18 @@ import {
   isHumanTurn,
   isThinkingMessage,
 } from '../domain/conversation/messageRules.js'
+import {
+  extractAgentMentions,
+  extractAtMentionedFiles,
+  extractMcpResourceMentions,
+  parseAtMentionedFileLines,
+} from '../domain/conversation/mentions.js'
+export {
+  extractAgentMentions,
+  extractAtMentionedFiles,
+  extractMcpResourceMentions,
+  parseAtMentionedFileLines,
+} from '../domain/conversation/mentions.js'
 import { isEnvTruthy, getClaudeConfigHomeDir } from './envUtils.js'
 import { feature } from 'bun:bundle'
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -2792,103 +2804,6 @@ function getMcpSkillCommandsForContext(
 // getSkillDiscoveryAttachment moved to skillSearch/prefetch.ts as
 // getTurnZeroSkillDiscovery — keeps the 'skill_discovery' string literal inside
 // a feature-gated module so it doesn't leak into external builds.
-
-export function extractAtMentionedFiles(content: string): string[] {
-  // Extract filenames mentioned with @ symbol, including line range syntax: @file.txt#L10-20
-  // Also supports quoted paths for files with spaces: @"my/file with spaces.txt"
-  // Example: "foo bar @baz moo" would extract "baz"
-  // Example: 'check @"my file.txt" please' would extract "my file.txt"
-
-  // Two patterns: quoted paths and regular paths
-  const quotedAtMentionRegex = /(^|\s)@"([^"]+)"/g
-  const regularAtMentionRegex = /(^|\s)@([^\s]+)\b/g
-
-  const quotedMatches: string[] = []
-  const regularMatches: string[] = []
-
-  // Extract quoted mentions first (skip agent mentions like @"code-reviewer (agent)")
-  let match
-  while ((match = quotedAtMentionRegex.exec(content)) !== null) {
-    if (match[2] && !match[2].endsWith(' (agent)')) {
-      quotedMatches.push(match[2]) // The content inside quotes
-    }
-  }
-
-  // Extract regular mentions
-  const regularMatchArray = content.match(regularAtMentionRegex) || []
-  regularMatchArray.forEach(match => {
-    const filename = match.slice(match.indexOf('@') + 1)
-    // Don't include if it starts with a quote (already handled as quoted)
-    if (!filename.startsWith('"')) {
-      regularMatches.push(filename)
-    }
-  })
-
-  // Combine and deduplicate
-  return uniq([...quotedMatches, ...regularMatches])
-}
-
-export function extractMcpResourceMentions(content: string): string[] {
-  // Extract MCP resources mentioned with @ symbol in format @server:uri
-  // Example: "@server1:resource/path" would extract "server1:resource/path"
-  const atMentionRegex = /(^|\s)@([^\s]+:[^\s]+)\b/g
-  const matches = content.match(atMentionRegex) || []
-
-  // Remove the prefix (everything before @) from each match
-  return uniq(matches.map(match => match.slice(match.indexOf('@') + 1)))
-}
-
-export function extractAgentMentions(content: string): string[] {
-  // Extract agent mentions in two formats:
-  // 1. @agent-<agent-type> (legacy/manual typing)
-  //    Example: "@agent-code-elegance-refiner" → "agent-code-elegance-refiner"
-  // 2. @"<agent-type> (agent)" (from autocomplete selection)
-  //    Example: '@"code-reviewer (agent)"' → "code-reviewer"
-  // Supports colons, dots, and at-signs for plugin-scoped agents like "@agent-asana:project-status-updater"
-  const results: string[] = []
-
-  // Match quoted format: @"<type> (agent)"
-  const quotedAgentRegex = /(^|\s)@"([\w:.@-]+) \(agent\)"/g
-  let match
-  while ((match = quotedAgentRegex.exec(content)) !== null) {
-    if (match[2]) {
-      results.push(match[2])
-    }
-  }
-
-  // Match unquoted format: @agent-<type>
-  const unquotedAgentRegex = /(^|\s)@(agent-[\w:.@-]+)/g
-  const unquotedMatches = content.match(unquotedAgentRegex) || []
-  for (const m of unquotedMatches) {
-    results.push(m.slice(m.indexOf('@') + 1))
-  }
-
-  return uniq(results)
-}
-
-interface AtMentionedFileLines {
-  filename: string
-  lineStart?: number
-  lineEnd?: number
-}
-
-export function parseAtMentionedFileLines(
-  mention: string,
-): AtMentionedFileLines {
-  // Parse mentions like "file.txt#L10-20", "file.txt#heading", or just "file.txt"
-  // Supports line ranges (#L10, #L10-20) and strips non-line-range fragments (#heading)
-  const match = mention.match(/^([^#]+)(?:#L(\d+)(?:-(\d+))?)?(?:#[^#]*)?$/)
-
-  if (!match) {
-    return { filename: mention }
-  }
-
-  const [, filename, lineStartStr, lineEndStr] = match
-  const lineStart = lineStartStr ? parseInt(lineStartStr, 10) : undefined
-  const lineEnd = lineEndStr ? parseInt(lineEndStr, 10) : lineStart
-
-  return { filename: filename ?? mention, lineStart, lineEnd }
-}
 
 async function getDiagnosticAttachments(
   toolUseContext: ToolUseContext,

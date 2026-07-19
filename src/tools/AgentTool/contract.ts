@@ -1,3 +1,7 @@
+import type { Key, ReactNode } from 'react'
+import type { Tools } from '../../Tool.js'
+import type { MessageLookups } from '../../presentation/messages/messageLookups.js'
+import type { Message } from '../../types/message.js'
 import type { AgentToolProgress, ShellProgress } from '../../types/tools.js'
 import type { AgentToolResult } from './agentToolUtils.js'
 
@@ -43,3 +47,18 @@ export type RemoteLaunchedOutput = {
 }
 
 export type Progress = AgentToolProgress | ShellProgress
+
+export type AgentMessageRenderRequest = {
+  key?: Key
+  message: Message
+  lookups: MessageLookups
+  tools: Tools
+  verbose: boolean
+  inProgressToolUseIDs: Set<string>
+  style?: 'condensed'
+}
+
+/** Render a nested agent message through the Presentation host. */
+export type AgentMessageRenderer = (
+  request: AgentMessageRenderRequest,
+) => ReactNode

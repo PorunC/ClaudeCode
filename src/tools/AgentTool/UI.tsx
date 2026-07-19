@@ -9,7 +9,6 @@ import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
 import { FallbackToolUseRejectedMessage } from '../../components/FallbackToolUseRejectedMessage.js';
 import { Markdown } from '../../components/Markdown.js';
-import { Message as MessageComponent } from '../../components/Message.js';
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
@@ -27,6 +26,7 @@ import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
 import type { Theme, ThemeName } from '../../utils/theme.js';
 import type {
+  AgentMessageRenderer,
   AgentToolInputParser,
   AgentToolOutput as Output,
   Progress,
@@ -245,13 +245,15 @@ type VerboseAgentTranscriptProps = {
   progressMessages: ProgressMessage<Progress>[];
   tools: Tools;
   verbose: boolean;
+  renderMessage: AgentMessageRenderer;
 };
 function VerboseAgentTranscript(t0) {
-  const $ = _c(15);
+  const $ = _c(17);
   const {
     progressMessages,
     tools,
-    verbose
+    verbose,
+    renderMessage
   } = t0;
   let t1;
   if ($[0] !== progressMessages) {
@@ -266,36 +268,45 @@ function VerboseAgentTranscript(t0) {
     inProgressToolUseIDs
   } = t1;
   let t2;
-  if ($[2] !== agentLookups || $[3] !== inProgressToolUseIDs || $[4] !== progressMessages || $[5] !== tools || $[6] !== verbose) {
+  if ($[2] !== agentLookups || $[3] !== inProgressToolUseIDs || $[4] !== progressMessages || $[5] !== renderMessage || $[6] !== tools || $[7] !== verbose) {
     const filteredMessages = progressMessages.filter(_temp4);
     let t3;
-    if ($[8] !== agentLookups || $[9] !== inProgressToolUseIDs || $[10] !== tools || $[11] !== verbose) {
-      t3 = progressMessage => <MessageResponse key={progressMessage.uuid} height={1}><MessageComponent message={progressMessage.data.message} lookups={agentLookups} addMargin={false} tools={tools} commands={[]} verbose={verbose} inProgressToolUseIDs={inProgressToolUseIDs} progressMessagesForMessage={[]} shouldAnimate={false} shouldShowDot={false} isTranscriptMode={false} isStatic={true} /></MessageResponse>;
-      $[8] = agentLookups;
-      $[9] = inProgressToolUseIDs;
-      $[10] = tools;
-      $[11] = verbose;
-      $[12] = t3;
+    if ($[9] !== agentLookups || $[10] !== inProgressToolUseIDs || $[11] !== renderMessage || $[12] !== tools || $[13] !== verbose) {
+      t3 = progressMessage => <MessageResponse key={progressMessage.uuid} height={1}>{renderMessage({
+          key: progressMessage.uuid,
+          message: progressMessage.data.message,
+          lookups: agentLookups,
+          tools,
+          verbose,
+          inProgressToolUseIDs
+        })}</MessageResponse>;
+      $[9] = agentLookups;
+      $[10] = inProgressToolUseIDs;
+      $[11] = renderMessage;
+      $[12] = tools;
+      $[13] = verbose;
+      $[14] = t3;
     } else {
-      t3 = $[12];
+      t3 = $[14];
     }
     t2 = filteredMessages.map(t3);
     $[2] = agentLookups;
     $[3] = inProgressToolUseIDs;
     $[4] = progressMessages;
-    $[5] = tools;
-    $[6] = verbose;
-    $[7] = t2;
+    $[5] = renderMessage;
+    $[6] = tools;
+    $[7] = verbose;
+    $[8] = t2;
   } else {
-    t2 = $[7];
+    t2 = $[8];
   }
   let t3;
-  if ($[13] !== t2) {
+  if ($[15] !== t2) {
     t3 = <>{t2}</>;
-    $[13] = t2;
-    $[14] = t3;
+    $[15] = t2;
+    $[16] = t3;
   } else {
-    t3 = $[14];
+    t3 = $[16];
   }
   return t3;
 }
@@ -325,7 +336,7 @@ export function renderToolResultMessage(data: Output, progressMessagesForMessage
   verbose: boolean;
   theme: ThemeName;
   isTranscriptMode?: boolean;
-}): React.ReactNode {
+}, renderMessage: AgentMessageRenderer): React.ReactNode {
   // Remote-launched agents (ant-only) use a private output type not in the
   // public schema. Narrow via the internal discriminant.
   const internal = data as Output | RemoteLaunchedOutput;
@@ -397,13 +408,19 @@ export function renderToolResultMessage(data: Output, progressMessagesForMessage
           <AgentPromptDisplay prompt={prompt} theme={theme} />
         </MessageResponse>}
       {isTranscriptMode ? <SubAgentProvider>
-          <VerboseAgentTranscript progressMessages={progressMessagesForMessage} tools={tools} verbose={verbose} />
+          <VerboseAgentTranscript progressMessages={progressMessagesForMessage} tools={tools} verbose={verbose} renderMessage={renderMessage} />
         </SubAgentProvider> : null}
       {isTranscriptMode && content && content.length > 0 && <MessageResponse>
           <AgentResponseDisplay content={content} theme={theme} />
         </MessageResponse>}
       <MessageResponse height={1}>
-        <MessageComponent message={finalAssistantMessage} lookups={EMPTY_LOOKUPS} addMargin={false} tools={tools} commands={[]} verbose={verbose} inProgressToolUseIDs={new Set()} progressMessagesForMessage={[]} shouldAnimate={false} shouldShowDot={false} isTranscriptMode={false} isStatic={true} />
+        {renderMessage({
+        message: finalAssistantMessage,
+        lookups: EMPTY_LOOKUPS,
+        tools,
+        verbose,
+        inProgressToolUseIDs: new Set()
+      })}
       </MessageResponse>
       {!isTranscriptMode && <Text dimColor>
           {'  '}
@@ -460,7 +477,7 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
   };
   inProgressToolCallCount?: number;
   isTranscriptMode?: boolean;
-}): React.ReactNode {
+}, renderMessage: AgentMessageRenderer): React.ReactNode {
   if (!progressMessages.length) {
     return <MessageResponse height={1}>
         <Text dimColor>{INITIALIZING_TEXT}</Text>
@@ -561,7 +578,15 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
           // content (tool not found, renderToolUseMessage returns null)
           // doesn't leave a blank line. Tool call headers are single-line
           // anyway so truncation isn't needed.
-          return <MessageComponent key={processed.message.uuid} message={processed.message.data.message} lookups={subagentLookups} addMargin={false} tools={tools} commands={[]} verbose={verbose} inProgressToolUseIDs={collapsedInProgressIDs} progressMessagesForMessage={[]} shouldAnimate={false} shouldShowDot={false} style="condensed" isTranscriptMode={false} isStatic={true} />;
+          return renderMessage({
+            key: processed.message.uuid,
+            message: processed.message.data.message,
+            lookups: subagentLookups,
+            tools,
+            verbose,
+            inProgressToolUseIDs: collapsedInProgressIDs,
+            style: 'condensed'
+          });
         })}
         </SubAgentProvider>
         {hiddenToolUseCount > 0 && <Text dimColor>
@@ -589,7 +614,7 @@ export function renderToolUseRejectedMessage(_input: {
   tools: Tools;
   verbose: boolean;
   isTranscriptMode?: boolean;
-}): React.ReactNode {
+}, renderMessage: AgentMessageRenderer): React.ReactNode {
   // Get agentId from progress messages if available (agent was running before rejection)
   const firstData = progressMessagesForMessage[0]?.data;
   const agentId = firstData && hasProgressMessage(firstData) ? firstData.agentId : undefined;
@@ -603,7 +628,7 @@ export function renderToolUseRejectedMessage(_input: {
       tools,
       verbose,
       isTranscriptMode
-    })}
+    }, renderMessage)}
       <FallbackToolUseRejectedMessage />
     </>;
 }
@@ -617,13 +642,13 @@ export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'
   tools: Tools;
   verbose: boolean;
   isTranscriptMode?: boolean;
-}): React.ReactNode {
+}, renderMessage: AgentMessageRenderer): React.ReactNode {
   return <>
       {renderToolUseProgressMessage(progressMessagesForMessage, {
       tools,
       verbose,
       isTranscriptMode
-    })}
+    }, renderMessage)}
       <FallbackToolUseErrorMessage result={result} verbose={verbose} />
     </>;
 }

@@ -57,6 +57,7 @@ import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extra
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
 import type {
+  AgentMessageRenderer,
   AgentToolInputParser,
   Progress,
   RemoteLaunchedOutput,
@@ -200,6 +201,7 @@ export type AgentToolDependencies = {
     permissionContext: ToolPermissionContext,
     mcpTools: Tools,
   ): Tools;
+  renderMessage: AgentMessageRenderer;
 };
 
 export function createAgentTool(
@@ -1398,12 +1400,37 @@ duration_ms: ${data.totalDurationMs}</usage>`
       status: string;
     }).status}`);
   },
-  renderToolResultMessage,
+  renderToolResultMessage(data, progressMessages, options) {
+    return renderToolResultMessage(
+      data,
+      progressMessages,
+      options,
+      dependencies.renderMessage,
+    );
+  },
   renderToolUseMessage,
   renderToolUseTag,
-  renderToolUseProgressMessage,
-  renderToolUseRejectedMessage,
-  renderToolUseErrorMessage,
+  renderToolUseProgressMessage(progressMessages, options) {
+    return renderToolUseProgressMessage(
+      progressMessages,
+      options,
+      dependencies.renderMessage,
+    );
+  },
+  renderToolUseRejectedMessage(input, options) {
+    return renderToolUseRejectedMessage(
+      input,
+      options,
+      dependencies.renderMessage,
+    );
+  },
+  renderToolUseErrorMessage(result, options) {
+    return renderToolUseErrorMessage(
+      result,
+      options,
+      dependencies.renderMessage,
+    );
+  },
   renderGroupedToolUse(toolUses, options) {
     return renderGroupedAgentToolUse(
       toolUses,
@@ -1416,23 +1443,31 @@ duration_ms: ${data.totalDurationMs}</usage>`
 // `var` is intentional: the registry can be reached through a UI dependency
 // while this module is still evaluating, so the bridge must be initialized
 // before the cyclic import callback runs.
-var configuredAssembleToolPool:
-  AgentToolDependencies['assembleToolPool'] | undefined
+var configuredAgentToolDependencies: AgentToolDependencies | undefined
 
 /** The registry supplies this dependency during Bootstrap composition. */
 export const AgentTool = createAgentTool({
   assembleToolPool(permissionContext, mcpTools) {
-    if (!configuredAssembleToolPool) {
+    if (!configuredAgentToolDependencies) {
       throw new Error('AgentTool composition has not been initialized')
     }
-    return configuredAssembleToolPool(permissionContext, mcpTools)
+    return configuredAgentToolDependencies.assembleToolPool(
+      permissionContext,
+      mcpTools,
+    )
+  },
+  renderMessage(request) {
+    if (!configuredAgentToolDependencies) {
+      throw new Error('AgentTool composition has not been initialized')
+    }
+    return configuredAgentToolDependencies.renderMessage(request)
   },
 })
 
 export function configureAgentTool(
   dependencies: AgentToolDependencies,
 ): void {
-  configuredAssembleToolPool = dependencies.assembleToolPool
+  configuredAgentToolDependencies = dependencies
 }
 
 function resolveTeamName(input: {

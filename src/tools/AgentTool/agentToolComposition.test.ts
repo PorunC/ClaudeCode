@@ -61,3 +61,91 @@ test('AgentTool grouped UI uses the injected input parser', async () => {
   expect(parsedInput).toBe(input)
   expect(rendered).not.toBeNull()
 })
+
+test('AgentTool delegates nested progress messages to its renderer', async () => {
+  const [{ createAgentTool }, { createAssistantMessage }] = await Promise.all([
+    import('./implementation.js'),
+    import('../../infrastructure/messages/createAssistantMessage.js'),
+  ])
+  const assistantMessage = createAssistantMessage({ content: 'Working' })
+  let renderedMessage: unknown
+  let renderedStyle: unknown
+  const tool = createAgentTool({
+    assembleToolPool: () => [],
+    renderMessage(request) {
+      renderedMessage = request.message
+      renderedStyle = request.style
+      return null
+    },
+  })
+
+  const rendered = tool.renderToolUseProgressMessage?.(
+    [
+      {
+        type: 'progress',
+        uuid: 'agent-progress',
+        data: {
+          type: 'agent_progress',
+          message: assistantMessage,
+        },
+      },
+    ],
+    { tools: [], verbose: false },
+  )
+
+  expect(rendered).not.toBeNull()
+  expect(renderedMessage).toBe(assistantMessage)
+  expect(renderedStyle).toBe('condensed')
+})
+
+test('AgentTool UI receives the message host through composition', () => {
+  const uiSource = readFileSync(new URL('./UI.tsx', import.meta.url), 'utf8')
+  const uiImports = new Bun.Transpiler({ loader: 'tsx' }).scanImports(uiSource)
+
+  expect(
+    uiImports.some(
+      imported =>
+        imported.kind === 'import-statement' &&
+        imported.path === '../../components/Message.js',
+    ),
+  ).toBe(false)
+
+  const registrySource = readFileSync(
+    new URL('../../tools.ts', import.meta.url),
+    'utf8',
+  )
+  const registryImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+    registrySource,
+  )
+  expect(
+    registryImports.some(
+      imported =>
+        imported.kind === 'require-call' &&
+        imported.path === './components/Message.js',
+    ),
+  ).toBe(true)
+})
+
+test('production AgentTool resolves the delayed message renderer', async () => {
+  const [{ AgentTool }, { createAssistantMessage }] = await Promise.all([
+    import('./AgentTool.js'),
+    import('../../infrastructure/messages/createAssistantMessage.js'),
+  ])
+  const assistantMessage = createAssistantMessage({ content: 'Working' })
+
+  const rendered = AgentTool.renderToolUseProgressMessage?.(
+    [
+      {
+        type: 'progress',
+        uuid: 'production-agent-progress',
+        data: {
+          type: 'agent_progress',
+          message: assistantMessage,
+        },
+      },
+    ],
+    { tools: [], verbose: false },
+  )
+
+  expect(rendered).not.toBeNull()
+})

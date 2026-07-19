@@ -1,9 +1,11 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
+import { createElement, type ComponentType, type ReactNode } from 'react'
 import { toolMatchesName, type Tool, type Tools } from './Tool.js'
 import {
   AgentTool,
   configureAgentTool,
 } from './tools/AgentTool/implementation.js'
+import type { AgentMessageRenderRequest } from './tools/AgentTool/contract.js'
 import { BashTool } from './tools/BashTool/BashTool.js'
 import { FileEditTool } from './tools/FileEditTool/FileEditTool.js'
 import { FileReadTool } from './tools/FileReadTool/FileReadTool.js'
@@ -371,7 +373,44 @@ export function assembleToolPool(
   )
 }
 
-configureAgentTool({ assembleToolPool })
+function renderAgentMessage({
+  key,
+  ...request
+}: AgentMessageRenderRequest): ReactNode {
+  // Delayed because Message reaches the tool registry through tool-use UI.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const MessageComponent =
+    agentMessageComponent ??
+    ((require('./components/Message.js') as {
+      Message: ComponentType<AgentMessageComponentProps>
+    }).Message)
+  agentMessageComponent = MessageComponent
+  return createElement(MessageComponent, {
+    key,
+    ...request,
+    addMargin: false,
+    commands: [],
+    progressMessagesForMessage: [],
+    shouldAnimate: false,
+    shouldShowDot: false,
+    isTranscriptMode: false,
+    isStatic: true,
+  })
+}
+
+type AgentMessageComponentProps = Omit<AgentMessageRenderRequest, 'key'> & {
+  addMargin: false
+  commands: []
+  progressMessagesForMessage: []
+  shouldAnimate: false
+  shouldShowDot: false
+  isTranscriptMode: false
+  isStatic: true
+}
+
+let agentMessageComponent: ComponentType<AgentMessageComponentProps> | undefined
+
+configureAgentTool({ assembleToolPool, renderMessage: renderAgentMessage })
 
 /**
  * Get all tools including both built-in tools and MCP tools.

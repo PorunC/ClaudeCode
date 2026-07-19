@@ -175,10 +175,7 @@ import {
   clearAllLSPDiagnostics,
 } from '../services/lsp/LSPDiagnosticRegistry.js'
 import { logForDebugging } from './debug.js'
-import {
-  extractTextContent,
-  getUserMessageText,
-} from '../domain/conversation/messageText.js'
+import { extractTextContent } from '../domain/conversation/messageText.js'
 import { collectAttachmentMessagesForTurn } from '../bootstrap/attachmentMessageCollection.js'
 import {
   getChangedFiles as getChangedFilesApplication,
@@ -250,6 +247,11 @@ import {
   getRelevantMemoryAttachments as getRelevantMemoryAttachmentsApplication,
 } from '../application/conversation/relevantMemoryAttachments.js'
 import {
+  startRelevantMemoryPrefetch as startRelevantMemoryPrefetchApplication,
+  type RelevantMemoryPrefetchHandle,
+  type RelevantMemoryPrefetchDependencies,
+} from '../application/conversation/relevantMemoryPrefetch.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -267,10 +269,6 @@ import {
 } from '../application/conversation/reminderAttachments.js'
 export { TODO_REMINDER_CONFIG } from '../application/conversation/reminderAttachments.js'
 export { getVerifyPlanReminderTurnCount }
-import {
-  collectRecentSuccessfulTools,
-  collectSurfacedMemories,
-} from '../domain/conversation/memorySelectionContext.js'
 import {
   getDirectoriesToProcess as getDirectoriesToProcessBootstrap,
   createMemoryFilesToAttachments,
@@ -1982,14 +1980,7 @@ export function memoryHeader(path: string, mtimeMs: number): string {
  * in-flight request and emitting terminal telemetry without instrumenting
  * each of the ~13 return sites inside the while loop.
  */
-export type MemoryPrefetch = {
-  promise: Promise<Attachment[]>
-  /** Set by promise.finally(). null until the promise settles. */
-  settledAt: number | null
-  /** Set by the collect point in query.ts. -1 until consumed. */
-  consumedOnIteration: number
-  [Symbol.dispose](): void
-}
+export type MemoryPrefetch = RelevantMemoryPrefetchHandle<Attachment>
 
 /**
  * Starts the relevant memory search as an async prefetch.
@@ -2001,65 +1992,43 @@ export function startRelevantMemoryPrefetch(
   messages: ReadonlyArray<Message>,
   toolUseContext: ToolUseContext,
 ): MemoryPrefetch | undefined {
-  if (
-    !isAutoMemoryEnabled() ||
-    !getFeatureValue_CACHED_MAY_BE_STALE('tengu_moth_copse', false)
-  ) {
-    return undefined
-  }
-
-  const lastUserMessage = messages.findLast(m => m.type === 'user' && !m.isMeta)
-  if (!lastUserMessage) {
-    return undefined
-  }
-
-  const input = getUserMessageText(lastUserMessage)
-  // Single-word prompts lack enough context for meaningful term extraction
-  if (!input || !/\s/.test(input.trim())) {
-    return undefined
-  }
-
-  const surfaced = collectSurfacedMemories(messages)
-  if (surfaced.totalBytes >= RELEVANT_MEMORIES_CONFIG.MAX_SESSION_BYTES) {
-    return undefined
-  }
-
-  // Chained to the turn-level abort so user Escape cancels the sideQuery
-  // immediately, not just on [Symbol.dispose] when queryLoop exits.
-  const controller = createChildAbortController(toolUseContext.abortController)
-  const firedAt = Date.now()
-  const promise = getRelevantMemoryAttachments(
-    input,
-    toolUseContext.options.agentDefinitions.activeAgents,
-    toolUseContext.readFileState,
-    collectRecentSuccessfulTools(messages, lastUserMessage),
-    controller.signal,
-    surfaced.paths,
-  ).catch(e => {
-    if (!isAbortError(e)) {
-      logError(e)
-    }
-    return []
-  })
-
-  const handle: MemoryPrefetch = {
-    promise,
-    settledAt: null,
-    consumedOnIteration: -1,
-    [Symbol.dispose]() {
-      controller.abort()
+  const dependencies: RelevantMemoryPrefetchDependencies<Attachment> = {
+    isAutoMemoryEnabled,
+    isRolloutEnabled: () =>
+      getFeatureValue_CACHED_MAY_BE_STALE('tengu_moth_copse', false),
+    maxSessionBytes: RELEVANT_MEMORIES_CONFIG.MAX_SESSION_BYTES,
+    createChildController: createChildAbortController,
+    now: Date.now,
+    getRelevantMemoryAttachments: (
+      input,
+      recentTools,
+      signal,
+      alreadySurfaced,
+    ) =>
+      getRelevantMemoryAttachments(
+        input,
+        toolUseContext.options.agentDefinitions.activeAgents,
+        toolUseContext.readFileState,
+        recentTools,
+        signal,
+        alreadySurfaced,
+      ),
+    isAbortError,
+    reportError: logError,
+    reportCollected: metadata => {
       logEvent('tengu_memdir_prefetch_collected', {
-        hidden_by_first_iteration:
-          handle.settledAt !== null && handle.consumedOnIteration === 0,
-        consumed_on_iteration: handle.consumedOnIteration,
-        latency_ms: (handle.settledAt ?? Date.now()) - firedAt,
+        hidden_by_first_iteration: metadata.hiddenByFirstIteration,
+        consumed_on_iteration: metadata.consumedOnIteration,
+        latency_ms: metadata.latencyMs,
       })
     },
   }
-  void promise.finally(() => {
-    handle.settledAt = Date.now()
-  })
-  return handle
+
+  return startRelevantMemoryPrefetchApplication(
+    messages,
+    toolUseContext.abortController,
+    dependencies,
+  )
 }
 
 /**

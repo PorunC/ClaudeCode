@@ -10,12 +10,10 @@ import {
 } from '../services/analytics/index.js'
 import type { ToolPermissionContext } from '../Tool.js'
 import type { PermissionUpdate } from '../utils/permissions/PermissionUpdateSchema.js'
-import {
-  isAutoModeGateEnabled,
-  stripDangerousPermissionsForAutoMode,
-} from '../utils/permissions/permissionSetup.js'
+import { isAutoModeGateEnabled } from '../utils/permissions/permissionSetup.js'
 import { isPlanModeInterviewPhaseEnabled } from '../utils/planModeV2.js'
 import { buildPermissionUpdates } from './planPermissionUpdates.js'
+import { stripDangerousPermissionsForAutoMode } from './dangerousPermissions.js'
 import {
   setHasExitedPlanMode,
   setNeedsPlanModeExitAttachment,

@@ -66,6 +66,10 @@ const SESSION_INGRESS_FACADE = 'src/services/api/sessionIngress.ts'
 const PLUGIN_CACHE_FACADE = 'src/utils/plugins/cacheUtils.ts'
 const CONVERSATION_CONTEXT_FACADE = 'src/context.ts'
 const SESSION_LIFECYCLE_HOOKS_FACADE = 'src/utils/sessionStart.ts'
+const PERMISSION_SETUP_FACADE =
+  'src/utils/permissions/permissionSetup.ts'
+const DANGEROUS_PATTERNS_FACADE =
+  'src/utils/permissions/dangerousPatterns.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -600,6 +604,42 @@ const SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS = new Map([
   ['processSetupHooks', 'bootstrap/sessionLifecycleHooks.ts'],
   ['takeInitialUserMessage', 'bootstrap/sessionLifecycleHooks.ts'],
 ])
+const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
+  ['DangerousPermissionInfo', 'bootstrap/dangerousPermissions.ts'],
+  [
+    'findDangerousClassifierPermissions',
+    'bootstrap/dangerousPermissions.ts',
+  ],
+  ['findOverlyBroadBashPermissions', 'bootstrap/dangerousPermissions.ts'],
+  [
+    'findOverlyBroadPowerShellPermissions',
+    'bootstrap/dangerousPermissions.ts',
+  ],
+  ['isDangerousBashPermission', 'bootstrap/dangerousPermissions.ts'],
+  [
+    'isDangerousPowerShellPermission',
+    'bootstrap/dangerousPermissions.ts',
+  ],
+  ['isDangerousTaskPermission', 'bootstrap/dangerousPermissions.ts'],
+  ['isOverlyBroadBashAllowRule', 'bootstrap/dangerousPermissions.ts'],
+  [
+    'isOverlyBroadPowerShellAllowRule',
+    'bootstrap/dangerousPermissions.ts',
+  ],
+  ['removeDangerousPermissions', 'bootstrap/dangerousPermissions.ts'],
+  ['restoreDangerousPermissions', 'bootstrap/dangerousPermissions.ts'],
+  [
+    'stripDangerousPermissionsForAutoMode',
+    'bootstrap/dangerousPermissions.ts',
+  ],
+])
+const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([
+  [
+    'CROSS_PLATFORM_CODE_EXEC',
+    'domain/permissions/dangerousRulePolicy.ts',
+  ],
+  ['DANGEROUS_BASH_PATTERNS', 'bootstrap/dangerousPermissions.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -664,6 +704,11 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [
     SESSION_LIFECYCLE_HOOKS_FACADE,
     SESSION_LIFECYCLE_HOOKS_FACADE_EXPORT_OWNERS,
+  ],
+  [PERMISSION_SETUP_FACADE, PERMISSION_SETUP_FACADE_EXPORT_OWNERS],
+  [
+    DANGEROUS_PATTERNS_FACADE,
+    DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS,
   ],
   [
     SESSION_NAME_GENERATOR_FACADE,

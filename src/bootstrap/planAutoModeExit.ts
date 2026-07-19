@@ -5,10 +5,8 @@ import {
   type ExitPlanAutoModeInput as ApplicationInput,
 } from '../application/plans/exitPlanAutoMode.js'
 import type { ToolPermissionContext } from '../Tool.js'
-import {
-  isAutoModeGateEnabled,
-  restoreDangerousPermissions,
-} from '../utils/permissions/permissionSetup.js'
+import { isAutoModeGateEnabled } from '../utils/permissions/permissionSetup.js'
+import { restoreDangerousPermissions } from './dangerousPermissions.js'
 import { setNeedsAutoModeExitAttachment } from './state.js'
 
 /* eslint-disable @typescript-eslint/no-require-imports */

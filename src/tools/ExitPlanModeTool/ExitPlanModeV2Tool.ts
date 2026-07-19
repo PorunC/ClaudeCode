@@ -55,6 +55,9 @@ const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER')
 const permissionSetupModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../utils/permissions/permissionSetup.js') as typeof import('../../utils/permissions/permissionSetup.js'))
   : null
+const dangerousPermissionsModule = feature('TRANSCRIPT_CLASSIFIER')
+  ? (require('../../bootstrap/dangerousPermissions.js') as typeof import('../../bootstrap/dangerousPermissions.js'))
+  : null
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
@@ -384,12 +387,12 @@ export const ExitPlanModeV2Tool: Tool<InputSchema, Output> = buildTool({
       let baseContext = prev.toolPermissionContext
       if (restoringToAuto) {
         baseContext =
-          permissionSetupModule?.stripDangerousPermissionsForAutoMode(
+          dangerousPermissionsModule?.stripDangerousPermissionsForAutoMode(
             baseContext,
           ) ?? baseContext
       } else if (prev.toolPermissionContext.strippedDangerousRules) {
         baseContext =
-          permissionSetupModule?.restoreDangerousPermissions(baseContext) ??
+          dangerousPermissionsModule?.restoreDangerousPermissions(baseContext) ??
           baseContext
       }
       return {

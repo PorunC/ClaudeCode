@@ -14,7 +14,8 @@ import { exitPlanAutoMode } from '../../../bootstrap/planAutoModeExit.js';
 import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
 import { rejectPlan } from '../../../bootstrap/planRejection.js';
-import { getSdkBetas, setHasExitedPlanMode, setNeedsPlanModeExitAttachment } from '../../../bootstrap/state.js';
+import { acceptStandardPlan } from '../../../bootstrap/standardPlanAcceptance.js';
+import { getSdkBetas } from '../../../bootstrap/state.js';
 import { refinePlanWithUltraplan } from '../../../bootstrap/ultraplanRefinement.js';
 import type { KeyboardEvent } from '../../../ink/events/keyboard-event.js';
 import { Box, Text } from '../../../ink.js';
@@ -275,24 +276,17 @@ export function ExitPlanModePermissionRequest({
       return;
     }
 
-    // Handle standard approval options
-    const standardModes: Record<string, PermissionMode> = {
-      'yes-bypass-permissions': 'bypassPermissions',
-      'yes-accept-edits': 'acceptEdits'
-    };
-    const standardMode = standardModes[value];
-    if (standardMode) {
-      logEvent('tengu_plan_exit', {
-        planLengthChars: currentPlan.length,
-        outcome: value as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-        planStructureVariant,
-        hasFeedback: !!acceptFeedback
-      });
-      setHasExitedPlanMode(true);
-      setNeedsPlanModeExitAttachment(true);
-      onDone();
-      toolUseConfirm.onAllow(updatedInput, buildPermissionUpdates(standardMode, allowedPrompts), acceptFeedback);
+    const handledStandard = acceptStandardPlan({
+      outcome: value,
+      plan: currentPlan,
+      feedback: acceptFeedback,
+      planStructureVariant,
+      allowedPrompts,
+      toolInput: updatedInput,
+      onDone,
+      allowToolUse: (input, permissionUpdates, feedback) => toolUseConfirm.onAllow(input, permissionUpdates, feedback)
+    });
+    if (handledStandard) {
       return;
     }
 

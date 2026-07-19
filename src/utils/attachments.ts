@@ -214,6 +214,7 @@ import {
 import {
   getVerifyPlanReminderTurnCount,
 } from '../domain/conversation/reminderTurnCounts.js'
+import { aggregateMailboxMessages } from '../domain/teammates/mailboxMessages.js'
 import {
   getQueuedCommandAttachments as getQueuedCommandAttachmentsApplication,
   type QueuedCommandAttachmentDependencies,
@@ -2608,55 +2609,15 @@ async function getTeammateMailboxAttachments(
     `[SwarmMailbox] Found ${pendingInboxMessages.length} pending message(s) in AppState.inbox`,
   )
 
-  // Combine both sources of messages WITH DEDUPLICATION
-  // The same message could exist in both file mailbox and AppState.inbox due to race conditions:
-  // 1. getTeammateMailboxAttachments reads file -> finds message M
-  // 2. InboxPoller reads same file -> queues M in AppState.inbox
-  // 3. getTeammateMailboxAttachments reads AppState -> finds M again
-  // We deduplicate using from+timestamp+text prefix as the key
-  const seen = new Set<string>()
-  let allMessages: Array<{
-    from: string
-    text: string
-    timestamp: string
-    color?: string
-    summary?: string
-  }> = []
-
-  for (const m of [...unreadMessages, ...pendingInboxMessages]) {
-    const key = `${m.from}|${m.timestamp}|${m.text.slice(0, 100)}`
-    if (!seen.has(key)) {
-      seen.add(key)
-      allMessages.push({
-        from: m.from,
-        text: m.text,
-        timestamp: m.timestamp,
-        color: m.color,
-        summary: m.summary,
-      })
-    }
-  }
-
-  // Collapse multiple idle notifications per agent — keep only the latest.
-  // Single pass to parse, then filter without re-parsing.
-  const idleAgentByIndex = new Map<number, string>()
-  const latestIdleByAgent = new Map<string, number>()
-  for (let i = 0; i < allMessages.length; i++) {
-    const idle = isIdleNotification(allMessages[i]!.text)
-    if (idle) {
-      idleAgentByIndex.set(i, idle.from)
-      latestIdleByAgent.set(idle.from, i)
-    }
-  }
-  if (idleAgentByIndex.size > latestIdleByAgent.size) {
-    const beforeCount = allMessages.length
-    allMessages = allMessages.filter((_m, i) => {
-      const agent = idleAgentByIndex.get(i)
-      if (agent === undefined) return true
-      return latestIdleByAgent.get(agent) === i
-    })
+  // Combine both sources and apply the pure deduplication/idle-collapse rule.
+  const mailboxAggregation = aggregateMailboxMessages(
+    [...unreadMessages, ...pendingInboxMessages],
+    isIdleNotification,
+  )
+  const allMessages = mailboxAggregation.messages
+  if (mailboxAggregation.collapsedIdleNotifications > 0) {
     logForDebugging(
-      `[SwarmMailbox] Collapsed ${beforeCount - allMessages.length} duplicate idle notification(s)`,
+      `[SwarmMailbox] Collapsed ${mailboxAggregation.collapsedIdleNotifications} duplicate idle notification(s)`,
     )
   }
 

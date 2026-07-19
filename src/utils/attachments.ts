@@ -212,8 +212,6 @@ import {
   getPlanModeAttachmentTurnCount,
 } from '../domain/conversation/modeAttachmentCounts.js'
 import {
-  getTaskReminderTurnCounts,
-  getTodoReminderTurnCounts,
   getVerifyPlanReminderTurnCount,
 } from '../domain/conversation/reminderTurnCounts.js'
 import {
@@ -225,6 +223,13 @@ import {
   getLSPDiagnosticAttachments as getLSPDiagnosticAttachmentsApplication,
   type DiagnosticAttachmentDependencies,
 } from '../application/diagnostics/diagnosticAttachments.js'
+import {
+  getTaskReminderAttachments as getTaskReminderAttachmentsApplication,
+  getTodoReminderAttachments as getTodoReminderAttachmentsApplication,
+  TODO_REMINDER_CONFIG,
+  type ReminderAttachmentDependencies,
+} from '../application/conversation/reminderAttachments.js'
+export { TODO_REMINDER_CONFIG } from '../application/conversation/reminderAttachments.js'
 export { getVerifyPlanReminderTurnCount }
 import {
   collectRecentSuccessfulTools,
@@ -359,15 +364,33 @@ const diagnosticAttachmentDependencies: DiagnosticAttachmentDependencies<ToolUse
     reportError: logError,
   }
 
-export const TODO_REMINDER_CONFIG = {
-  TURNS_SINCE_WRITE: 10,
-  TURNS_BETWEEN_REMINDERS: 10,
-} as const
-
 const TASK_MANAGEMENT_TOOL_NAMES = new Set([
   TASK_CREATE_TOOL_NAME,
   TASK_UPDATE_TOOL_NAME,
 ])
+
+const reminderAttachmentDependencies: ReminderAttachmentDependencies<
+  ToolUseContext,
+  TodoList[number],
+  Task
+> = {
+  todoWriteToolName: TODO_WRITE_TOOL_NAME,
+  taskManagementToolNames: TASK_MANAGEMENT_TOOL_NAMES,
+  hasTodoWriteTool: context =>
+    context.options.tools.some(t => toolMatchesName(t, TODO_WRITE_TOOL_NAME)),
+  hasTaskUpdateTool: context =>
+    context.options.tools.some(t => toolMatchesName(t, TASK_UPDATE_TOOL_NAME)),
+  hasBriefTool: context =>
+    !!BRIEF_TOOL_NAME &&
+    context.options.tools.some(t => toolMatchesName(t, BRIEF_TOOL_NAME)),
+  isTodoV2Enabled,
+  isAntUser: () => process.env.USER_TYPE === 'ant',
+  getTodoItems: context => {
+    const todoKey = context.agentId ?? getSessionId()
+    return context.getAppState().todos[todoKey] ?? []
+  },
+  listTasks: () => listTasks(getTaskListId()),
+}
 
 export const PLAN_MODE_ATTACHMENT_CONFIG = {
   TURNS_BETWEEN_ATTACHMENTS: 5,
@@ -2415,112 +2438,22 @@ async function getTodoReminderAttachments(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  // Skip if TodoWrite tool is not available
-  if (
-    !toolUseContext.options.tools.some(t =>
-      toolMatchesName(t, TODO_WRITE_TOOL_NAME),
-    )
-  ) {
-    return []
-  }
-
-  // When SendUserMessage is in the toolkit, it's the primary communication
-  // channel and the model is always told to use it (#20467). TodoWrite
-  // becomes a side channel — nudging the model about it conflicts with the
-  // brief workflow. The tool itself stays available; this only gates the
-  // "you haven't used it in a while" nag.
-  if (
-    BRIEF_TOOL_NAME &&
-    toolUseContext.options.tools.some(t => toolMatchesName(t, BRIEF_TOOL_NAME))
-  ) {
-    return []
-  }
-
-  // Skip if no messages provided
-  if (!messages || messages.length === 0) {
-    return []
-  }
-
-  const { turnsSinceLastTodoWrite, turnsSinceLastReminder } =
-    getTodoReminderTurnCounts(messages, TODO_WRITE_TOOL_NAME)
-
-  // Check if we should show a reminder
-  if (
-    turnsSinceLastTodoWrite >= TODO_REMINDER_CONFIG.TURNS_SINCE_WRITE &&
-    turnsSinceLastReminder >= TODO_REMINDER_CONFIG.TURNS_BETWEEN_REMINDERS
-  ) {
-    const todoKey = toolUseContext.agentId ?? getSessionId()
-    const appState = toolUseContext.getAppState()
-    const todos = appState.todos[todoKey] ?? []
-    return [
-      {
-        type: 'todo_reminder',
-        content: todos,
-        itemCount: todos.length,
-      },
-    ]
-  }
-
-  return []
+  return (await getTodoReminderAttachmentsApplication(
+    messages,
+    toolUseContext,
+    reminderAttachmentDependencies,
+  )) as Attachment[]
 }
 
 async function getTaskReminderAttachments(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  if (!isTodoV2Enabled()) {
-    return []
-  }
-
-  // Skip for ant users
-  if (process.env.USER_TYPE === 'ant') {
-    return []
-  }
-
-  // When SendUserMessage is in the toolkit, it's the primary communication
-  // channel and the model is always told to use it (#20467). TaskUpdate
-  // becomes a side channel — nudging the model about it conflicts with the
-  // brief workflow. The tool itself stays available; this only gates the nag.
-  if (
-    BRIEF_TOOL_NAME &&
-    toolUseContext.options.tools.some(t => toolMatchesName(t, BRIEF_TOOL_NAME))
-  ) {
-    return []
-  }
-
-  // Skip if TaskUpdate tool is not available
-  if (
-    !toolUseContext.options.tools.some(t =>
-      toolMatchesName(t, TASK_UPDATE_TOOL_NAME),
-    )
-  ) {
-    return []
-  }
-
-  // Skip if no messages provided
-  if (!messages || messages.length === 0) {
-    return []
-  }
-
-  const { turnsSinceLastTaskManagement, turnsSinceLastReminder } =
-    getTaskReminderTurnCounts(messages, TASK_MANAGEMENT_TOOL_NAMES)
-
-  // Check if we should show a reminder
-  if (
-    turnsSinceLastTaskManagement >= TODO_REMINDER_CONFIG.TURNS_SINCE_WRITE &&
-    turnsSinceLastReminder >= TODO_REMINDER_CONFIG.TURNS_BETWEEN_REMINDERS
-  ) {
-    const tasks = await listTasks(getTaskListId())
-    return [
-      {
-        type: 'task_reminder',
-        content: tasks,
-        itemCount: tasks.length,
-      },
-    ]
-  }
-
-  return []
+  return (await getTaskReminderAttachmentsApplication(
+    messages,
+    toolUseContext,
+    reminderAttachmentDependencies,
+  )) as Attachment[]
 }
 
 /**

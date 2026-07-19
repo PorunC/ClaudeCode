@@ -130,6 +130,7 @@ import { sleep } from '../../utils/sleep.js'
 import {
   ClaudeAuthProvider,
   hasMcpDiscoveryButNoToken,
+  performMCPOAuthFlow,
   wrapFetchWithStepUpDetection,
 } from './auth.js'
 import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
@@ -252,6 +253,7 @@ const isComputerUseMCPServer = feature('CHICAGO_MCP')
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { jsonStringify } from '../../utils/slowOperations.js'
 import {
+  clearMcpAuthCache,
   isMcpAuthCached,
   setMcpAuthCacheEntry,
 } from '../../infrastructure/mcp/authCache.js'
@@ -2151,6 +2153,17 @@ export async function reconnectMcpServerImpl(
   }
 }
 
+function createMcpAuthToolForClient(
+  name: string,
+  config: ScopedMcpServerConfig,
+): Tool {
+  return createMcpAuthTool(name, config, {
+    performOAuthFlow: performMCPOAuthFlow,
+    clearAuthCache: clearMcpAuthCache,
+    reconnectMcpServer: reconnectMcpServerImpl,
+  })
+}
+
 // Replaced 2026-03: previous implementation ran fixed-size sequential batches
 // (await batch 1 fully, then start batch 2). That meant one slow server in
 // batch N held up ALL servers in batch N+1, even if the other 19 slots were
@@ -2257,7 +2270,7 @@ export async function getMcpToolsCommandsAndResources(
         logMCPDebug(name, `Skipping connection (cached needs-auth)`)
         onConnectionAttempt({
           client: { name, type: 'needs-auth' as const, config },
-          tools: [createMcpAuthTool(name, config)],
+          tools: [createMcpAuthToolForClient(name, config)],
           commands: [],
         })
         return
@@ -2270,7 +2283,7 @@ export async function getMcpToolsCommandsAndResources(
           client,
           tools:
             client.type === 'needs-auth'
-              ? [createMcpAuthTool(name, config)]
+              ? [createMcpAuthToolForClient(name, config)]
               : [],
           commands: [],
         })

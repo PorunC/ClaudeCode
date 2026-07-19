@@ -1,8 +1,5 @@
 import reject from 'lodash-es/reject.js'
 import { z } from 'zod/v4'
-import { clearMcpAuthCache } from '../../infrastructure/mcp/authCache.js'
-import { performMCPOAuthFlow } from '../../services/mcp/auth.js'
-import { reconnectMcpServerImpl } from '../../services/mcp/client.js'
 import {
   buildMcpToolName,
   getMcpPrefix,
@@ -10,9 +7,12 @@ import {
 import type {
   McpHTTPServerConfig,
   McpSSEServerConfig,
+  MCPServerConnection,
   ScopedMcpServerConfig,
+  ServerResource,
 } from '../../services/mcp/types.js'
 import type { Tool } from '../../Tool.js'
+import type { Command } from '../../types/command.js'
 import { errorMessage } from '../../utils/errors.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
@@ -25,6 +25,26 @@ export type McpAuthOutput = {
   status: 'auth_url' | 'unsupported' | 'error'
   message: string
   authUrl?: string
+}
+
+export type McpAuthToolDependencies = {
+  performOAuthFlow(
+    serverName: string,
+    config: McpSSEServerConfig | McpHTTPServerConfig,
+    onAuthorizationUrl: (url: string) => void,
+    abortSignal?: AbortSignal,
+    options?: { skipBrowserOpen?: boolean },
+  ): Promise<void>
+  clearAuthCache(): void
+  reconnectMcpServer(
+    serverName: string,
+    config: ScopedMcpServerConfig,
+  ): Promise<{
+    client: MCPServerConnection
+    tools: Tool[]
+    commands: Command[]
+    resources?: ServerResource[]
+  }>
 }
 
 function getConfigUrl(config: ScopedMcpServerConfig): string | undefined {
@@ -47,6 +67,7 @@ function getConfigUrl(config: ScopedMcpServerConfig): string | undefined {
 export function createMcpAuthTool(
   serverName: string,
   config: ScopedMcpServerConfig,
+  dependencies: McpAuthToolDependencies,
 ): Tool<InputSchema, McpAuthOutput> {
   const url = getConfigUrl(config)
   const transport = config.type ?? 'stdio'
@@ -121,7 +142,7 @@ export function createMcpAuthTool(
       const controller = new AbortController()
       const { setAppState } = context
 
-      const oauthPromise = performMCPOAuthFlow(
+      const oauthPromise = dependencies.performOAuthFlow(
         serverName,
         sseOrHttpConfig,
         u => resolveAuthUrl?.(u),
@@ -134,8 +155,11 @@ export function createMcpAuthTool(
       // pseudo-tool since it shares the mcp__<server>__ prefix.
       void oauthPromise
         .then(async () => {
-          clearMcpAuthCache()
-          const result = await reconnectMcpServerImpl(serverName, config)
+          dependencies.clearAuthCache()
+          const result = await dependencies.reconnectMcpServer(
+            serverName,
+            config,
+          )
           const prefix = getMcpPrefix(serverName)
           setAppState(prev => ({
             ...prev,

@@ -7,7 +7,7 @@
 
 import { randomBytes } from 'crypto'
 import { rename, rm } from 'fs/promises'
-import { dirname, join, resolve, sep } from 'path'
+import { dirname, join, sep } from 'path'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_PII_TAGGED,
@@ -32,8 +32,12 @@ import {
 import {
   addInstalledPlugin,
   getGitCommitSha,
-} from './installedPluginsManager.js'
+} from './installedPluginState.js'
 import { getManagedPluginNames } from './managedPlugins.js'
+import {
+  getVersionedCachePath,
+  getVersionedZipCachePath,
+} from './pluginCachePaths.js'
 import { getMarketplaceCacheOnly, getPluginById } from './marketplaceManager.js'
 import {
   isOfficialMarketplaceName,
@@ -42,11 +46,10 @@ import {
 } from './pluginIdentifier.js'
 import {
   cachePlugin,
-  getVersionedCachePath,
-  getVersionedZipCachePath,
 } from './pluginLoader.js'
 import { isPluginBlockedByPolicy } from './pluginPolicy.js'
 import { calculatePluginVersion } from './pluginVersioning.js'
+import { validatePathWithinBase } from './pluginPathValidation.js'
 import {
   isLocalPluginSource,
   type PluginMarketplaceEntry,
@@ -57,6 +60,8 @@ import {
   convertDirectoryToZipInPlace,
   isPluginZipCacheEnabled,
 } from './zipCache.js'
+
+export { validatePathWithinBase } from './pluginPathValidation.js'
 
 /**
  * Plugin installation metadata for installed_plugins.json
@@ -72,38 +77,6 @@ export type PluginInstallationInfo = {
  */
 export function getCurrentTimestamp(): string {
   return new Date().toISOString()
-}
-
-/**
- * Validate that a resolved path stays within a base directory.
- * Prevents path traversal attacks where malicious paths like './../../../etc/passwd'
- * could escape the expected directory.
- *
- * @param basePath - The base directory that the resolved path must stay within
- * @param relativePath - The relative path to validate
- * @returns The validated absolute path
- * @throws Error if the path would escape the base directory
- */
-export function validatePathWithinBase(
-  basePath: string,
-  relativePath: string,
-): string {
-  const resolvedPath = resolve(basePath, relativePath)
-  const normalizedBase = resolve(basePath) + sep
-
-  // Check if the resolved path starts with the base path
-  // Adding sep ensures we don't match partial directory names
-  // e.g., /foo/bar should not match /foo/barbaz
-  if (
-    !resolvedPath.startsWith(normalizedBase) &&
-    resolvedPath !== resolve(basePath)
-  ) {
-    throw new Error(
-      `Path traversal detected: "${relativePath}" would escape the base directory`,
-    )
-  }
-
-  return resolvedPath
 }
 
 /**

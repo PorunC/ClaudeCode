@@ -54,7 +54,7 @@ import {
 } from './addDirPluginSettings.js'
 import { markPluginVersionOrphaned } from '../../infrastructure/plugins/orphanedVersionStorage.js'
 import { classifyFetchError, logPluginFetch } from './fetchTelemetry.js'
-import { removeAllPluginsForMarketplace } from './installedPluginsManager.js'
+import { removeAllPluginsForMarketplace } from './installedPluginState.js'
 import {
   extractHostFromSource,
   formatSourceForDisplay,
@@ -62,7 +62,7 @@ import {
   getStrictKnownMarketplaces,
   isSourceAllowedByPolicy,
   isSourceInBlocklist,
-} from './marketplaceHelpers.js'
+} from './marketplacePolicy.js'
 import {
   OFFICIAL_MARKETPLACE_NAME,
   OFFICIAL_MARKETPLACE_SOURCE,

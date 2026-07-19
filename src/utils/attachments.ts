@@ -232,6 +232,10 @@ import {
   type UnifiedTaskAttachmentDependencies,
 } from '../application/tasks/unifiedTaskAttachments.js'
 import {
+  getTeamContextAttachment as getTeamContextAttachmentApplication,
+  type TeamContextAttachmentDependencies,
+} from '../application/teammates/teamContextAttachment.js'
+import {
   getTaskReminderAttachments as getTaskReminderAttachmentsApplication,
   getTodoReminderAttachments as getTodoReminderAttachmentsApplication,
   TODO_REMINDER_CONFIG,
@@ -387,6 +391,13 @@ const unifiedTaskAttachmentDependencies: UnifiedTaskAttachmentDependencies<
   generateTaskAttachments,
   applyTaskOffsetsAndEvictions,
   getTaskOutputPath,
+}
+
+const teamContextAttachmentDependencies: TeamContextAttachmentDependencies = {
+  getTeamName,
+  getAgentId,
+  getAgentName,
+  getConfigDir: getClaudeConfigHomeDir,
 }
 
 const TASK_MANAGEMENT_TOOL_NAMES = new Set([
@@ -2758,35 +2769,10 @@ async function getTeammateMailboxAttachments(
  * Only injected on the first turn to provide team coordination instructions.
  */
 function getTeamContextAttachment(messages: Message[]): Attachment[] {
-  const teamName = getTeamName()
-  const agentId = getAgentId()
-  const agentName = getAgentName()
-
-  // Only inject for teammates (not team lead or non-team sessions)
-  if (!teamName || !agentId) {
-    return []
-  }
-
-  // Only inject on first turn - check if there are no assistant messages yet
-  const hasAssistantMessage = messages.some(m => m.type === 'assistant')
-  if (hasAssistantMessage) {
-    return []
-  }
-
-  const configDir = getClaudeConfigHomeDir()
-  const teamConfigPath = `${configDir}/teams/${teamName}/config.json`
-  const taskListPath = `${configDir}/tasks/${teamName}/`
-
-  return [
-    {
-      type: 'team_context',
-      agentId,
-      agentName: agentName || agentId,
-      teamName,
-      teamConfigPath,
-      taskListPath,
-    },
-  ]
+  return getTeamContextAttachmentApplication(
+    messages,
+    teamContextAttachmentDependencies,
+  ) as Attachment[]
 }
 
 function getTokenUsageAttachment(

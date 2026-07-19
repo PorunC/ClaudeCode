@@ -224,6 +224,10 @@ import {
   type DiagnosticAttachmentDependencies,
 } from '../application/diagnostics/diagnosticAttachments.js'
 import {
+  getAsyncHookResponseAttachments as getAsyncHookResponseAttachmentsApplication,
+  type AsyncHookResponseAttachmentDependencies,
+} from '../application/hooks/asyncHookResponseAttachments.js'
+import {
   getTaskReminderAttachments as getTaskReminderAttachmentsApplication,
   getTodoReminderAttachments as getTodoReminderAttachmentsApplication,
   TODO_REMINDER_CONFIG,
@@ -362,6 +366,14 @@ const diagnosticAttachmentDependencies: DiagnosticAttachmentDependencies<ToolUse
     logDebug: logForDebugging,
     toError,
     reportError: logError,
+  }
+
+const asyncHookResponseAttachmentDependencies: AsyncHookResponseAttachmentDependencies =
+  {
+    checkForAsyncHookResponses,
+    removeDeliveredAsyncHooks,
+    logDebug: logForDebugging,
+    stringify: jsonStringify,
   }
 
 const TASK_MANAGEMENT_TOOL_NAMES = new Set([
@@ -2487,59 +2499,9 @@ async function getUnifiedTaskAttachments(
 }
 
 async function getAsyncHookResponseAttachments(): Promise<Attachment[]> {
-  const responses = await checkForAsyncHookResponses()
-
-  if (responses.length === 0) {
-    return []
-  }
-
-  logForDebugging(
-    `Hooks: getAsyncHookResponseAttachments found ${responses.length} responses`,
-  )
-
-  const attachments = responses.map(
-    ({
-      processId,
-      response,
-      hookName,
-      hookEvent,
-      toolName,
-      pluginId,
-      stdout,
-      stderr,
-      exitCode,
-    }) => {
-      logForDebugging(
-        `Hooks: Creating attachment for ${processId} (${hookName}): ${jsonStringify(response)}`,
-      )
-      return {
-        type: 'async_hook_response' as const,
-        processId,
-        hookName,
-        hookEvent,
-        toolName,
-        response,
-        stdout,
-        stderr,
-        exitCode,
-      }
-    },
-  )
-
-  // Remove delivered hooks from registry to prevent re-processing
-  if (responses.length > 0) {
-    const processIds = responses.map(r => r.processId)
-    removeDeliveredAsyncHooks(processIds)
-    logForDebugging(
-      `Hooks: Removed ${processIds.length} delivered hooks from registry`,
-    )
-  }
-
-  logForDebugging(
-    `Hooks: getAsyncHookResponseAttachments found ${attachments.length} attachments`,
-  )
-
-  return attachments
+  return (await getAsyncHookResponseAttachmentsApplication(
+    asyncHookResponseAttachmentDependencies,
+  )) as Attachment[]
 }
 
 /**

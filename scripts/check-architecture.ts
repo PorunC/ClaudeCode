@@ -381,6 +381,7 @@ const CONVERSATION_TOKENS_FACADE_EXPORT_OWNERS = new Map([
 ])
 const CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS = new Map([
   ['ClaudeAILimits', 'domain/rateLimits/model.ts'],
+  ['checkQuotaStatus', 'bootstrap/quotaPreflight.ts'],
   ['currentLimits', 'application/rateLimits/state.ts'],
   ['emitStatusChange', 'bootstrap/quotaState.ts'],
   ['extractQuotaStatusFromError', 'bootstrap/quotaState.ts'],

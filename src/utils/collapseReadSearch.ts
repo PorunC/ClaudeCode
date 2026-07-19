@@ -6,7 +6,7 @@ import { BASH_TOOL_NAME } from '../tools/BashTool/toolName.js'
 import { FILE_EDIT_TOOL_NAME } from '../tools/FileEditTool/constants.js'
 import { FILE_WRITE_TOOL_NAME } from '../tools/FileWriteTool/prompt.js'
 import { REPL_TOOL_NAME } from '../tools/REPLTool/constants.js'
-import { getReplPrimitiveTools } from '../tools/REPLTool/primitiveTools.js'
+import { classifyReplPrimitiveTool } from '../tools/REPLTool/primitiveClassification.js'
 import {
   type BranchAction,
   type CommitKind,
@@ -196,10 +196,13 @@ export function getToolSearchOrReadInfo(
   // stripped from the execution tools list, but REPL emits them as virtual
   // messages. Without the fallback they'd return isCollapsible: false and
   // vanish from the summary line.
-  const tool =
-    findToolByName(tools, toolName) ??
-    findToolByName(getReplPrimitiveTools(), toolName)
-  if (!tool?.isSearchOrReadCommand) {
+  const tool = findToolByName(tools, toolName)
+  const result = tool
+    ? tool.isSearchOrReadCommand?.(
+        toolInput as { [x: string]: unknown },
+      )
+    : classifyReplPrimitiveTool(toolName, toolInput)
+  if (!result) {
     return {
       isCollapsible: false,
       isSearch: false,
@@ -210,12 +213,6 @@ export function getToolSearchOrReadInfo(
       isAbsorbedSilently: false,
     }
   }
-  // The tool's isSearchOrReadCommand method handles its own input validation via safeParse,
-  // so passing the raw input is safe. The type assertion is necessary because Tool[] uses
-  // the default generic which expects { [x: string]: any }, but we receive unknown at runtime.
-  const result = tool.isSearchOrReadCommand(
-    toolInput as { [x: string]: unknown },
-  )
   const isList = result.isList ?? false
   const isCollapsible = result.isSearch || result.isRead || isList
   // Under fullscreen mode, non-search/read Bash commands are also collapsible
@@ -230,7 +227,7 @@ export function getToolSearchOrReadInfo(
     isREPL: false,
     isMemoryWrite: false,
     isAbsorbedSilently: false,
-    ...(tool.isMcp && { mcpServerName: tool.mcpInfo?.serverName }),
+    ...(tool?.isMcp && { mcpServerName: tool.mcpInfo?.serverName }),
     isBash: isFullscreenEnvEnabled()
       ? !isCollapsible && toolName === BASH_TOOL_NAME
       : undefined,

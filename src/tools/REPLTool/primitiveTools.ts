@@ -13,14 +13,11 @@ let _primitiveTools: readonly Tool[] | undefined
 /**
  * Primitive tools hidden from direct model use when REPL mode is on
  * (REPL_ONLY_TOOLS) but still accessible inside the REPL VM context.
- * Exported so display-side code (collapseReadSearch, renderers) can
- * classify/render virtual messages for these tools even when they're
- * absent from the filtered execution tools list.
+ * Exported so verbose renderers can resolve virtual messages for tools that
+ * are absent from the filtered execution list.
  *
- * Lazy getter — the import chain collapseReadSearch.ts → primitiveTools.ts
- * → FileReadTool.tsx → ... loops back through the tool registry, so a
- * top-level const hits "Cannot access before initialization". Deferring
- * to call time avoids the TDZ.
+ * The full Tool modules participate in the task/UI initialization graph, so
+ * deferring singleton access to call time avoids top-level TDZ failures.
  *
  * Referenced directly rather than via getAllBaseTools() because that
  * excludes Glob/Grep when hasEmbeddedSearchTools() is true.

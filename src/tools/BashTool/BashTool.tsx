@@ -31,8 +31,6 @@ import { maybeRecordPluginHint } from '../../utils/plugins/hintRecommendation.js
 import { exec } from '../../utils/Shell.js';
 import type { ExecResult } from '../../utils/ShellCommand.js';
 import { SandboxManager } from '../../utils/sandbox/sandbox-adapter.js';
-import { semanticBoolean } from '../../utils/semanticBoolean.js';
-import { semanticNumber } from '../../utils/semanticNumber.js';
 import { EndTruncatingAccumulator } from '../../utils/stringUtils.js';
 import { TaskOutput } from '../../utils/task/TaskOutput.js';
 import { isOutputLineTruncated } from '../../utils/terminal.js';
@@ -42,9 +40,12 @@ import { trackGitOperations } from '../shared/gitOperationTracking.js';
 import { bashToolHasPermission, matchWildcardPattern, permissionRuleExtractPrefix } from './bashPermissions.js';
 import { commandHasAnyCd } from './commandNormalization.js';
 import { interpretCommandResult } from './commandSemantics.js';
-import { getDefaultTimeoutMs, getMaxTimeoutMs, getSimplePrompt } from './prompt.js';
+import { getDefaultTimeoutMs, getSimplePrompt } from './prompt.js';
 import { checkReadOnlyConstraints } from './readOnlyValidation.js';
+import { getBashInputSchema, isBackgroundTasksDisabled, type BashInputSchema } from './inputSchema.js';
 import { ASSISTANT_BLOCKING_BUDGET_MS, mapBashResultToToolResultBlockParam } from './resultMapping.js';
+import { classifyBashToolInput, isSemanticNeutralBashCommand } from './searchReadClassification.js';
+export { isSearchOrReadBashCommand } from './searchReadClassification.js';
 import { parseSedEditCommand } from './sedEditParser.js';
 import { shouldUseSandbox } from './shouldUseSandbox.js';
 import { BASH_TOOL_NAME } from './toolName.js';
@@ -54,121 +55,8 @@ const EOL = '\n';
 
 // Progress display constants
 const PROGRESS_THRESHOLD_MS = 2000; // Show progress after 2 seconds
-// In assistant mode, blocking bash auto-backgrounds after this many ms in the main agent
-// Search commands for collapsible display (grep, find, etc.)
-const BASH_SEARCH_COMMANDS = new Set(['find', 'grep', 'rg', 'ag', 'ack', 'locate', 'which', 'whereis']);
-
-// Read/view commands for collapsible display (cat, head, etc.)
-const BASH_READ_COMMANDS = new Set(['cat', 'head', 'tail', 'less', 'more',
-// Analysis commands
-'wc', 'stat', 'file', 'strings',
-// Data processing — commonly used to parse/transform file content in pipes
-'jq', 'awk', 'cut', 'sort', 'uniq', 'tr']);
-
-// Directory-listing commands for collapsible display (ls, tree, du).
-// Split from BASH_READ_COMMANDS so the summary says "Listed N directories"
-// instead of the misleading "Read N files".
-const BASH_LIST_COMMANDS = new Set(['ls', 'tree', 'du']);
-
-// Commands that are semantic-neutral in any position — pure output/status commands
-// that don't change the read/search nature of the overall pipeline.
-// e.g. `ls dir && echo "---" && ls dir2` is still a read-only compound command.
-const BASH_SEMANTIC_NEUTRAL_COMMANDS = new Set(['echo', 'printf', 'true', 'false', ':' // bash no-op
-]);
-
 // Commands that typically produce no stdout on success
 const BASH_SILENT_COMMANDS = new Set(['mv', 'cp', 'rm', 'mkdir', 'rmdir', 'chmod', 'chown', 'chgrp', 'touch', 'ln', 'cd', 'export', 'unset', 'wait']);
-
-/**
- * Checks if a bash command is a search or read operation.
- * Used to determine if the command should be collapsed in the UI.
- * Returns an object indicating whether it's a search or read operation.
- *
- * For pipelines (e.g., `cat file | bq`), ALL parts must be search/read commands
- * for the whole command to be considered collapsible.
- *
- * Semantic-neutral commands (echo, printf, true, false, :) are skipped in any
- * position, as they're pure output/status commands that don't affect the read/search
- * nature of the pipeline (e.g. `ls dir && echo "---" && ls dir2` is still a read).
- */
-export function isSearchOrReadBashCommand(command: string): {
-  isSearch: boolean;
-  isRead: boolean;
-  isList: boolean;
-} {
-  let partsWithOperators: string[];
-  try {
-    partsWithOperators = splitCommandWithOperators(command);
-  } catch {
-    // If we can't parse the command due to malformed syntax,
-    // it's not a search/read command
-    return {
-      isSearch: false,
-      isRead: false,
-      isList: false
-    };
-  }
-  if (partsWithOperators.length === 0) {
-    return {
-      isSearch: false,
-      isRead: false,
-      isList: false
-    };
-  }
-  let hasSearch = false;
-  let hasRead = false;
-  let hasList = false;
-  let hasNonNeutralCommand = false;
-  let skipNextAsRedirectTarget = false;
-  for (const part of partsWithOperators) {
-    if (skipNextAsRedirectTarget) {
-      skipNextAsRedirectTarget = false;
-      continue;
-    }
-    if (part === '>' || part === '>>' || part === '>&') {
-      skipNextAsRedirectTarget = true;
-      continue;
-    }
-    if (part === '||' || part === '&&' || part === '|' || part === ';') {
-      continue;
-    }
-    const baseCommand = part.trim().split(/\s+/)[0];
-    if (!baseCommand) {
-      continue;
-    }
-    if (BASH_SEMANTIC_NEUTRAL_COMMANDS.has(baseCommand)) {
-      continue;
-    }
-    hasNonNeutralCommand = true;
-    const isPartSearch = BASH_SEARCH_COMMANDS.has(baseCommand);
-    const isPartRead = BASH_READ_COMMANDS.has(baseCommand);
-    const isPartList = BASH_LIST_COMMANDS.has(baseCommand);
-    if (!isPartSearch && !isPartRead && !isPartList) {
-      return {
-        isSearch: false,
-        isRead: false,
-        isList: false
-      };
-    }
-    if (isPartSearch) hasSearch = true;
-    if (isPartRead) hasRead = true;
-    if (isPartList) hasList = true;
-  }
-
-  // Only neutral commands (e.g., just "echo foo") -- not collapsible
-  if (!hasNonNeutralCommand) {
-    return {
-      isSearch: false,
-      isRead: false,
-      isList: false
-    };
-  }
-  return {
-    isSearch: hasSearch,
-    isRead: hasRead,
-    isList: hasList
-  };
-}
 
 /**
  * Checks if a bash command is expected to produce no stdout on success.
@@ -204,7 +92,7 @@ function isSilentBashCommand(command: string): boolean {
     if (!baseCommand) {
       continue;
     }
-    if (lastOperator === '||' && BASH_SEMANTIC_NEUTRAL_COMMANDS.has(baseCommand)) {
+    if (lastOperator === '||' && isSemanticNeutralBashCommand(baseCommand)) {
       continue;
     }
     hasNonFallbackCommand = true;
@@ -219,47 +107,8 @@ function isSilentBashCommand(command: string): boolean {
 const DISALLOWED_AUTO_BACKGROUND_COMMANDS = ['sleep' // Sleep should run in foreground unless explicitly backgrounded by user
 ];
 
-// Check if background tasks are disabled at module load time
-const isBackgroundTasksDisabled =
-// eslint-disable-next-line custom-rules/no-process-env-top-level -- Intentional: schema must be defined at module load
-isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);
-const fullInputSchema = lazySchema(() => z.strictObject({
-  command: z.string().describe('The command to execute'),
-  timeout: semanticNumber(z.number().optional()).describe(`Optional timeout in milliseconds (max ${getMaxTimeoutMs()})`),
-  description: z.string().optional().describe(`Clear, concise description of what this command does in active voice. Never use words like "complex" or "risk" in the description - just describe what it does.
-
-For simple commands (git, npm, standard CLI tools), keep it brief (5-10 words):
-- ls → "List files in current directory"
-- git status → "Show working tree status"
-- npm install → "Install package dependencies"
-
-For commands that are harder to parse at a glance (piped commands, obscure flags, etc.), add enough context to clarify what it does:
-- find . -name "*.tmp" -exec rm {} \\; → "Find and delete all .tmp files recursively"
-- git reset --hard origin/main → "Discard all local changes and match remote main"
-- curl -s url | jq '.data[]' → "Fetch JSON from URL and extract data array elements"`),
-  run_in_background: semanticBoolean(z.boolean().optional()).describe(`Set to true to run this command in the background. Use Read to read the output later.`),
-  dangerouslyDisableSandbox: semanticBoolean(z.boolean().optional()).describe('Set this to true to dangerously override sandbox mode and run commands without sandboxing.'),
-  _simulatedSedEdit: z.object({
-    filePath: z.string(),
-    newContent: z.string()
-  }).optional().describe('Internal: pre-computed sed edit result from preview')
-}));
-
-// Always omit _simulatedSedEdit from the model-facing schema. It is an internal-only
-// field set by SedEditPermissionRequest after the user approves a sed edit preview.
-// Exposing it in the schema would let the model bypass permission checks and the
-// sandbox by pairing an innocuous command with an arbitrary file write.
-// Also conditionally remove run_in_background when background tasks are disabled.
-const inputSchema = lazySchema(() => isBackgroundTasksDisabled ? fullInputSchema().omit({
-  run_in_background: true,
-  _simulatedSedEdit: true
-}) : fullInputSchema().omit({
-  _simulatedSedEdit: true
-}));
-type InputSchema = ReturnType<typeof inputSchema>;
-
-// Use fullInputSchema for the type to always include run_in_background
-// (even when it's omitted from the schema, the code needs to handle it)
+// The execution contract includes run_in_background even when the model-facing
+// schema omits it, because runtime callers still need to handle the field.
 export type { BashToolInput } from './contract.js';
 const COMMON_BACKGROUND_COMMANDS = ['npm', 'yarn', 'pnpm', 'node', 'python', 'python3', 'go', 'cargo', 'make', 'docker', 'terraform', 'webpack', 'vite', 'jest', 'pytest', 'curl', 'wget', 'build', 'test', 'serve', 'watch', 'dev'] as const;
 function getCommandTypeForLogging(command: string): AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS {
@@ -471,16 +320,10 @@ export const BashTool = buildTool({
     };
   },
   isSearchOrReadCommand(input) {
-    const parsed = inputSchema().safeParse(input);
-    if (!parsed.success) return {
-      isSearch: false,
-      isRead: false,
-      isList: false
-    };
-    return isSearchOrReadBashCommand(parsed.data.command);
+    return classifyBashToolInput(input);
   },
-  get inputSchema(): InputSchema {
-    return inputSchema();
+  get inputSchema(): BashInputSchema {
+    return getBashInputSchema();
   },
   get outputSchema(): OutputSchema {
     return outputSchema();
@@ -758,7 +601,7 @@ export const BashTool = buildTool({
   isResultTruncated(output: Out): boolean {
     return isOutputLineTruncated(output.stdout) || isOutputLineTruncated(output.stderr);
   }
-} satisfies ToolDef<InputSchema, Out, BashProgress>);
+} satisfies ToolDef<BashInputSchema, Out, BashProgress>);
 async function* runShellCommand({
   input,
   abortController,

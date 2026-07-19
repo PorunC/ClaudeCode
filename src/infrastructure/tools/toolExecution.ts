@@ -72,10 +72,8 @@ import { createProgressMessage } from '../messages/createProgressMessage.js'
 import {
   createStopHookSummaryMessage,
 } from '../messages/createSystemMessage.js'
-import {
-  createToolResultStopMessage,
-  withMemoryCorrectionHint,
-} from '../../utils/messages.js'
+import { createToolResultStopMessage } from '../../utils/messages.js'
+import { withMemoryCorrectionHint } from '../messages/memoryCorrectionHint.js'
 import type {
   PermissionDecisionReason,
   PermissionResult,

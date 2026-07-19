@@ -1,4 +1,3 @@
-import { feature } from 'bun:bundle'
 import { describe, expect, test } from 'bun:test'
 import {
   AUTO_REJECT_MESSAGE,
@@ -47,7 +46,7 @@ describe('permission rejection message rules', () => {
     )
   })
 
-  test('keeps legacy message exports and feature semantics compatible', async () => {
+  test('keeps legacy domain message exports compatible', async () => {
     const legacy = await import('../../utils/messages.js')
 
     expect(legacy.AUTO_REJECT_MESSAGE).toBe(AUTO_REJECT_MESSAGE)
@@ -66,12 +65,6 @@ describe('permission rejection message rules', () => {
     expect(legacy.SUBAGENT_REJECT_MESSAGE).toBe(SUBAGENT_REJECT_MESSAGE)
     expect(legacy.SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX).toBe(
       SUBAGENT_REJECT_MESSAGE_WITH_REASON_PREFIX,
-    )
-    expect(legacy.buildYoloRejectionMessage('unsafe command')).toBe(
-      buildYoloRejectionMessage(
-        'unsafe command',
-        feature('BASH_CLASSIFIER') ? true : false,
-      ),
     )
   })
 })

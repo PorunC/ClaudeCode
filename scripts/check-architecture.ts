@@ -79,6 +79,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['buildMessageLookups', 'presentation/messages/messageLookups.ts'],
   ['buildSubagentLookups', 'presentation/messages/messageLookups.ts'],
+  [
+    'buildYoloRejectionMessage',
+    'bootstrap/permissionRejectionMessages.ts',
+  ],
   ['CANCEL_MESSAGE', 'domain/conversation/messageText.ts'],
   ['countToolCalls', 'domain/conversation/messageHistory.ts'],
   [
@@ -259,6 +263,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
   ['SYNTHETIC_MODEL', 'domain/model/identity.ts'],
+  [
+    'withMemoryCorrectionHint',
+    'infrastructure/messages/memoryCorrectionHint.ts',
+  ],
 ])
 const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
   ['isHumanTurn', 'domain/conversation/messageRules.ts'],

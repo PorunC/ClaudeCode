@@ -29,7 +29,7 @@ import type {
 import { setClassifierApproval } from '../../utils/classifierApprovals.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { executePermissionRequestHooks } from '../../utils/hooks.js'
-import { withMemoryCorrectionHint } from '../../utils/messages.js'
+import { withMemoryCorrectionHint } from '../../infrastructure/messages/memoryCorrectionHint.js'
 import type { PermissionDecision } from '../../utils/permissions/PermissionResult.js'
 import {
   applyPermissionUpdates,

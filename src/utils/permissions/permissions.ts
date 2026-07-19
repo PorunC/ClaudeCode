@@ -76,9 +76,9 @@ import {
 import {
   AUTO_REJECT_MESSAGE,
   buildClassifierUnavailableMessage,
-  buildYoloRejectionMessage,
   DONT_ASK_REJECT_MESSAGE,
 } from '../../domain/permissions/rejectionMessages.js'
+import { buildYoloRejectionMessage } from '../../bootstrap/permissionRejectionMessages.js'
 import { getFeatureValue_CACHED_WITH_REFRESH } from '../../services/analytics/growthbook.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -880,10 +880,7 @@ export const hasPermissionsToUseTool: CanUseToolFn = async (
             classifier: 'auto-mode',
             reason: classifierResult.reason,
           },
-          message: buildYoloRejectionMessage(
-            classifierResult.reason,
-            feature('BASH_CLASSIFIER') ? true : false,
-          ),
+          message: buildYoloRejectionMessage(classifierResult.reason),
         }
       }
 

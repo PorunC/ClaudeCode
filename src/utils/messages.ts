@@ -33,9 +33,6 @@ import {
   REJECT_MESSAGE,
   stripPromptXMLTags,
 } from '../domain/conversation/messageText.js'
-import {
-  buildYoloRejectionMessage as buildYoloRejectionMessageText,
-} from '../domain/permissions/rejectionMessages.js'
 import { SYNTHETIC_MODEL } from '../domain/model/identity.js'
 export {
   CANCEL_MESSAGE,
@@ -64,11 +61,7 @@ export {
 } from '../domain/permissions/rejectionMessages.js'
 export { SYNTHETIC_MODEL } from '../domain/model/identity.js'
 import { OUTPUT_STYLE_CONFIG } from '../constants/outputStyles.js'
-import { isAutoMemoryEnabled } from '../memdir/paths.js'
-import {
-  checkStatsigFeatureGate_CACHED_MAY_BE_STALE,
-  getFeatureValue_CACHED_MAY_BE_STALE,
-} from '../services/analytics/growthbook.js'
+import { checkStatsigFeatureGate_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
   getImageTooLargeErrorMessage,
   getPdfInvalidErrorMessage,
@@ -128,6 +121,10 @@ export {
 export {
   getMessagesAfterCompactBoundary,
 } from '../bootstrap/compactBoundary.js'
+export {
+  buildYoloRejectionMessage,
+} from '../bootstrap/permissionRejectionMessages.js'
+export { withMemoryCorrectionHint } from '../infrastructure/messages/memoryCorrectionHint.js'
 export { formatCommandInputTags } from '../domain/conversation/localCommand.js'
 
 import type {
@@ -272,24 +269,7 @@ function getTeammateMailbox(): typeof import('./teammateMailbox.js') {
 
 import { isToolSearchEnabledOptimistic } from './toolSearch.js'
 
-const MEMORY_CORRECTION_HINT =
-  "\n\nNote: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions."
-
 const TOOL_REFERENCE_TURN_BOUNDARY = 'Tool loaded.'
-
-/**
- * Appends a memory correction hint to a rejection/cancellation message
- * when auto-memory is enabled and the GrowthBook flag is on.
- */
-export function withMemoryCorrectionHint(message: string): string {
-  if (
-    isAutoMemoryEnabled() &&
-    getFeatureValue_CACHED_MAY_BE_STALE('tengu_amber_prism', false)
-  ) {
-    return message + MEMORY_CORRECTION_HINT
-  }
-  return message
-}
 
 /**
  * Derive a short stable message ID (6-char base36 string) from a UUID.
@@ -309,13 +289,6 @@ export function deriveShortMessageId(uuid: string): string {
 // but the content is fake, which poisons training data if submitted.
 export const SYNTHETIC_TOOL_RESULT_PLACEHOLDER =
   '[Tool result missing due to internal error]'
-
-export function buildYoloRejectionMessage(reason: string): string {
-  return buildYoloRejectionMessageText(
-    reason,
-    feature('BASH_CLASSIFIER') ? true : false,
-  )
-}
 
 function isSyntheticApiErrorMessage(
   message: Message,

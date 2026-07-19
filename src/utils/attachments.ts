@@ -192,9 +192,19 @@ import {
   getUserMessageText,
 } from '../domain/conversation/messageText.js'
 import {
+  hasToolResultContent,
   isHumanTurn,
+  isToolResultBlock,
   isThinkingMessage,
 } from '../domain/conversation/messageRules.js'
+import {
+  collectRecentSuccessfulTools,
+  collectSurfacedMemories,
+} from '../domain/conversation/memorySelectionContext.js'
+export {
+  collectRecentSuccessfulTools,
+  collectSurfacedMemories,
+} from '../domain/conversation/memorySelectionContext.js'
 import {
   extractAgentMentions,
   extractAtMentionedFiles,
@@ -2255,30 +2265,6 @@ async function getRelevantMemoryAttachments(
 }
 
 /**
- * Scan messages for past relevant_memories attachments.  Returns both the
- * set of surfaced paths (for selector de-dup) and cumulative byte count
- * (for session-total throttle).  Scanning messages rather than tracking
- * in toolUseContext means compact naturally resets both — old attachments
- * are gone from the compacted transcript, so re-surfacing is valid again.
- */
-export function collectSurfacedMemories(messages: ReadonlyArray<Message>): {
-  paths: Set<string>
-  totalBytes: number
-} {
-  const paths = new Set<string>()
-  let totalBytes = 0
-  for (const m of messages) {
-    if (m.type === 'attachment' && m.attachment.type === 'relevant_memories') {
-      for (const mem of m.attachment.memories) {
-        paths.add(mem.path)
-        totalBytes += mem.content.length
-      }
-    }
-  }
-  return { paths, totalBytes }
-}
-
-/**
  * Reads a set of relevance-ranked memory files for injection as
  * <system-reminder> attachments. Enforces both MAX_MEMORY_LINES and
  * MAX_MEMORY_BYTES via readFileInRange's truncateOnByteLimit option.
@@ -2435,86 +2421,6 @@ export function startRelevantMemoryPrefetch(
   })
   return handle
 }
-
-type ToolResultBlock = {
-  type: 'tool_result'
-  tool_use_id: string
-  is_error?: boolean
-}
-
-function isToolResultBlock(b: unknown): b is ToolResultBlock {
-  return (
-    typeof b === 'object' &&
-    b !== null &&
-    (b as ToolResultBlock).type === 'tool_result' &&
-    typeof (b as ToolResultBlock).tool_use_id === 'string'
-  )
-}
-
-/**
- * Check whether a user message's content contains tool_result blocks.
- * This is more reliable than checking `toolUseResult === undefined` because
- * sub-agent tool result messages explicitly set `toolUseResult` to `undefined`
- * when `preserveToolUseResults` is false (the default for Explore agents).
- */
-function hasToolResultContent(content: unknown): boolean {
-  return Array.isArray(content) && content.some(isToolResultBlock)
-}
-
-/**
- * Tools that succeeded (and never errored) since the previous real turn
- * boundary.  The memory selector uses this to suppress docs about tools
- * that are working — surfacing reference material for a tool the model
- * is already calling successfully is noise.
- *
- * Any error → tool excluded (model is struggling, docs stay available).
- * No result yet → also excluded (outcome unknown).
- *
- * tool_use lives in assistant content; tool_result in user content
- * (toolUseResult set, isMeta undefined).  Both are within the scan window.
- * Backward scan sees results before uses so we collect both by id and
- * resolve after.
- */
-export function collectRecentSuccessfulTools(
-  messages: ReadonlyArray<Message>,
-  lastUserMessage: Message,
-): readonly string[] {
-  const useIdToName = new Map<string, string>()
-  const resultByUseId = new Map<string, boolean>()
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i]
-    if (!m) continue
-    if (isHumanTurn(m) && m !== lastUserMessage) break
-    if (m.type === 'assistant' && typeof m.message.content !== 'string') {
-      for (const block of m.message.content) {
-        if (block.type === 'tool_use') useIdToName.set(block.id, block.name)
-      }
-    } else if (
-      m.type === 'user' &&
-      'message' in m &&
-      Array.isArray(m.message.content)
-    ) {
-      for (const block of m.message.content) {
-        if (isToolResultBlock(block)) {
-          resultByUseId.set(block.tool_use_id, block.is_error === true)
-        }
-      }
-    }
-  }
-  const failed = new Set<string>()
-  const succeeded = new Set<string>()
-  for (const [id, name] of useIdToName) {
-    const errored = resultByUseId.get(id)
-    if (errored === undefined) continue
-    if (errored) {
-      failed.add(name)
-    } else {
-      succeeded.add(name)
-    }
-  }
-  return [...succeeded].filter(t => !failed.has(t))
-}
-
 
 /**
  * Filters prefetched memory attachments to exclude memories the model already

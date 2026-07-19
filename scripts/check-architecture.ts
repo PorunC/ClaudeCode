@@ -348,6 +348,14 @@ const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
   ['isHumanTurn', 'domain/conversation/messageRules.ts'],
 ])
 const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
+  [
+    'collectRecentSuccessfulTools',
+    'domain/conversation/memorySelectionContext.ts',
+  ],
+  [
+    'collectSurfacedMemories',
+    'domain/conversation/memorySelectionContext.ts',
+  ],
   ['extractAgentMentions', 'domain/conversation/mentions.ts'],
   ['extractAtMentionedFiles', 'domain/conversation/mentions.ts'],
   ['extractMcpResourceMentions', 'domain/conversation/mentions.ts'],

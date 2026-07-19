@@ -47,6 +47,19 @@ type ToolResultBlock = {
   [key: string]: unknown
 }
 
+export function isToolResultBlock(value: unknown): value is ToolResultBlock {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as ToolResultBlock).type === 'tool_result' &&
+    typeof (value as ToolResultBlock).tool_use_id === 'string'
+  )
+}
+
+export function hasToolResultContent(content: unknown): boolean {
+  return Array.isArray(content) && content.some(isToolResultBlock)
+}
+
 export type ToolUseRequestMessage = NormalizedAssistantMessage & {
   message: { content: [ToolUseBlock] }
 }

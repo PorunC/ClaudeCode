@@ -6,6 +6,7 @@ import {
   SYNTHETIC_MESSAGES,
 } from './messageText.js'
 import {
+  hasToolResultContent,
   isCompactBoundaryMessage,
   isHumanTurn,
   isHookAttachmentMessage,
@@ -13,6 +14,7 @@ import {
   isSyntheticMessage,
   isSystemLocalCommandMessage,
   isThinkingMessage,
+  isToolResultBlock,
   isToolReferenceBlock,
   isToolUseRequestMessage,
   isToolUseResultMessage,
@@ -23,6 +25,25 @@ function asMessage(value: unknown): Message {
 }
 
 describe('conversation message rules', () => {
+  test('recognizes tool-result blocks anywhere in structured content', () => {
+    expect(
+      isToolResultBlock({
+        type: 'tool_result',
+        tool_use_id: 'tool-1',
+        is_error: true,
+      }),
+    ).toBeTrue()
+    expect(isToolResultBlock({ type: 'tool_result' })).toBeFalse()
+    expect(isToolResultBlock(null)).toBeFalse()
+    expect(
+      hasToolResultContent([
+        { type: 'text', text: 'before' },
+        { type: 'tool_result', tool_use_id: 'tool-1' },
+      ]),
+    ).toBeTrue()
+    expect(hasToolResultContent('plain text')).toBeFalse()
+  })
+
   test('recognizes compact boundary system messages', () => {
     expect(
       isCompactBoundaryMessage({ type: 'system', subtype: 'compact_boundary' }),

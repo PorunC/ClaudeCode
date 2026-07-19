@@ -282,6 +282,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'withMemoryCorrectionHint',
     'infrastructure/messages/memoryCorrectionHint.ts',
   ],
+  ['wrapCommandText', 'domain/conversation/messageOriginText.ts'],
 ])
 const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([
   ['isHumanTurn', 'domain/conversation/messageRules.ts'],

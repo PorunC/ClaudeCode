@@ -111,7 +111,7 @@ import { roughTokenCountEstimationForMessages } from '../../bootstrap/roughToken
 import { notifyCompaction } from '../api/promptCacheBreakDetection.js'
 import { getRetryDelay } from '../../shared/retry/backoff.js'
 import { roughTokenCountEstimation } from '../../shared/text/tokenEstimation.js'
-import { logPermissionContextForAnts } from '../internalLogging.js'
+import { logPermissionContextForAnts } from '../../bootstrap/internalLogging.js'
 import { groupMessagesByApiRound } from './grouping.js'
 import {
   getCompactPrompt,

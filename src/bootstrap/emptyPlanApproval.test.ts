@@ -9,6 +9,7 @@ test('empty plan composition forwards runtime context to shared auto cleanup', (
       markExitedPlanMode: () => events.push('mark-exited'),
       markPlanModeExitAttachment: () => events.push('plan-attachment'),
     },
+    cancelPlanApproval: () => events.push('cancel'),
     exitAutoMode: input => {
       events.push(`exit-auto:${input.outcome}`)
       input.updateToolPermissionContext(context => context)

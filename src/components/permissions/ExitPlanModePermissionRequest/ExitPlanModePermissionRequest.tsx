@@ -2,7 +2,7 @@ import { feature } from 'bun:bundle';
 import figures from 'figures';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNotifications } from 'src/context/notifications.js';
-import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
+import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from 'src/services/analytics/index.js';
 import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStateHooks.js';
 import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
@@ -10,6 +10,7 @@ import { respondToEmptyPlanApproval } from '../../../bootstrap/emptyPlanApproval
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
 import { editPlanExternally } from '../../../bootstrap/planExternalEditor.js';
 import { loadInitialPlanApprovalContent, loadPlanApprovalView } from '../../../bootstrap/planApprovalLoading.js';
+import { cancelPlanApproval } from '../../../bootstrap/planApprovalCancellation.js';
 import { exitPlanAutoMode } from '../../../bootstrap/planAutoModeExit.js';
 import { addPlanFeedbackImage } from '../../../bootstrap/planFeedbackImagePaste.js';
 import { buildPermissionUpdates } from '../../../bootstrap/planPermissionUpdates.js';
@@ -28,7 +29,7 @@ import { toIDEDisplayName } from '../../../utils/ide.js';
 import { getMainLoopModel, getRuntimeMainLoopModel } from '../../../utils/model/model.js';
 import { isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/permissions/bashClassifier.js';
 import { type PermissionMode } from '../../../utils/permissions/PermissionMode.js';
-import { getPewterLedgerVariant, isPlanModeInterviewPhaseEnabled } from '../../../utils/planModeV2.js';
+import { getPewterLedgerVariant } from '../../../utils/planModeV2.js';
 import { type OptionWithDescription, Select } from '../../CustomSelect/index.js';
 import { Markdown } from '../../Markdown.js';
 import { PermissionDialog } from '../PermissionDialog.js';
@@ -319,17 +320,13 @@ export function ExitPlanModePermissionRequest({
   const handleResponseRef = useRef(handleResponse);
   handleResponseRef.current = handleResponse;
   const handleCancelRef = useRef<() => void>(undefined);
-  handleCancelRef.current = () => {
-    logEvent('tengu_plan_exit', {
-      planLengthChars: currentPlan.length,
-      outcome: 'no' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-      planStructureVariant
-    });
-    onDone();
-    onReject();
-    toolUseConfirm.onReject();
-  };
+  handleCancelRef.current = () => cancelPlanApproval({
+    planLengthChars: currentPlan.length,
+    planStructureVariant,
+    onDone: () => onDone(),
+    onReject: () => onReject(),
+    rejectToolUse: () => toolUseConfirm.onReject()
+  });
   const useStickyFooter = !isEmpty && !!setStickyFooter;
   useLayoutEffect(() => {
     if (!useStickyFooter) return;

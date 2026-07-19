@@ -14,6 +14,14 @@ function createDependencies(
       events.push(
         `record:${event.planLengthChars}:${event.outcome}:${String(event.planStructureVariant)}`,
       ),
+    cancelPlanApproval: input => {
+      events.push(
+        `cancel:${input.planLengthChars}:${String(input.planStructureVariant)}`,
+      )
+      input.onDone()
+      input.onReject()
+      input.rejectToolUse()
+    },
     exitAutoMode: outcome => events.push(`exit-auto:${outcome}`),
     markExitedPlanMode: () => events.push('mark-exited'),
     markPlanModeExitAttachment: () => events.push('plan-attachment'),
@@ -83,7 +91,7 @@ describe('empty plan approval application flow', () => {
     )
 
     expect(events).toEqual([
-      'record:0:no:trim',
+      'cancel:0:trim',
       'done',
       'reject-dialog',
       'reject-tool',

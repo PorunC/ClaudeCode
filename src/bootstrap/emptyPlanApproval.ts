@@ -17,6 +17,10 @@ import {
   exitPlanAutoMode as runExitPlanAutoMode,
   type PlanAutoModeExitHandler,
 } from './planAutoModeExit.js'
+import {
+  cancelPlanApproval as runCancelPlanApproval,
+  type PlanApprovalCancellationHandler,
+} from './planApprovalCancellation.js'
 
 export type EmptyPlanApprovalInput = RespondToEmptyPlanApprovalInput & {
   updateToolPermissionContext(
@@ -25,7 +29,11 @@ export type EmptyPlanApprovalInput = RespondToEmptyPlanApprovalInput & {
 }
 
 export type EmptyPlanApprovalComposition = {
-  application: Omit<RespondToEmptyPlanApprovalDependencies, 'exitAutoMode'>
+  application: Omit<
+    RespondToEmptyPlanApprovalDependencies,
+    'cancelPlanApproval' | 'exitAutoMode'
+  >
+  cancelPlanApproval: PlanApprovalCancellationHandler
   exitAutoMode: PlanAutoModeExitHandler
 }
 
@@ -37,6 +45,8 @@ export function createEmptyPlanApprovalHandler(
     runRespondToEmptyPlanApproval(
       {
         ...composition.application,
+        cancelPlanApproval: cancellation =>
+          composition.cancelPlanApproval(cancellation),
         exitAutoMode: outcome => {
           composition.exitAutoMode({
             outcome,
@@ -66,5 +76,6 @@ const dependencies: EmptyPlanApprovalComposition['application'] = {
 /** Runtime-composed empty-plan response flow for ExitPlan. */
 export const respondToEmptyPlanApproval = createEmptyPlanApprovalHandler({
   application: dependencies,
+  cancelPlanApproval: runCancelPlanApproval,
   exitAutoMode: runExitPlanAutoMode,
 })

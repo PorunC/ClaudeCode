@@ -3,10 +3,11 @@ import {
   type EmptyPlanPermissionUpdate,
   type EmptyPlanResponse,
 } from '../../domain/plans/emptyPlanApproval.js'
+import type { CancelPlanApprovalInput } from './cancelPlanApproval.js'
 
 export type EmptyPlanExitEvent = {
   planLengthChars: 0
-  outcome: 'yes-default' | 'no'
+  outcome: 'yes-default'
   planStructureVariant: unknown
 }
 
@@ -24,6 +25,7 @@ export type RespondToEmptyPlanApprovalInput = {
 
 export type RespondToEmptyPlanApprovalDependencies = {
   recordPlanExit(event: EmptyPlanExitEvent): void
+  cancelPlanApproval(input: CancelPlanApprovalInput): void
   exitAutoMode(outcome: string): void
   markExitedPlanMode(): void
   markPlanModeExitAttachment(): void
@@ -35,19 +37,22 @@ export function respondToEmptyPlanApproval(
   input: RespondToEmptyPlanApprovalInput,
 ): void {
   const decision = getEmptyPlanApprovalDecision(input.response)
+  if (decision.kind === 'reject') {
+    dependencies.cancelPlanApproval({
+      planLengthChars: 0,
+      planStructureVariant: input.planStructureVariant,
+      onDone: () => input.onDone(),
+      onReject: () => input.onReject(),
+      rejectToolUse: () => input.rejectToolUse(),
+    })
+    return
+  }
+
   dependencies.recordPlanExit({
     planLengthChars: 0,
     outcome: decision.outcome,
     planStructureVariant: input.planStructureVariant,
   })
-
-  if (decision.kind === 'reject') {
-    input.onDone()
-    input.onReject()
-    input.rejectToolUse()
-    return
-  }
-
   dependencies.exitAutoMode(decision.outcome)
   dependencies.markExitedPlanMode()
   dependencies.markPlanModeExitAttachment()

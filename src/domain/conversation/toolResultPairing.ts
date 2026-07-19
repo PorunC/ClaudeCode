@@ -1,3 +1,9 @@
+import type {
+  AssistantMessage,
+  Message,
+  UserMessage,
+} from '../../types/message.js'
+
 // This satisfies API pairing structurally but must not enter training data.
 export const SYNTHETIC_TOOL_RESULT_PLACEHOLDER =
   '[Tool result missing due to internal error]'
@@ -31,6 +37,42 @@ export function analyzeToolResultPairing(
     ),
     hasDuplicateToolResults,
   }
+}
+
+/** Remove assistant messages containing any tool use without a result. */
+export function filterIncompleteToolCalls(messages: Message[]): Message[] {
+  const toolUseIdsWithResults = new Set<string>()
+
+  for (const message of messages) {
+    if (message?.type === 'user') {
+      const userMessage = message as UserMessage
+      const content = userMessage.message.content
+      if (Array.isArray(content)) {
+        for (const block of content) {
+          if (block.type === 'tool_result' && block.tool_use_id) {
+            toolUseIdsWithResults.add(block.tool_use_id)
+          }
+        }
+      }
+    }
+  }
+
+  return messages.filter(message => {
+    if (message?.type === 'assistant') {
+      const assistantMessage = message as AssistantMessage
+      const content = assistantMessage.message.content
+      if (Array.isArray(content)) {
+        const hasIncompleteToolCall = content.some(
+          block =>
+            block.type === 'tool_use' &&
+            block.id &&
+            !toolUseIdsWithResults.has(block.id),
+        )
+        return !hasIncompleteToolCall
+      }
+    }
+    return true
+  })
 }
 
 export type SyntheticToolResultBlock = {

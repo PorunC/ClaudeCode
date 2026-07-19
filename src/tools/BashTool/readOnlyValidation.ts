@@ -21,7 +21,7 @@ import {
   validateFlags,
 } from '../../utils/shell/readOnlyCommandValidation.js'
 import type { BashToolInput } from './contract.js'
-import { isNormalizedGitCommand } from './bashPermissions.js'
+import { isNormalizedGitCommand } from './commandNormalization.js'
 import { bashCommandIsSafe_DEPRECATED } from './bashSecurity.js'
 import {
   COMMAND_OPERATION_TYPE,

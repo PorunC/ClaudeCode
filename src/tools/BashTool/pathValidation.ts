@@ -20,7 +20,7 @@ import {
   validatePath,
 } from '../../utils/permissions/pathValidation.js'
 import type { BashToolInput } from './contract.js'
-import { stripSafeWrappers } from './bashPermissions.js'
+import { stripSafeWrappers } from './commandNormalization.js'
 import { sedCommandIsAllowedByAllowlist } from './sedValidation.js'
 
 export type PathCommand =
@@ -1162,7 +1162,7 @@ function astRedirectsToOutputRedirections(redirects: Redirect[]): {
 // #21503. The expanded version lives here (the only prod consumer) instead.
 //
 // KEEP IN SYNC with:
-//   - SAFE_WRAPPER_PATTERNS in bashPermissions.ts (text-based stripSafeWrappers)
+//   - SAFE_WRAPPER_PATTERNS in commandNormalization.ts (text-based stripSafeWrappers)
 //   - the wrapper-stripping loop in checkSemantics (src/utils/bash/ast.ts ~1860)
 // If you add a wrapper in either, add it here too. Asymmetry means
 // checkSemantics exposes the wrapped command to semantic checks but path
@@ -1255,7 +1255,7 @@ function skipEnvFlags(a: readonly string[]): number {
 }
 
 /**
- * Argv-level counterpart to stripSafeWrappers (bashPermissions.ts). Strips
+ * Argv-level counterpart to stripSafeWrappers (commandNormalization.ts). Strips
  * wrapper commands from AST-derived argv. Env vars are already separated
  * into SimpleCommand.envVars so no env-var stripping here.
  */

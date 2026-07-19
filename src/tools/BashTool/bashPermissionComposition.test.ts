@@ -31,6 +31,7 @@ describe('Bash permission composition', () => {
     const helperFiles = [
       'bashCommandHelpers.ts',
       'bashPermissions.ts',
+      'commandNormalization.ts',
       'modeValidation.ts',
       'pathValidation.ts',
       'readOnlyValidation.ts',
@@ -56,5 +57,34 @@ describe('Bash permission composition', () => {
           imported.path === './shouldUseSandbox.js',
       ),
     ).toBe(false)
+  })
+
+  test('legacy permission exports preserve normalization identities', async () => {
+    const legacy = await import('./bashPermissions.js')
+    const normalization = await import('./commandNormalization.js')
+
+    expect(legacy.stripSafeWrappers).toBe(normalization.stripSafeWrappers)
+    expect(legacy.isNormalizedGitCommand).toBe(
+      normalization.isNormalizedGitCommand,
+    )
+    expect(legacy.isNormalizedCdCommand).toBe(
+      normalization.isNormalizedCdCommand,
+    )
+    expect(legacy.commandHasAnyCd).toBe(normalization.commandHasAnyCd)
+  })
+
+  test('validation helpers import the normalization owner directly', () => {
+    for (const helperFile of ['pathValidation.ts', 'readOnlyValidation.ts']) {
+      const source = readFileSync(new URL(helperFile, import.meta.url), 'utf8')
+      const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
+
+      expect(
+        imports.some(
+          imported =>
+            imported.kind === 'import-statement' &&
+            imported.path === './bashPermissions.js',
+        ),
+      ).toBe(false)
+    }
   })
 })

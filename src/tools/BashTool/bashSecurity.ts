@@ -2078,7 +2078,7 @@ function validateCommentQuoteDesync(
  * stripped by stripCommentLines (trimmed line starts with `#`).
  *
  * In bash, `\n` inside quotes is a literal character and part of the argument.
- * But stripCommentLines (called by stripSafeWrappers in bashPermissions before
+ * But stripCommentLines (called by stripSafeWrappers in commandNormalization before
  * path validation and rule matching) processes commands LINE-BY-LINE via
  * `command.split('\n')` without tracking quote state. A quoted newline lets an
  * attacker position the next line to start with `#` (after trim), causing

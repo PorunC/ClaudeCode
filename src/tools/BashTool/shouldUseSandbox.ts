@@ -7,8 +7,8 @@ import {
   bashPermissionRule,
   matchWildcardPattern,
   stripAllLeadingEnvVars,
-  stripSafeWrappers,
 } from './bashPermissions.js'
+import { stripSafeWrappers } from './commandNormalization.js'
 
 type SandboxInput = {
   command?: string

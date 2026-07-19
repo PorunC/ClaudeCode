@@ -15,6 +15,7 @@ import {
   type Output as FileReadToolOutput,
   readImageWithTokenBudget,
 } from '../tools/FileReadTool/FileReadTool.js'
+import { buildImageContentBlocks as buildImageContentBlocksInfrastructure } from '../infrastructure/messages/imageContentBlocks.js'
 import { FileTooLargeError, readFileInRange } from './readFileInRange.js'
 import { expandPath } from './path.js'
 import { countCharInString } from './stringUtils.js'
@@ -60,18 +61,11 @@ import type {
 import {
   type QueuedCommand,
   getImagePasteIds,
-  isValidImagePaste,
 } from 'src/types/textInputTypes.js'
 import type { UUID } from 'crypto'
 import { getSettings_DEPRECATED } from './settings/settings.js'
 import { getSnippetForTwoFileDiff } from 'src/tools/FileEditTool/utils.js'
-import type {
-  ContentBlockParam,
-  ImageBlockParam,
-  Base64ImageSource,
-} from '@anthropic-ai/sdk/resources/messages.mjs'
-import { maybeResizeAndDownsampleImageBlock } from './imageResizer.js'
-import type { PastedContent } from './config.js'
+import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs'
 import { getGlobalConfig } from './config.js'
 import {
   getDefaultSonnetModel,
@@ -1259,31 +1253,11 @@ export function getAgentPendingMessageAttachments(
 }
 
 async function buildImageContentBlocks(
-  pastedContents: Record<number, PastedContent> | undefined,
-): Promise<ImageBlockParam[]> {
-  if (!pastedContents) {
-    return []
-  }
-  const imageContents = Object.values(pastedContents).filter(isValidImagePaste)
-  if (imageContents.length === 0) {
-    return []
-  }
-  const results = await Promise.all(
-    imageContents.map(async img => {
-      const imageBlock: ImageBlockParam = {
-        type: 'image',
-        source: {
-          type: 'base64',
-          media_type: (img.mediaType ||
-            'image/png') as Base64ImageSource['media_type'],
-          data: img.content,
-        },
-      }
-      const resized = await maybeResizeAndDownsampleImageBlock(imageBlock)
-      return resized.block
-    }),
-  )
-  return results
+  pastedContents: Parameters<
+    typeof buildImageContentBlocksInfrastructure
+  >[0],
+): ReturnType<typeof buildImageContentBlocksInfrastructure> {
+  return buildImageContentBlocksInfrastructure(pastedContents)
 }
 
 async function getPlanModeAttachments(

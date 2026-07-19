@@ -52,7 +52,7 @@ import {
   getAddDirEnabledPlugins,
   getAddDirExtraMarketplaces,
 } from './addDirPluginSettings.js'
-import { markPluginVersionOrphaned } from './cacheUtils.js'
+import { markPluginVersionOrphaned } from '../../infrastructure/plugins/orphanedVersionStorage.js'
 import { classifyFetchError, logPluginFetch } from './fetchTelemetry.js'
 import { removeAllPluginsForMarketplace } from './installedPluginsManager.js'
 import {

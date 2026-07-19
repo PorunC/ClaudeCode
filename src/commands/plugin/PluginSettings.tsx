@@ -12,7 +12,7 @@ import { useKeybinding, useKeybindings } from '../../keybindings/useKeybinding.j
 import { useAppState, useSetAppState } from '../../state/appStateHooks.js';
 import type { PluginError } from '../../types/plugin.js';
 import { errorMessage } from '../../utils/errors.js';
-import { clearAllCaches } from '../../utils/plugins/cacheUtils.js';
+import { clearAllCaches } from '../../bootstrap/pluginCaches.js';
 import { loadMarketplacesWithGracefulDegradation } from '../../utils/plugins/marketplaceHelpers.js';
 import { loadKnownMarketplacesConfig, removeMarketplaceSource } from '../../utils/plugins/marketplaceManager.js';
 import { getPluginEditableScopes } from '../../utils/plugins/pluginStartupCheck.js';

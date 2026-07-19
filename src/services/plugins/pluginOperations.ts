@@ -18,10 +18,8 @@ import type { LoadedPlugin, PluginManifest } from '../../types/plugin.js'
 import { isENOENT, toError } from '../../utils/errors.js'
 import { getFsImplementation } from '../../utils/fsOperations.js'
 import { logError } from '../../utils/log.js'
-import {
-  clearAllCaches,
-  markPluginVersionOrphaned,
-} from '../../utils/plugins/cacheUtils.js'
+import { clearAllCaches } from '../../bootstrap/pluginCaches.js'
+import { markPluginVersionOrphaned } from '../../infrastructure/plugins/orphanedVersionStorage.js'
 import {
   findReverseDependents,
   formatReverseDependentsSuffix,

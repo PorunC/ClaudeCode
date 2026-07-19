@@ -22,7 +22,7 @@ import {
   updateSettingsForSource,
 } from '../settings/settings.js'
 import { buildPluginTelemetryFields } from '../telemetry/pluginTelemetry.js'
-import { clearAllCaches } from './cacheUtils.js'
+import { clearAllCaches } from '../../bootstrap/pluginCaches.js'
 import {
   formatDependencyCountSuffix,
   getEnabledPluginIdsForScope,

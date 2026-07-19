@@ -48,14 +48,12 @@ import { createToolUseSummaryMessage } from './infrastructure/messages/createPro
 import { createUserMessage } from './infrastructure/messages/createUserMessage.js'
 import { createUserInterruptionMessage } from './infrastructure/messages/userInputMessages.js'
 import { getMessagesAfterCompactBoundary } from './bootstrap/compactBoundary.js'
+import { stripSignatureBlocks } from './bootstrap/signatureBlocks.js'
 import {
   createSystemMessage,
   createMicrocompactBoundaryMessage,
 } from './infrastructure/messages/createSystemMessage.js'
-import {
-  normalizeMessagesForAPI,
-  stripSignatureBlocks,
-} from './utils/messages.js'
+import { normalizeMessagesForAPI } from './utils/messages.js'
 import { generateToolUseSummary } from './services/toolUseSummary/toolUseSummaryGenerator.js'
 import { prependUserContext, appendSystemContext } from './utils/api.js'
 import {

@@ -126,6 +126,7 @@ export {
   getMessagesAfterCompactBoundary,
 } from '../bootstrap/compactBoundary.js'
 export { ensureToolResultPairing } from '../bootstrap/toolResultPairing.js'
+export { stripSignatureBlocks } from '../bootstrap/signatureBlocks.js'
 export {
   buildYoloRejectionMessage,
 } from '../bootstrap/permissionRejectionMessages.js'
@@ -2934,45 +2935,4 @@ export function filterOrphanedThinkingOnlyMessages(
     })
   }
   return result.messages
-}
-
-/**
- * Strip signature-bearing blocks (thinking, redacted_thinking, connector_text)
- * from all assistant messages. Their signatures are bound to the API key that
- * generated them; after a credential change (e.g. /login) they're invalid and
- * the API rejects them with a 400.
- */
-export function stripSignatureBlocks(messages: Message[]): Message[] {
-  let changed = false
-  const result = messages.map(msg => {
-    if (msg.type !== 'assistant') return msg
-
-    const content = msg.message.content
-    if (!Array.isArray(content)) return msg
-
-    const filtered = content.filter(block => {
-      if (isThinkingBlock(block)) return false
-      if (feature('CONNECTOR_TEXT')) {
-        if (isConnectorTextBlock(block)) return false
-      }
-      return true
-    })
-    if (filtered.length === content.length) return msg
-
-    // Strip to [] even for thinking-only messages. Streaming yields each
-    // content block as a separate same-id AssistantMessage (claude.ts:2150),
-    // so a thinking-only singleton here is usually a split sibling that
-    // mergeAssistantMessages (2232) rejoins with its text/tool_use partner.
-    // If we returned the original message, the stale signature would survive
-    // the merge. Empty content is absorbed by merge; true orphans are handled
-    // by the empty-content placeholder path in normalizeMessagesForAPI.
-
-    changed = true
-    return {
-      ...msg,
-      message: { ...msg.message, content: filtered },
-    } as typeof msg
-  })
-
-  return changed ? result : messages
 }

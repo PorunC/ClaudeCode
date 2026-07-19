@@ -263,6 +263,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/apiMessagePreparation.ts',
   ],
   ['stripPromptXMLTags', 'domain/conversation/messageText.ts'],
+  ['stripSignatureBlocks', 'bootstrap/signatureBlocks.ts'],
   [
     'stripToolReferenceBlocksFromUserMessage',
     'infrastructure/messages/apiMessagePreparation.ts',

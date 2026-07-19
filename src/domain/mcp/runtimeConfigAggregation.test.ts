@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   isMcpPluginLoadErrorType,
+  mergeMcpConfigsWithManualPrecedence,
   parsePluginScopedServerName,
 } from './runtimeConfigAggregation.js'
 
@@ -24,5 +25,29 @@ describe('MCP runtime config aggregation rules', () => {
     })
     expect(parsePluginScopedServerName('manual')).toBeNull()
     expect(parsePluginScopedServerName('plugin:incomplete')).toBeNull()
+  })
+
+  test('merges connectors first so manual servers retain precedence', () => {
+    const servers = mergeMcpConfigsWithManualPrecedence(
+      {
+        connectorOnly: { source: 'connector' },
+        shared: { source: 'connector' },
+      },
+      {
+        shared: { source: 'manual' },
+        manualOnly: { source: 'manual' },
+      },
+    )
+
+    expect(servers).toEqual({
+      connectorOnly: { source: 'connector' },
+      shared: { source: 'manual' },
+      manualOnly: { source: 'manual' },
+    })
+    expect(Object.keys(servers)).toEqual([
+      'connectorOnly',
+      'shared',
+      'manualOnly',
+    ])
   })
 })

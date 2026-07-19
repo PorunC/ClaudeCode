@@ -21,12 +21,13 @@ import {
   removeMcpConfig,
 } from '../../bootstrap/mcpConfigMutations.js'
 import { getMcpConfigByName } from '../../bootstrap/mcpConfigLookup.js'
-import { getClaudeCodeMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
+import {
+  getAllMcpConfigs,
+  getClaudeCodeMcpConfigs,
+} from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
-import type { PluginError } from '../../types/plugin.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { fetchClaudeAIMcpConfigsIfEligible } from './claudeai.js'
 import {
   parseMcpConfig,
   parseMcpConfigFromFilePath,
@@ -37,6 +38,7 @@ export {
   filterMcpServersByPolicy,
   addMcpConfig,
   doesEnterpriseMcpConfigExist,
+  getAllMcpConfigs,
   getClaudeCodeMcpConfigs,
   getEnterpriseMcpFilePath,
   getMcpConfigByName,
@@ -99,45 +101,6 @@ export function dedupClaudeAiMcpServers(
     isManualServerDisabled: isMcpServerDisabled,
     logDebug: logForDebugging,
   })
-}
-
-/**
- * Get all MCP configurations across all scopes, including claude.ai servers.
- * This may be slow due to network calls - use getClaudeCodeMcpConfigs() for fast startup.
- * @returns All server configurations with appropriate scopes
- */
-export async function getAllMcpConfigs(): Promise<{
-  servers: Record<string, ScopedMcpServerConfig>
-  errors: PluginError[]
-}> {
-  // In enterprise mode, don't load claude.ai servers (enterprise has exclusive control)
-  if (doesEnterpriseMcpConfigExist()) {
-    return getClaudeCodeMcpConfigs()
-  }
-
-  // Kick off the claude.ai fetch before getClaudeCodeMcpConfigs so it overlaps
-  // with loadAllPluginsCacheOnly() inside. Memoized — the awaited call below is a cache hit.
-  const claudeaiPromise = fetchClaudeAIMcpConfigsIfEligible()
-  const { servers: claudeCodeServers, errors } = await getClaudeCodeMcpConfigs(
-    {},
-    claudeaiPromise,
-  )
-  const { allowed: claudeaiMcpServers } = filterMcpServersByPolicy(
-    await claudeaiPromise,
-  )
-
-  // Suppress claude.ai connectors that duplicate an enabled manual server.
-  // Keys never collide (`slack` vs `claude.ai Slack`) so the merge below
-  // won't catch this — need content-based dedup by URL signature.
-  const { servers: dedupedClaudeAi } = dedupClaudeAiMcpServers(
-    claudeaiMcpServers,
-    claudeCodeServers,
-  )
-
-  // Merge with claude.ai having lowest precedence
-  const servers = Object.assign({}, dedupedClaudeAi, claudeCodeServers)
-
-  return { servers, errors }
 }
 
 /**

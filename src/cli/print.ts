@@ -251,7 +251,7 @@ import {
   filterToolsByServer,
 } from 'src/services/mcp/utils.js'
 import { setupVscodeSdkMcp } from 'src/services/mcp/vscodeSdkMcp.js'
-import { getAllMcpConfigs } from 'src/services/mcp/config.js'
+import { getAllMcpConfigs } from 'src/bootstrap/claudeCodeMcpConfigs.js'
 import {
   isQualifiedForGrove,
   createNonInteractiveGroveCheck,

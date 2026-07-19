@@ -15,7 +15,7 @@ import { clearMcpClientConfig, clearServerTokensFromLocalStorage, getMcpClientCo
 import { connectToServer, getMcpServerConnectionBatchSize } from '../../services/mcp/client.js';
 import { addMcpConfig, removeMcpConfig } from '../../bootstrap/mcpConfigMutations.js';
 import { getMcpConfigByName } from '../../bootstrap/mcpConfigLookup.js';
-import { getAllMcpConfigs } from '../../services/mcp/config.js';
+import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js';
 import { getMcpConfigsByScope } from '../../bootstrap/mcpConfigScopes.js';
 import type { ConfigScope, ScopedMcpServerConfig } from '../../services/mcp/types.js';
 import { describeMcpConfigFilePath, ensureConfigScope, getScopeLabel } from '../../services/mcp/utils.js';

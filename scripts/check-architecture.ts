@@ -673,6 +673,7 @@ const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['filterMcpServersByPolicy', 'bootstrap/mcpServerPolicy.ts'],
   ['dedupPluginMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
   ['getEnterpriseMcpFilePath', 'bootstrap/mcpConfigScopes.ts'],
+  ['getAllMcpConfigs', 'bootstrap/claudeCodeMcpConfigs.ts'],
   ['getClaudeCodeMcpConfigs', 'bootstrap/claudeCodeMcpConfigs.ts'],
   ['getMcpConfigsByScope', 'bootstrap/mcpConfigScopes.ts'],
   ['getMcpConfigByName', 'bootstrap/mcpConfigLookup.ts'],

@@ -2,6 +2,10 @@ import {
   loadClaudeCodeMcpConfigs,
   type LoadClaudeCodeMcpConfigDependencies,
 } from '../application/mcp/loadClaudeCodeConfigs.js'
+import {
+  loadAllMcpConfigs,
+  type LoadAllMcpConfigDependencies,
+} from '../application/mcp/loadAllMcpConfigs.js'
 import type {
   LoadedPlugin,
   PluginError,
@@ -13,14 +17,21 @@ import { logForDebugging } from '../utils/debug.js'
 import { logError } from '../utils/log.js'
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js'
 import { getProjectMcpServerStatus } from '../services/mcp/utils.js'
-import { dedupPluginMcpServers } from './mcpConfigDeduplication.js'
+import { fetchClaudeAIMcpConfigsIfEligible } from '../services/mcp/claudeai.js'
+import {
+  dedupClaudeAiMcpServers,
+  dedupPluginMcpServers,
+} from './mcpConfigDeduplication.js'
 import { doesEnterpriseMcpConfigExist } from './mcpConfigMutations.js'
 import { getMcpConfigsByScope } from './mcpConfigScopes.js'
 import { isMcpServerDisabled } from './mcpServerEnablement.js'
-import { isMcpServerAllowedByPolicy } from './mcpServerPolicy.js'
+import {
+  filterMcpServersByPolicy,
+  isMcpServerAllowedByPolicy,
+} from './mcpServerPolicy.js'
 import { isRestrictedToPluginOnly } from '../utils/settings/pluginOnlyPolicy.js'
 
-const dependencies: LoadClaudeCodeMcpConfigDependencies<
+const claudeCodeDependencies: LoadClaudeCodeMcpConfigDependencies<
   ScopedMcpServerConfig,
   LoadedPlugin,
   PluginError
@@ -58,6 +69,28 @@ export function getClaudeCodeMcpConfigs(
   return loadClaudeCodeMcpConfigs(
     dynamicServers,
     extraDedupTargets,
-    dependencies,
+    claudeCodeDependencies,
   )
+}
+
+const allConfigDependencies: LoadAllMcpConfigDependencies<
+  ScopedMcpServerConfig,
+  PluginError
+> = {
+  doesEnterpriseConfigExist: () => doesEnterpriseMcpConfigExist(),
+  fetchConnectorConfigs: () => fetchClaudeAIMcpConfigsIfEligible(),
+  loadClaudeCodeConfigs: (dynamicServers, extraDedupTargets) =>
+    getClaudeCodeMcpConfigs(dynamicServers, extraDedupTargets),
+  filterConnectorConfigs: configs =>
+    filterMcpServersByPolicy(configs).allowed,
+  deduplicateConnectorConfigs: (connectorServers, manualServers) =>
+    dedupClaudeAiMcpServers(connectorServers, manualServers),
+}
+
+/** Load local, plugin, and eligible claude.ai MCP configurations. */
+export function getAllMcpConfigs(): Promise<{
+  servers: Record<string, ScopedMcpServerConfig>
+  errors: PluginError[]
+}> {
+  return loadAllMcpConfigs(allConfigDependencies)
 }

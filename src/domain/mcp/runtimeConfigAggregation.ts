@@ -20,3 +20,11 @@ export function parsePluginScopedServerName(name: string): {
     serverName: parts.slice(2).join(':'),
   }
 }
+
+/** Merge claude.ai connectors below manually configured runtime servers. */
+export function mergeMcpConfigsWithManualPrecedence<Config>(
+  connectorServers: Readonly<Record<string, Config>>,
+  manualServers: Readonly<Record<string, Config>>,
+): Record<string, Config> {
+  return Object.assign({}, connectorServers, manualServers)
+}

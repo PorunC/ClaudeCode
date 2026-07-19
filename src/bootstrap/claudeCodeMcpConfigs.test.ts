@@ -7,5 +7,6 @@ describe('Claude Code MCP config composition', () => {
     expect(legacy.getClaudeCodeMcpConfigs).toBe(
       composed.getClaudeCodeMcpConfigs,
     )
+    expect(legacy.getAllMcpConfigs).toBe(composed.getAllMcpConfigs)
   })
 })

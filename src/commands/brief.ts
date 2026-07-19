@@ -1,6 +1,7 @@
 import { feature } from 'bun:bundle'
 import { z } from 'zod/v4'
 import { getKairosActive, setUserMsgOptIn } from '../bootstrap/state.js'
+import { wrapInSystemReminder } from '../domain/conversation/systemReminder.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -105,17 +106,16 @@ const brief = {
         // Skip when Kairos is active: isBriefEnabled() short-circuits on
         // getKairosActive() so the tool never actually leaves the list, and
         // the Kairos system prompt already mandates SendUserMessage.
-        // Inline <system-reminder> wrap — importing wrapInSystemReminder from
-        // utils/messages.ts pulls constants/xml.ts into the bridge SDK bundle
-        // via this module's import chain, tripping the excluded-strings check.
+        // The zero-dependency domain wrapper avoids pulling the legacy message
+        // facade and its excluded prompt strings into the bridge SDK bundle.
         const metaMessages = getKairosActive()
           ? undefined
           : [
-              `<system-reminder>\n${
+              wrapInSystemReminder(
                 newState
                   ? `Brief mode is now enabled. Use the ${BRIEF_TOOL_NAME} tool for all user-facing output — plain text outside it is hidden from the user's view.`
-                  : `Brief mode is now disabled. The ${BRIEF_TOOL_NAME} tool is no longer available — reply with plain text.`
-              }\n</system-reminder>`,
+                  : `Brief mode is now disabled. The ${BRIEF_TOOL_NAME} tool is no longer available — reply with plain text.`,
+              ),
             ]
 
         onDone(

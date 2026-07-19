@@ -292,6 +292,8 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'withMemoryCorrectionHint',
     'infrastructure/messages/memoryCorrectionHint.ts',
   ],
+  ['wrapInSystemReminder', 'domain/conversation/systemReminder.ts'],
+  ['wrapMessagesInSystemReminder', 'domain/conversation/systemReminder.ts'],
   ['wrapCommandText', 'domain/conversation/messageOriginText.ts'],
 ])
 const MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS = new Map([

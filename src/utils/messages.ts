@@ -93,6 +93,15 @@ export { deriveShortMessageId } from '../domain/conversation/ids.js'
 import { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 export { wrapCommandText } from '../domain/conversation/messageOriginText.js'
 import {
+  ensureSystemReminderWrap,
+  wrapInSystemReminder,
+  wrapMessagesInSystemReminder,
+} from '../domain/conversation/systemReminder.js'
+export {
+  wrapInSystemReminder,
+  wrapMessagesInSystemReminder,
+} from '../domain/conversation/systemReminder.js'
+import {
   selectNonOrphanedThinkingMessages,
   selectNonWhitespaceAssistantMessages,
 } from '../domain/conversation/recoveryFilters.js'
@@ -298,36 +307,6 @@ function isSyntheticApiErrorMessage(
 export const createToolResultStopMessage: (
   toolUseID: string,
 ) => ToolResultBlockParam = createToolResultStopMessageCore
-
-/**
- * Ensure all text content in attachment-origin messages carries the
- * <system-reminder> wrapper. This makes the prefix a reliable discriminator
- * for the post-pass smoosh (smooshSystemReminderSiblings) — no need for every
- * normalizeAttachmentForAPI case to remember to wrap.
- *
- * Idempotent: already-wrapped text is unchanged.
- */
-function ensureSystemReminderWrap(msg: UserMessage): UserMessage {
-  const content = msg.message.content
-  if (typeof content === 'string') {
-    if (content.startsWith('<system-reminder>')) return msg
-    return {
-      ...msg,
-      message: { ...msg.message, content: wrapInSystemReminder(content) },
-    }
-  }
-  let changed = false
-  const newContent = content.map(b => {
-    if (b.type === 'text' && !b.text.startsWith('<system-reminder>')) {
-      changed = true
-      return { ...b, text: wrapInSystemReminder(b.text) }
-    }
-    return b
-  })
-  return changed
-    ? { ...msg, message: { ...msg.message, content: newContent } }
-    : msg
-}
 
 export function normalizeMessagesForAPI(
   messages: Message[],
@@ -724,45 +703,6 @@ export function textForResubmit(
     return { text: `${cmd} ${args}`, mode: 'prompt' }
   }
   return { text: stripIdeContextTags(content), mode: 'prompt' }
-}
-
-export function wrapInSystemReminder(content: string): string {
-  return `<system-reminder>\n${content}\n</system-reminder>`
-}
-
-export function wrapMessagesInSystemReminder(
-  messages: UserMessage[],
-): UserMessage[] {
-  return messages.map(msg => {
-    if (typeof msg.message.content === 'string') {
-      return {
-        ...msg,
-        message: {
-          ...msg.message,
-          content: wrapInSystemReminder(msg.message.content),
-        },
-      }
-    } else if (Array.isArray(msg.message.content)) {
-      // For array content, wrap text blocks in system-reminder
-      const wrappedContent = msg.message.content.map(block => {
-        if (block.type === 'text') {
-          return {
-            ...block,
-            text: wrapInSystemReminder(block.text),
-          }
-        }
-        return block
-      })
-      return {
-        ...msg,
-        message: {
-          ...msg.message,
-          content: wrappedContent,
-        },
-      }
-    }
-    return msg
-  })
 }
 
 function getPlanModeInstructions(attachment: {

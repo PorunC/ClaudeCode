@@ -3,7 +3,7 @@ import type { DynamicMcpConfigDependencies } from '../../application/mcp/loadDyn
 import {
   parseMcpConfig,
   parseMcpConfigFromFilePath,
-} from '../../services/mcp/config.js'
+} from './configParser.js'
 import type {
   McpServerConfig,
   ScopedMcpServerConfig,

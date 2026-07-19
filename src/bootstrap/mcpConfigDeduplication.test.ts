@@ -12,7 +12,11 @@ const manual = {
 } satisfies Record<string, ScopedMcpServerConfig>
 
 describe('MCP config deduplication composition', () => {
-  test('keeps the legacy plugin facade behavior connected to the use case', () => {
+  test('keeps the legacy plugin facade connected to the Bootstrap owner', () => {
+    expect(legacy.dedupPluginMcpServers).toBe(
+      composed.dedupPluginMcpServers,
+    )
+
     const plugins = {
       duplicate: {
         type: 'http',
@@ -26,12 +30,17 @@ describe('MCP config deduplication composition', () => {
       },
     } satisfies Record<string, ScopedMcpServerConfig>
 
-    expect(composed.dedupPluginMcpServers(plugins, manual)).toEqual(
-      legacy.dedupPluginMcpServers(plugins, manual),
-    )
+    expect(composed.dedupPluginMcpServers(plugins, manual)).toEqual({
+      servers: { retained: plugins.retained },
+      suppressed: [{ name: 'duplicate', duplicateOf: 'manual' }],
+    })
   })
 
-  test('keeps the legacy claude.ai facade behavior connected to the use case', () => {
+  test('keeps the legacy claude.ai facade connected to the Bootstrap owner', () => {
+    expect(legacy.dedupClaudeAiMcpServers).toBe(
+      composed.dedupClaudeAiMcpServers,
+    )
+
     const connectors = {
       duplicate: {
         type: 'http',
@@ -40,8 +49,9 @@ describe('MCP config deduplication composition', () => {
       },
     } satisfies Record<string, ScopedMcpServerConfig>
 
-    expect(composed.dedupClaudeAiMcpServers(connectors, manual)).toEqual(
-      legacy.dedupClaudeAiMcpServers(connectors, manual),
-    )
+    expect(composed.dedupClaudeAiMcpServers(connectors, manual)).toEqual({
+      servers: {},
+      suppressed: [{ name: 'duplicate', duplicateOf: 'manual' }],
+    })
   })
 })

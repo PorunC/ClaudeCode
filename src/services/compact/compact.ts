@@ -39,7 +39,7 @@ import {
 } from '../../utils/attachments.js'
 import { getMemoryPath } from '../../utils/config.js'
 import { COMPACT_MAX_OUTPUT_TOKENS } from '../../utils/context.js'
-import { countToolDefinitionTokens } from '../../utils/api.js'
+import { countToolDefinitionTokens } from '../../bootstrap/apiToolSchemas.js'
 import {
   analyzeContext,
   tokenStatsToStatsigMetrics,

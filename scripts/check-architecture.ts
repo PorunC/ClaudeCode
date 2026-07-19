@@ -44,6 +44,7 @@ const CONVERSATION_TOKENS_FACADE = 'src/utils/tokens.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
 const CLAUDE_AI_LIMITS_HOOK_FACADE = 'src/services/claudeAiLimitsHook.ts'
 const CLAUDE_API_FACADE = 'src/services/api/claude.ts'
+const API_UTIL_FACADE = 'src/utils/api.ts'
 const BASH_COMMANDS_FACADE = 'src/utils/bash/commands.ts'
 const SHELL_PREFIX_FACADE = 'src/utils/shell/prefix.ts'
 const SPAWN_MULTI_AGENT_FACADE = 'src/tools/shared/spawnMultiAgent.ts'
@@ -532,8 +533,12 @@ const VCR_FACADE_EXPORT_OWNERS = new Map([
   ['withTokenCountVCR', 'infrastructure/context/tokenCountVcr.ts'],
 ])
 const ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
-  ['countToolDefinitionTokens', 'utils/api.ts'],
+  ['countToolDefinitionTokens', 'bootstrap/apiToolSchemas.ts'],
   ['TOOL_TOKEN_COUNT_OVERHEAD', 'domain/tools/tokenCounting.ts'],
+])
+const API_UTIL_FACADE_EXPORT_OWNERS = new Map([
+  ['countToolDefinitionTokens', 'bootstrap/apiToolSchemas.ts'],
+  ['toolToAPISchema', 'bootstrap/apiToolSchemas.ts'],
 ])
 const DIAGNOSTIC_TRACKING_FACADE_EXPORT_OWNERS = new Map([
   ['Diagnostic', 'domain/diagnostics/model.ts'],
@@ -788,6 +793,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   ],
   [CLAUDE_AI_LIMITS_FACADE, CLAUDE_AI_LIMITS_FACADE_EXPORT_OWNERS],
   [CLAUDE_API_FACADE, CLAUDE_API_FACADE_EXPORT_OWNERS],
+  [API_UTIL_FACADE, API_UTIL_FACADE_EXPORT_OWNERS],
   [BASH_COMMANDS_FACADE, BASH_COMMANDS_FACADE_EXPORT_OWNERS],
   [SHELL_PREFIX_FACADE, SHELL_PREFIX_FACADE_EXPORT_OWNERS],
   [SPAWN_MULTI_AGENT_FACADE, SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS],

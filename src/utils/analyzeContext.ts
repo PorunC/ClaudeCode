@@ -43,7 +43,7 @@ import type {
   UserMessage,
 } from '../types/message.js'
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../domain/conversation/systemPromptBoundary.js'
-import { countToolDefinitionTokens } from './api.js'
+import { countToolDefinitionTokens } from '../bootstrap/apiToolSchemas.js'
 import { filterInjectedMemoryFiles, getMemoryFiles } from './claudemd.js'
 import { getContextWindowForModel } from './context.js'
 import { getCwd } from './cwd.js'

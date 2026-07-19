@@ -50,12 +50,14 @@ import type {
   UserMessage,
 } from '../../types/message.js'
 import {
-  countToolDefinitionTokens,
   type CacheScope,
   logAPIPrefix,
   splitSysPromptPrefix,
-  toolToAPISchema,
 } from '../../utils/api.js'
+import {
+  countToolDefinitionTokens,
+  toolToAPISchema,
+} from '../../bootstrap/apiToolSchemas.js'
 import {
   getBedrockExtraBodyParamsBetas,
   getMergedBetas,

@@ -252,6 +252,9 @@ import {
   type RelevantMemoryPrefetchDependencies,
 } from '../application/conversation/relevantMemoryPrefetch.js'
 import {
+  getDynamicSkillAttachments as getDynamicSkillAttachmentsApplication,
+} from '../application/conversation/dynamicSkillAttachments.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -2052,57 +2055,17 @@ export function startRelevantMemoryPrefetch(
 async function getDynamicSkillAttachments(
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  const attachments: Attachment[] = []
-
-  if (
-    toolUseContext.dynamicSkillDirTriggers &&
-    toolUseContext.dynamicSkillDirTriggers.size > 0
-  ) {
-    // Parallelize: readdir all skill dirs concurrently
-    const perDirResults = await Promise.all(
-      Array.from(toolUseContext.dynamicSkillDirTriggers).map(async skillDir => {
-        try {
-          const entries = await readdir(skillDir, { withFileTypes: true })
-          const candidates = entries
-            .filter(e => e.isDirectory() || e.isSymbolicLink())
-            .map(e => e.name)
-          // Parallelize: stat all SKILL.md candidates concurrently
-          const checked = await Promise.all(
-            candidates.map(async name => {
-              try {
-                await stat(resolve(skillDir, name, 'SKILL.md'))
-                return name
-              } catch {
-                return null // SKILL.md doesn't exist, skip this entry
-              }
-            }),
-          )
-          return {
-            skillDir,
-            skillNames: checked.filter((n): n is string => n !== null),
-          }
-        } catch {
-          // Ignore errors reading skill directories (e.g., directory doesn't exist)
-          return { skillDir, skillNames: [] }
-        }
-      }),
-    )
-
-    for (const { skillDir, skillNames } of perDirResults) {
-      if (skillNames.length > 0) {
-        attachments.push({
-          type: 'dynamic_skill',
-          skillDir,
-          skillNames,
-          displayPath: relative(getCwd(), skillDir),
-        })
-      }
-    }
-
-    toolUseContext.dynamicSkillDirTriggers.clear()
-  }
-
-  return attachments
+  return (await getDynamicSkillAttachmentsApplication(
+    toolUseContext.dynamicSkillDirTriggers,
+    {
+      readDirectory: directory =>
+        readdir(directory, { withFileTypes: true }),
+      assertSkillFile: async (directory, skillName) => {
+        await stat(resolve(directory, skillName, 'SKILL.md'))
+      },
+      getDisplayPath: directory => relative(getCwd(), directory),
+    },
+  )) as Attachment[]
 }
 
 // Track which skills have been sent to avoid re-sending. Keyed by agentId

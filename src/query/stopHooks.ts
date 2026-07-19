@@ -29,13 +29,11 @@ import {
   getTeammateIdleHookMessage,
 } from '../utils/hooks.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
+import { createUserInterruptionMessage } from '../infrastructure/messages/userInputMessages.js'
 import {
   createStopHookSummaryMessage,
   createSystemMessage,
 } from '../infrastructure/messages/createSystemMessage.js'
-import {
-  createUserInterruptionMessage,
-} from '../utils/messages.js'
 import type { SystemPrompt } from '../utils/systemPromptType.js'
 import { getTaskListId, listTasks } from '../utils/tasks.js'
 import { getAgentName, getTeamName, isTeammate } from '../utils/teammate.js'

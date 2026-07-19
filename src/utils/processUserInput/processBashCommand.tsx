@@ -9,7 +9,7 @@ import type { ShellProgress } from 'src/types/tools.js';
 import { logEvent } from '../../services/analytics/index.js';
 import { errorMessage, ShellError } from '../errors.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
-import { createSyntheticUserCaveatMessage, createUserInterruptionMessage, prepareUserContent } from '../messages.js';
+import { createSyntheticUserCaveatMessage, createUserInterruptionMessage, prepareUserContent } from '../../infrastructure/messages/userInputMessages.js';
 import { resolveDefaultShell } from '../shell/resolveDefaultShell.js';
 import { isPowerShellToolEnabled } from '../shell/shellToolUtils.js';
 import { processToolResultBlock } from '../toolResultStorage.js';

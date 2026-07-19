@@ -4,6 +4,7 @@ import type {
   NormalizedMessage,
   NormalizedUserMessage,
   SystemCompactBoundaryMessage,
+  SystemLocalCommandMessage,
   UserMessage,
 } from '../../types/message.js'
 import {
@@ -76,6 +77,12 @@ export function isCompactBoundaryMessage(
   message: Message | NormalizedMessage,
 ): message is SystemCompactBoundaryMessage {
   return message?.type === 'system' && message.subtype === 'compact_boundary'
+}
+
+export function isSystemLocalCommandMessage(
+  message: Message,
+): message is SystemLocalCommandMessage {
+  return message.type === 'system' && message.subtype === 'local_command'
 }
 
 export function isHookAttachmentMessage<T extends { type: string }>(

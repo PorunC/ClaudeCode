@@ -122,6 +122,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/createSystemMessage.ts',
   ],
   [
+    'createModelSwitchBreadcrumbs',
+    'infrastructure/messages/userInputMessages.ts',
+  ],
+  [
     'createPermissionRetryMessage',
     'infrastructure/messages/createSystemMessage.ts',
   ],
@@ -146,6 +150,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/createSystemMessage.ts',
   ],
   [
+    'createSyntheticUserCaveatMessage',
+    'infrastructure/messages/userInputMessages.ts',
+  ],
+  [
     'createToolUseSummaryMessage',
     'infrastructure/messages/createProgressMessage.ts',
   ],
@@ -154,6 +162,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/createSystemMessage.ts',
   ],
   ['createUserMessage', 'infrastructure/messages/createUserMessage.ts'],
+  [
+    'createUserInterruptionMessage',
+    'infrastructure/messages/userInputMessages.ts',
+  ],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
   ['deriveUUID', 'domain/conversation/messageNormalization.ts'],
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
@@ -161,6 +173,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
   ['filterUnresolvedToolUses', 'domain/conversation/recoveryFilters.ts'],
+  ['formatCommandInputTags', 'domain/conversation/localCommand.ts'],
   [
     'findLastCompactBoundaryIndex',
     'domain/conversation/compactBoundary.ts',
@@ -204,6 +217,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['isEmptyMessageText', 'domain/conversation/messageText.ts'],
   ['isClassifierDenial', 'domain/permissions/rejectionMessages.ts'],
   ['isNotEmptyMessage', 'domain/conversation/messageRules.ts'],
+  [
+    'isSystemLocalCommandMessage',
+    'domain/conversation/messageRules.ts',
+  ],
   ['isSyntheticMessage', 'domain/conversation/messageRules.ts'],
   ['isThinkingMessage', 'domain/conversation/messageRules.ts'],
   ['isToolUseRequestMessage', 'domain/conversation/messageRules.ts'],
@@ -212,6 +229,10 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['NO_RESPONSE_REQUESTED', 'domain/conversation/messageText.ts'],
   ['normalizeMessages', 'domain/conversation/messageNormalization.ts'],
   ['PLAN_REJECTION_PREFIX', 'domain/permissions/rejectionMessages.ts'],
+  [
+    'prepareUserContent',
+    'infrastructure/messages/userInputMessages.ts',
+  ],
   ['REJECT_MESSAGE', 'domain/conversation/messageText.ts'],
   [
     'REJECT_MESSAGE_WITH_REASON_PREFIX',

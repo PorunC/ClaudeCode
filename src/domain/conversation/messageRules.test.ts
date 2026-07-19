@@ -11,6 +11,7 @@ import {
   isHookAttachmentMessage,
   isNotEmptyMessage,
   isSyntheticMessage,
+  isSystemLocalCommandMessage,
   isThinkingMessage,
   isToolReferenceBlock,
   isToolUseRequestMessage,
@@ -30,6 +31,24 @@ describe('conversation message rules', () => {
       false,
     )
     expect(isCompactBoundaryMessage({ type: 'user' })).toBe(false)
+  })
+
+  test('recognizes only local-command system messages', () => {
+    expect(
+      isSystemLocalCommandMessage({
+        type: 'system',
+        subtype: 'local_command',
+      } as Message),
+    ).toBe(true)
+    expect(
+      isSystemLocalCommandMessage({
+        type: 'system',
+        subtype: 'compact_boundary',
+      } as Message),
+    ).toBe(false)
+    expect(isSystemLocalCommandMessage({ type: 'user' } as Message)).toBe(
+      false,
+    )
   })
 
   test('recognizes only established hook attachment variants', () => {
@@ -232,6 +251,9 @@ describe('conversation message rules', () => {
     )
     expect(legacyMessages.isNotEmptyMessage).toBe(isNotEmptyMessage)
     expect(legacyMessages.isSyntheticMessage).toBe(isSyntheticMessage)
+    expect(legacyMessages.isSystemLocalCommandMessage).toBe(
+      isSystemLocalCommandMessage,
+    )
     expect(legacyMessages.isThinkingMessage).toBe(isThinkingMessage)
     expect(legacyMessages.isToolUseRequestMessage).toBe(
       isToolUseRequestMessage,

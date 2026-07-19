@@ -14,7 +14,7 @@ import { logError } from '../../utils/log.js'
 import { tokenCountWithEstimation } from '../../bootstrap/conversationTokens.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../analytics/growthbook.js'
 import { getMaxOutputTokensForModel } from '../api/claude.js'
-import { notifyCompaction } from '../api/promptCacheBreakDetection.js'
+import { notifyCompaction } from '../../bootstrap/promptCacheBreakDetection.js'
 import { setLastSummarizedMessageId } from '../SessionMemory/sessionMemoryUtils.js'
 import {
   type CompactionResult,

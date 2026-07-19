@@ -108,7 +108,7 @@ import {
   startsWithApiErrorPrefix,
 } from '../api/errors.js'
 import { roughTokenCountEstimationForMessages } from '../../bootstrap/roughTokenEstimation.js'
-import { notifyCompaction } from '../api/promptCacheBreakDetection.js'
+import { notifyCompaction } from '../../bootstrap/promptCacheBreakDetection.js'
 import { getRetryDelay } from '../../shared/retry/backoff.js'
 import { roughTokenCountEstimation } from '../../shared/text/tokenEstimation.js'
 import { logPermissionContextForAnts } from '../../bootstrap/internalLogging.js'

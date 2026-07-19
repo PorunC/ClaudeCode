@@ -19,7 +19,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
-import { notifyCacheDeletion } from '../api/promptCacheBreakDetection.js'
+import { notifyCacheDeletion } from '../../bootstrap/promptCacheBreakDetection.js'
 import {
   clearCompactWarningSuppression,
   suppressCompactWarning,
@@ -517,9 +517,8 @@ function maybeTimeBasedMicrocompact(
   resetMicrocompactState()
   // We just changed the prompt content — the next response's cache read will
   // be low, but that's us, not a break. Tell the detector to expect a drop.
-  // notifyCacheDeletion (not notifyCompaction) because it's already imported
-  // here and achieves the same false-positive suppression — adding the second
-  // symbol to the import was flagged by the circular-deps check.
+  // Cache deletions use their dedicated transition so the next response logs
+  // the expected drop before clearing pending prompt changes.
   // Pass the actual querySource: getTrackingKey returns the full source string
   // (e.g. 'repl_main_thread:outputStyle:custom'), not just the prefix.
   if (feature('PROMPT_CACHE_BREAK_DETECTION') && querySource) {

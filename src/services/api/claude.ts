@@ -247,7 +247,7 @@ import {
   CACHE_TTL_1HOUR_MS,
   checkResponseForCacheBreak,
   recordPromptState,
-} from './promptCacheBreakDetection.js'
+} from '../../bootstrap/promptCacheBreakDetection.js'
 import {
   CannotRetryError,
   FallbackTriggeredError,

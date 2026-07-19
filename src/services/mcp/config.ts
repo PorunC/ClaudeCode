@@ -1,7 +1,7 @@
 import { feature } from 'bun:bundle'
 import { chmod, open, rename, stat, unlink } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
-import { dirname, join, parse } from 'path'
+import { join } from 'path'
 import {
   dedupClaudeAiMcpServers as dedupClaudeAiConfigs,
   dedupPluginMcpServers as dedupPluginConfigs,
@@ -16,6 +16,11 @@ import {
   isMcpServerDenied,
   shouldAllowManagedMcpServersOnly,
 } from '../../bootstrap/mcpServerPolicy.js'
+import {
+  getEnterpriseMcpFilePath,
+  getMcpConfigsByScope,
+  getProjectMcpConfigsFromCwd,
+} from '../../bootstrap/mcpConfigScopes.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
 import type { PluginError } from '../../types/plugin.js'
@@ -33,10 +38,7 @@ import { getErrnoCode } from '../../utils/errors.js'
 import { logError } from '../../utils/log.js'
 import { getPluginMcpServers } from '../../utils/plugins/mcpPluginIntegration.js'
 import { loadAllPluginsCacheOnly } from '../../utils/plugins/pluginLoader.js'
-import { isSettingSourceEnabled } from '../../utils/settings/constants.js'
-import { getManagedFilePath } from '../../utils/settings/managedPath.js'
 import { isRestrictedToPluginOnly } from '../../utils/settings/pluginOnlyPolicy.js'
-import type { ValidationError } from '../../utils/settings/validation.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import { fetchClaudeAIMcpConfigsIfEligible } from './claudeai.js'
 import {
@@ -54,37 +56,16 @@ import { getProjectMcpServerStatus } from './utils.js'
 
 export {
   filterMcpServersByPolicy,
+  getEnterpriseMcpFilePath,
+  getMcpConfigsByScope,
   getMcpServerSignature,
   isMcpServerDisabled,
   parseMcpConfig,
   parseMcpConfigFromFilePath,
+  getProjectMcpConfigsFromCwd,
   setMcpServerEnabled,
   shouldAllowManagedMcpServersOnly,
   unwrapCcrProxyUrl,
-}
-
-/**
- * Get the path to the managed MCP configuration file
- */
-export function getEnterpriseMcpFilePath(): string {
-  return join(getManagedFilePath(), 'managed-mcp.json')
-}
-
-/**
- * Internal utility: Add scope to server configs
- */
-function addScopeToServers(
-  servers: Record<string, McpServerConfig> | undefined,
-  scope: ConfigScope,
-): Record<string, ScopedMcpServerConfig> {
-  if (!servers) {
-    return {}
-  }
-  const scopedServers: Record<string, ScopedMcpServerConfig> = {}
-  for (const [name, config] of Object.entries(servers)) {
-    scopedServers[name] = { ...config, scope }
-  }
-  return scopedServers
 }
 
 /**
@@ -401,198 +382,6 @@ export async function removeMcpConfig(
 
     default:
       throw new Error(`Cannot remove MCP server from scope: ${scope}`)
-  }
-}
-
-/**
- * Get MCP configs from current directory only (no parent traversal).
- * Used by addMcpConfig and removeMcpConfig to modify the local .mcp.json file.
- * Exported for testing purposes.
- *
- * @returns Servers with scope information and any validation errors from current directory's .mcp.json
- */
-export function getProjectMcpConfigsFromCwd(): {
-  servers: Record<string, ScopedMcpServerConfig>
-  errors: ValidationError[]
-} {
-  // Check if project source is enabled
-  if (!isSettingSourceEnabled('projectSettings')) {
-    return { servers: {}, errors: [] }
-  }
-
-  const mcpJsonPath = join(getCwd(), '.mcp.json')
-
-  const { config, errors } = parseMcpConfigFromFilePath({
-    filePath: mcpJsonPath,
-    expandVars: true,
-    scope: 'project',
-  })
-
-  // Missing .mcp.json is expected, but malformed files should report errors
-  if (!config) {
-    const nonMissingErrors = errors.filter(
-      e => !e.message.startsWith('MCP config file not found'),
-    )
-    if (nonMissingErrors.length > 0) {
-      logForDebugging(
-        `MCP config errors for ${mcpJsonPath}: ${jsonStringify(nonMissingErrors.map(e => e.message))}`,
-        { level: 'error' },
-      )
-      return { servers: {}, errors: nonMissingErrors }
-    }
-    return { servers: {}, errors: [] }
-  }
-
-  return {
-    servers: config.mcpServers
-      ? addScopeToServers(config.mcpServers, 'project')
-      : {},
-    errors: errors || [],
-  }
-}
-
-/**
- * Get all MCP configurations from a specific scope
- * @param scope The configuration scope
- * @returns Servers with scope information and any validation errors
- */
-export function getMcpConfigsByScope(
-  scope: 'project' | 'user' | 'local' | 'enterprise',
-): {
-  servers: Record<string, ScopedMcpServerConfig>
-  errors: ValidationError[]
-} {
-  // Check if this source is enabled
-  const sourceMap: Record<
-    string,
-    'projectSettings' | 'userSettings' | 'localSettings'
-  > = {
-    project: 'projectSettings',
-    user: 'userSettings',
-    local: 'localSettings',
-  }
-
-  if (scope in sourceMap && !isSettingSourceEnabled(sourceMap[scope]!)) {
-    return { servers: {}, errors: [] }
-  }
-
-  switch (scope) {
-    case 'project': {
-      const allServers: Record<string, ScopedMcpServerConfig> = {}
-      const allErrors: ValidationError[] = []
-
-      // Build list of directories to check
-      const dirs: string[] = []
-      let currentDir = getCwd()
-
-      while (currentDir !== parse(currentDir).root) {
-        dirs.push(currentDir)
-        currentDir = dirname(currentDir)
-      }
-
-      // Process from root downward to CWD (so closer files have higher priority)
-      for (const dir of dirs.reverse()) {
-        const mcpJsonPath = join(dir, '.mcp.json')
-
-        const { config, errors } = parseMcpConfigFromFilePath({
-          filePath: mcpJsonPath,
-          expandVars: true,
-          scope: 'project',
-        })
-
-        // Missing .mcp.json in parent directories is expected, but malformed files should report errors
-        if (!config) {
-          const nonMissingErrors = errors.filter(
-            e => !e.message.startsWith('MCP config file not found'),
-          )
-          if (nonMissingErrors.length > 0) {
-            logForDebugging(
-              `MCP config errors for ${mcpJsonPath}: ${jsonStringify(nonMissingErrors.map(e => e.message))}`,
-              { level: 'error' },
-            )
-            allErrors.push(...nonMissingErrors)
-          }
-          continue
-        }
-
-        if (config.mcpServers) {
-          // Merge servers, with files closer to CWD overriding parent configs
-          Object.assign(allServers, addScopeToServers(config.mcpServers, scope))
-        }
-
-        if (errors.length > 0) {
-          allErrors.push(...errors)
-        }
-      }
-
-      return {
-        servers: allServers,
-        errors: allErrors,
-      }
-    }
-    case 'user': {
-      const mcpServers = getGlobalConfig().mcpServers
-      if (!mcpServers) {
-        return { servers: {}, errors: [] }
-      }
-
-      const { config, errors } = parseMcpConfig({
-        configObject: { mcpServers },
-        expandVars: true,
-        scope: 'user',
-      })
-
-      return {
-        servers: addScopeToServers(config?.mcpServers, scope),
-        errors,
-      }
-    }
-    case 'local': {
-      const mcpServers = getCurrentProjectConfig().mcpServers
-      if (!mcpServers) {
-        return { servers: {}, errors: [] }
-      }
-
-      const { config, errors } = parseMcpConfig({
-        configObject: { mcpServers },
-        expandVars: true,
-        scope: 'local',
-      })
-
-      return {
-        servers: addScopeToServers(config?.mcpServers, scope),
-        errors,
-      }
-    }
-    case 'enterprise': {
-      const enterpriseMcpPath = getEnterpriseMcpFilePath()
-
-      const { config, errors } = parseMcpConfigFromFilePath({
-        filePath: enterpriseMcpPath,
-        expandVars: true,
-        scope: 'enterprise',
-      })
-
-      // Missing enterprise config file is expected, but malformed files should report errors
-      if (!config) {
-        const nonMissingErrors = errors.filter(
-          e => !e.message.startsWith('MCP config file not found'),
-        )
-        if (nonMissingErrors.length > 0) {
-          logForDebugging(
-            `Enterprise MCP config errors for ${enterpriseMcpPath}: ${jsonStringify(nonMissingErrors.map(e => e.message))}`,
-            { level: 'error' },
-          )
-          return { servers: {}, errors: nonMissingErrors }
-        }
-        return { servers: {}, errors: [] }
-      }
-
-      return {
-        servers: addScopeToServers(config.mcpServers, scope),
-        errors,
-      }
-    }
   }
 }
 

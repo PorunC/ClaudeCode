@@ -4,7 +4,7 @@ import { MCPServerMultiselectDialog } from '../components/MCPServerMultiselectDi
 import type { Root } from '../ink.js';
 import { KeybindingSetup } from '../keybindings/KeybindingProviderSetup.js';
 import { AppStateProvider } from '../state/AppState.js';
-import { getMcpConfigsByScope } from './mcp/config.js';
+import { getMcpConfigsByScope } from '../bootstrap/mcpConfigScopes.js';
 import { getProjectMcpServerStatus } from './mcp/utils.js';
 
 /**

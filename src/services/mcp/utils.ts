@@ -26,7 +26,8 @@ import {
   isMcpTool,
   isToolFromMcpServer,
 } from '../../shared/mcp/filters.js'
-import { getEnterpriseMcpFilePath, getMcpConfigByName } from './config.js'
+import { getEnterpriseMcpFilePath } from '../../bootstrap/mcpConfigScopes.js'
+import { getMcpConfigByName } from './config.js'
 import { mcpInfoFromString } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import {

@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto'
 import type { HookEvent } from 'src/entrypoints/agentSdkTypes.js'
-import { query } from '../../query.js'
+import type {
+  AgentHookExecutor,
+  AgentHookQuery,
+  HookResult,
+} from '../../application/ports/agentHook.js'
 import { logEvent } from '../../services/analytics/index.js'
 import type { AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from '../../services/analytics/metadata.js'
 import type { ToolUseContext } from '../../Tool.js'
@@ -14,7 +18,6 @@ import { createAttachmentMessage } from '../../infrastructure/messages/createAtt
 import { createCombinedAbortSignal } from '../combinedAbortSignal.js'
 import { logForDebugging } from '../debug.js'
 import { errorMessage } from '../errors.js'
-import type { HookResult } from '../hooks.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import { handleMessageFromStream } from '../../bootstrap/streamMessageHandling.js'
 import { getSmallFastModel } from '../model/model.js'
@@ -34,6 +37,17 @@ import { clearSessionHooks } from './sessionHooks.js'
 /**
  * Execute an agent-based hook using a multi-turn LLM query
  */
+export function createAgentHookExecutor(
+  query: AgentHookQuery<ToolUseContext>,
+): AgentHookExecutor<ToolUseContext> {
+  return (...args) => executeAgentHook(...args, query)
+}
+
+/**
+ * Compatibility entry point for callers that historically imported this module
+ * directly. The production hook path uses createAgentHookExecutor so query is
+ * composed by Bootstrap instead of being a static dependency here.
+ */
 export async function execAgentHook(
   hook: AgentHook,
   hookName: string,
@@ -48,6 +62,35 @@ export async function execAgentHook(
   // programmatic construction, since refactored into VerifyPlanExecutionTool.
   _messages: Message[],
   agentName?: string,
+): Promise<HookResult> {
+  const { query } = (await import('../../query.js')) as {
+    query: AgentHookQuery<ToolUseContext>
+  }
+  return executeAgentHook(
+    hook,
+    hookName,
+    hookEvent,
+    jsonInput,
+    signal,
+    toolUseContext,
+    toolUseID,
+    _messages,
+    agentName,
+    query,
+  )
+}
+
+async function executeAgentHook(
+  hook: Parameters<AgentHookExecutor<ToolUseContext>>[0],
+  hookName: Parameters<AgentHookExecutor<ToolUseContext>>[1],
+  hookEvent: Parameters<AgentHookExecutor<ToolUseContext>>[2],
+  jsonInput: Parameters<AgentHookExecutor<ToolUseContext>>[3],
+  signal: Parameters<AgentHookExecutor<ToolUseContext>>[4],
+  toolUseContext: Parameters<AgentHookExecutor<ToolUseContext>>[5],
+  toolUseID: Parameters<AgentHookExecutor<ToolUseContext>>[6],
+  _messages: Parameters<AgentHookExecutor<ToolUseContext>>[7],
+  agentName: Parameters<AgentHookExecutor<ToolUseContext>>[8],
+  query: AgentHookQuery<ToolUseContext>,
 ): Promise<HookResult> {
   const effectiveToolUseID = toolUseID || `hook-${randomUUID()}`
 

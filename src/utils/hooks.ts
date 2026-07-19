@@ -23,6 +23,20 @@ import { getCachedPowerShellPath } from './shell/powershellDetection.js'
 import { DEFAULT_HOOK_SHELL } from './shell/shellProvider.js'
 import { buildPowerShellArgs } from './shell/powershellProvider.js'
 import {
+  createProductionAgentHookExecutor,
+  type AgentHookModuleLoader,
+  type QueryModuleLoader,
+} from '../bootstrap/agentHookExecutor.js'
+import type {
+  AgentHookQuery,
+  HookBlockingError,
+  HookResult,
+} from '../application/ports/agentHook.js'
+export type {
+  HookBlockingError,
+  HookResult,
+} from '../application/ports/agentHook.js'
+import {
   loadPluginOptions,
   substituteUserConfigVariables,
 } from './plugins/pluginOptionsStorage.js'
@@ -146,7 +160,6 @@ import { all } from './generators.js'
 import { findToolByName, type Tools, type ToolUseContext } from '../Tool.js'
 import { execPromptHook } from './hooks/execPromptHook.js'
 import type { Message, AssistantMessage } from '../types/message.js'
-import { execAgentHook } from './hooks/execAgentHook.js'
 import { execHttpHook } from './hooks/execHttpHook.js'
 import type { ShellCommand } from './ShellCommand.js'
 import {
@@ -165,6 +178,20 @@ import type { ConfigChangeSource } from '../domain/settings/configChange.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
 const TOOL_HOOK_EXECUTION_TIMEOUT_MS = 10 * 60 * 1000
+const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
+  const module = await import('../query.js')
+  return {
+    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
+  }
+}
+const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {
+  const module = await import('./hooks/execAgentHook.js')
+  return { createAgentHookExecutor: module.createAgentHookExecutor }
+}
+const agentHookExecutor = createProductionAgentHookExecutor(
+  loadAgentHookQuery,
+  loadAgentHookExecutor,
+)
 
 /**
  * SessionEnd hooks run during shutdown/clear and need a much tighter bound
@@ -328,34 +355,8 @@ export function createBaseHookInput(
   }
 }
 
-export interface HookBlockingError {
-  blockingError: string
-  command: string
-}
-
 /** Re-export ElicitResult from MCP SDK as ElicitationResponse for backward compat. */
 export type ElicitationResponse = ElicitResult
-
-export interface HookResult {
-  message?: HookResultMessage
-  systemMessage?: string
-  blockingError?: HookBlockingError
-  outcome: 'success' | 'blocking' | 'non_blocking_error' | 'cancelled'
-  preventContinuation?: boolean
-  stopReason?: string
-  permissionBehavior?: 'ask' | 'deny' | 'allow' | 'passthrough'
-  hookPermissionDecisionReason?: string
-  additionalContext?: string
-  initialUserMessage?: string
-  updatedInput?: Record<string, unknown>
-  updatedMCPToolOutput?: unknown
-  permissionRequestResult?: PermissionRequestResult
-  elicitationResponse?: ElicitationResponse
-  watchPaths?: string[]
-  elicitationResultResponse?: ElicitationResponse
-  retry?: boolean
-  hook: HookCommand | HookCallback | FunctionHook
-}
 
 export type AggregatedHookResult = {
   message?: HookResultMessage
@@ -2265,7 +2266,7 @@ async function* executeHooks({
             'Messages are required for agent hooks. This is a bug.',
           )
         }
-        const agentResult = await execAgentHook(
+        const agentResult = await agentHookExecutor(
           hook,
           hookName,
           hookEvent,

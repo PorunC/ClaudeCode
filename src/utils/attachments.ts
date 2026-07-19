@@ -236,6 +236,9 @@ import {
   type TeamContextAttachmentDependencies,
 } from '../application/teammates/teamContextAttachment.js'
 import {
+  getMcpResourceAttachments as getMcpResourceAttachmentsApplication,
+} from '../application/conversation/mcpResourceAttachments.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -269,7 +272,6 @@ export {
 import {
   extractAgentMentions,
   extractAtMentionedFiles,
-  extractMcpResourceMentions,
   parseAtMentionedFileLines,
 } from '../domain/conversation/mentions.js'
 export {
@@ -1872,68 +1874,28 @@ async function processMcpResourceAttachments(
   input: string,
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  const resourceMentions = extractMcpResourceMentions(input)
-  if (resourceMentions.length === 0) return []
-
   const mcpClients = toolUseContext.options.mcpClients || []
 
-  const results = await Promise.all(
-    resourceMentions.map(async mention => {
-      try {
-        const [serverName, ...uriParts] = mention.split(':')
-        const uri = uriParts.join(':') // Rejoin in case URI contains colons
-
-        if (!serverName || !uri) {
-          logEvent('tengu_at_mention_mcp_resource_error', {})
-          return null
-        }
-
-        // Find the MCP client
-        const client = mcpClients.find(c => c.name === serverName)
-        if (!client || client.type !== 'connected') {
-          logEvent('tengu_at_mention_mcp_resource_error', {})
-          return null
-        }
-
-        // Find the resource in available resources to get its metadata
-        const serverResources =
-          toolUseContext.options.mcpResources?.[serverName] || []
-        const resourceInfo = serverResources.find(r => r.uri === uri)
-        if (!resourceInfo) {
-          logEvent('tengu_at_mention_mcp_resource_error', {})
-          return null
-        }
-
-        try {
-          const result = await client.client.readResource({
-            uri,
-          })
-
-          logEvent('tengu_at_mention_mcp_resource_success', {})
-
-          return {
-            type: 'mcp_resource' as const,
-            server: serverName,
-            uri,
-            name: resourceInfo.name || uri,
-            description: resourceInfo.description,
-            content: result,
-          }
-        } catch (error) {
-          logEvent('tengu_at_mention_mcp_resource_error', {})
-          logError(error)
-          return null
-        }
-      } catch {
-        logEvent('tengu_at_mention_mcp_resource_error', {})
-        return null
-      }
-    }),
-  )
-
-  return results.filter(
-    (result): result is NonNullable<typeof result> => result !== null,
-  ) as Attachment[]
+  return (await getMcpResourceAttachmentsApplication(
+    {
+      content: input,
+      clients: mcpClients.map(client => ({
+        name: client.name,
+        connected: client.type === 'connected',
+        readResource:
+          client.type === 'connected'
+            ? (uri: string) => client.client.readResource({ uri })
+            : undefined,
+      })),
+      resources: toolUseContext.options.mcpResources ?? {},
+    },
+    {
+      reportSuccess: () =>
+        logEvent('tengu_at_mention_mcp_resource_success', {}),
+      reportError: () => logEvent('tengu_at_mention_mcp_resource_error', {}),
+      reportException: logError,
+    },
+  )) as Attachment[]
 }
 
 /**

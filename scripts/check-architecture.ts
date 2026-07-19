@@ -62,6 +62,7 @@ const PROMPT_CACHE_BREAK_FACADE =
   'src/services/api/promptCacheBreakDetection.ts'
 const API_LOGGING_FACADE = 'src/services/api/logging.ts'
 const API_RETRY_FACADE = 'src/services/api/withRetry.ts'
+const SESSION_INGRESS_FACADE = 'src/services/api/sessionIngress.ts'
 const SESSION_NAME_GENERATOR_FACADE =
   'src/commands/rename/generateSessionName.ts'
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
@@ -567,6 +568,14 @@ const API_RETRY_FACADE_EXPORT_OWNERS = new Map([
   ['RetryContext', 'domain/api/retryPolicy.ts'],
   ['withRetry', 'bootstrap/apiRetry.ts'],
 ])
+const SESSION_INGRESS_FACADE_EXPORT_OWNERS = new Map([
+  ['appendSessionLog', 'bootstrap/sessionIngress.ts'],
+  ['clearAllSessions', 'bootstrap/sessionIngress.ts'],
+  ['clearSession', 'bootstrap/sessionIngress.ts'],
+  ['getSessionLogs', 'bootstrap/sessionIngress.ts'],
+  ['getSessionLogsViaOAuth', 'bootstrap/sessionIngress.ts'],
+  ['getTeleportEvents', 'bootstrap/sessionIngress.ts'],
+])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],
 ])
@@ -619,6 +628,10 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   ],
   [API_LOGGING_FACADE, API_LOGGING_FACADE_EXPORT_OWNERS],
   [API_RETRY_FACADE, API_RETRY_FACADE_EXPORT_OWNERS],
+  [
+    SESSION_INGRESS_FACADE,
+    SESSION_INGRESS_FACADE_EXPORT_OWNERS,
+  ],
   [
     SESSION_NAME_GENERATOR_FACADE,
     SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS,

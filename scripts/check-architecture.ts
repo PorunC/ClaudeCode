@@ -184,7 +184,15 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['EMPTY_STRING_SET', 'presentation/messages/messageLookups.ts'],
   ['ensureToolResultPairing', 'bootstrap/toolResultPairing.ts'],
   ['extractTextContent', 'domain/conversation/messageText.ts'],
+  [
+    'filterOrphanedThinkingOnlyMessages',
+    'bootstrap/recoveryMessageFiltering.ts',
+  ],
   ['filterUnresolvedToolUses', 'domain/conversation/recoveryFilters.ts'],
+  [
+    'filterWhitespaceOnlyAssistantMessages',
+    'bootstrap/recoveryMessageFiltering.ts',
+  ],
   ['formatCommandInputTags', 'domain/conversation/localCommand.ts'],
   [
     'findLastCompactBoundaryIndex',

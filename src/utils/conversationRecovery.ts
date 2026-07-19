@@ -33,7 +33,7 @@ import { createUserMessage } from '../infrastructure/messages/createUserMessage.
 import {
   filterOrphanedThinkingOnlyMessages,
   filterWhitespaceOnlyAssistantMessages,
-} from './messages.js'
+} from '../bootstrap/recoveryMessageFiltering.js'
 import { copyPlanForResume } from './plans.js'
 import { processSessionStartHooks } from './sessionStart.js'
 import {

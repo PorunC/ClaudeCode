@@ -1,19 +1,9 @@
 import type {
-  ContentBlock,
-  ContentBlockParam,
-  RedactedThinkingBlock,
-  RedactedThinkingBlockParam,
-  ThinkingBlock,
-  ThinkingBlockParam,
   ToolResultBlockParam,
   ToolUseBlock,
   ToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/index.mjs'
 import type { UUID } from 'crypto'
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from 'src/services/analytics/index.js'
 import {
   routeAttachmentForAPI,
   type AttachmentNormalizationHandlers,
@@ -34,7 +24,6 @@ import {
   getAssistantMessageText,
   getContentText,
   isEmptyMessageText,
-  NO_CONTENT_MESSAGE,
   NO_RESPONSE_REQUESTED,
   REJECT_MESSAGE,
   stripPromptXMLTags,
@@ -115,10 +104,6 @@ export {
   wrapInSystemReminder,
   wrapMessagesInSystemReminder,
 } from '../domain/conversation/systemReminder.js'
-import {
-  selectNonOrphanedThinkingMessages,
-  selectNonWhitespaceAssistantMessages,
-} from '../domain/conversation/recoveryFilters.js'
 import { createToolResultStopMessage as createToolResultStopMessageCore } from '../domain/conversation/toolResult.js'
 export { filterUnresolvedToolUses } from '../domain/conversation/recoveryFilters.js'
 export {
@@ -151,11 +136,6 @@ export { SYNTHETIC_TOOL_RESULT_PLACEHOLDER } from '../domain/conversation/toolRe
 export { withMemoryCorrectionHint } from '../infrastructure/messages/memoryCorrectionHint.js'
 export { formatCommandInputTags } from '../domain/conversation/localCommand.js'
 
-import type {
-  BetaContentBlock,
-  BetaRedactedThinkingBlock,
-  BetaThinkingBlock,
-} from '@anthropic-ai/sdk/resources/beta/messages/messages.mjs'
 import { BashTool } from 'src/tools/BashTool/BashTool.js'
 import { MAX_LINES_TO_READ } from 'src/tools/FileReadTool/prompt.js'
 import type { DeepImmutable } from 'src/types/utils.js'
@@ -184,11 +164,21 @@ import {
   mergeUserMessages,
   mergeUserMessagesAndToolResults,
 } from '../bootstrap/messageMerging.js'
+import {
+  ensureNonEmptyAssistantContent,
+  filterOrphanedThinkingOnlyMessages,
+  filterTrailingThinkingFromLastAssistant,
+  filterWhitespaceOnlyAssistantMessages,
+} from '../bootstrap/recoveryMessageFiltering.js'
 export {
   mergeUserContentBlocks,
   mergeUserMessages,
   mergeUserMessagesAndToolResults,
 } from '../bootstrap/messageMerging.js'
+export {
+  filterOrphanedThinkingOnlyMessages,
+  filterWhitespaceOnlyAssistantMessages,
+}
 export { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 export {
   createModelSwitchBreadcrumbs,
@@ -738,212 +728,4 @@ export function normalizeAttachmentForAPI(
   attachment: Attachment,
 ): UserMessage[] {
   return routeAttachmentForAPI(attachment, attachmentNormalizationHandlers)
-}
-
-type ThinkingBlockType =
-  | ThinkingBlock
-  | RedactedThinkingBlock
-  | ThinkingBlockParam
-  | RedactedThinkingBlockParam
-  | BetaThinkingBlock
-  | BetaRedactedThinkingBlock
-
-function isThinkingBlock(
-  block: ContentBlockParam | ContentBlock | BetaContentBlock,
-): block is ThinkingBlockType {
-  return block.type === 'thinking' || block.type === 'redacted_thinking'
-}
-
-/**
- * Filter trailing thinking blocks from the last message if it's an assistant message.
- * The API doesn't allow assistant messages to end with thinking/redacted_thinking blocks.
- */
-function filterTrailingThinkingFromLastAssistant(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[] {
-  const lastMessage = messages.at(-1)
-  if (!lastMessage || lastMessage.type !== 'assistant') {
-    // Last message is not assistant, nothing to filter
-    return messages
-  }
-
-  const content = lastMessage.message.content
-  const lastBlock = content.at(-1)
-  if (!lastBlock || !isThinkingBlock(lastBlock)) {
-    return messages
-  }
-
-  // Find last non-thinking block
-  let lastValidIndex = content.length - 1
-  while (lastValidIndex >= 0) {
-    const block = content[lastValidIndex]
-    if (!block || !isThinkingBlock(block)) {
-      break
-    }
-    lastValidIndex--
-  }
-
-  logEvent('tengu_filtered_trailing_thinking_block', {
-    messageUUID:
-      lastMessage.uuid as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    blocksRemoved: content.length - lastValidIndex - 1,
-    remainingBlocks: lastValidIndex + 1,
-  })
-
-  // Insert placeholder if all blocks were thinking
-  const filteredContent =
-    lastValidIndex < 0
-      ? [{ type: 'text' as const, text: '[No message content]', citations: [] }]
-      : content.slice(0, lastValidIndex + 1)
-
-  const result = [...messages]
-  result[messages.length - 1] = {
-    ...lastMessage,
-    message: {
-      ...lastMessage.message,
-      content: filteredContent,
-    },
-  }
-  return result
-}
-
-/**
- * Check if an assistant message has only whitespace-only text content blocks.
- * Returns true if all content blocks are text blocks with only whitespace.
- * Returns false if there are any non-text blocks (like tool_use) or text with actual content.
- */
-/**
- * Filter out assistant messages with only whitespace-only text content.
- *
- * The API requires "text content blocks must contain non-whitespace text".
- * This can happen when the model outputs whitespace (like "\n\n") before a thinking block,
- * but the user cancels mid-stream, leaving only the whitespace text.
- *
- * This function removes such messages entirely rather than keeping a placeholder,
- * since whitespace-only content has no semantic value.
- *
- * Also used by conversationRecovery to filter these from the main state during session resume.
- */
-export function filterWhitespaceOnlyAssistantMessages(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[]
-export function filterWhitespaceOnlyAssistantMessages(
-  messages: Message[],
-): Message[]
-export function filterWhitespaceOnlyAssistantMessages(
-  messages: Message[],
-): Message[] {
-  const result = selectNonWhitespaceAssistantMessages(messages)
-  for (const diagnostic of result.filtered) {
-    logEvent('tengu_filtered_whitespace_only_assistant', {
-      messageUUID:
-        diagnostic.messageUUID as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    })
-  }
-  if (result.filtered.length === 0) return messages
-
-  // Removing assistant messages may leave adjacent user messages that need
-  // merging (the API requires alternating user/assistant roles).
-  const merged: Message[] = []
-  for (const message of result.messages) {
-    const prev = merged.at(-1)
-    if (message.type === 'user' && prev?.type === 'user') {
-      merged[merged.length - 1] = mergeUserMessages(prev, message) // lvalue
-    } else {
-      merged.push(message)
-    }
-  }
-  return merged
-}
-
-/**
- * Ensure all non-final assistant messages have non-empty content.
- *
- * The API requires "all messages must have non-empty content except for the
- * optional final assistant message". This can happen when the model returns
- * an empty content array.
- *
- * For non-final assistant messages with empty content, we insert a placeholder.
- * The final assistant message is left as-is since it's allowed to be empty (for prefill).
- *
- * Note: Whitespace-only text content is handled separately by filterWhitespaceOnlyAssistantMessages.
- */
-function ensureNonEmptyAssistantContent(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[] {
-  if (messages.length === 0) {
-    return messages
-  }
-
-  let hasChanges = false
-  const result = messages.map((message, index) => {
-    // Skip non-assistant messages
-    if (message.type !== 'assistant') {
-      return message
-    }
-
-    // Skip the final message (allowed to be empty for prefill)
-    if (index === messages.length - 1) {
-      return message
-    }
-
-    // Check if content is empty
-    const content = message.message.content
-    if (Array.isArray(content) && content.length === 0) {
-      hasChanges = true
-      logEvent('tengu_fixed_empty_assistant_content', {
-        messageUUID:
-          message.uuid as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        messageIndex: index,
-      })
-
-      return {
-        ...message,
-        message: {
-          ...message.message,
-          content: [
-            { type: 'text' as const, text: NO_CONTENT_MESSAGE, citations: [] },
-          ],
-        },
-      }
-    }
-
-    return message
-  })
-
-  return hasChanges ? result : messages
-}
-
-/**
- * Filter orphaned thinking-only assistant messages.
- *
- * During streaming, each content block is yielded as a separate message with the same
- * message.id. When messages are loaded for resume, interleaved user messages or attachments
- * can prevent proper merging by message.id, leaving orphaned assistant messages that contain
- * only thinking blocks. These cause "thinking blocks cannot be modified" API errors.
- *
- * A thinking-only message is "orphaned" if there is NO other assistant message with the
- * same message.id that contains non-thinking content (text, tool_use, etc). If such a
- * message exists, the thinking block will be merged with it in normalizeMessagesForAPI().
- */
-export function filterOrphanedThinkingOnlyMessages(
-  messages: (UserMessage | AssistantMessage)[],
-): (UserMessage | AssistantMessage)[]
-export function filterOrphanedThinkingOnlyMessages(
-  messages: Message[],
-): Message[]
-export function filterOrphanedThinkingOnlyMessages(
-  messages: Message[],
-): Message[] {
-  const result = selectNonOrphanedThinkingMessages(messages)
-  for (const diagnostic of result.filtered) {
-    logEvent('tengu_filtered_orphaned_thinking_message', {
-      messageUUID:
-        diagnostic.messageUUID as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      messageId:
-        diagnostic.messageId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      blockCount: diagnostic.blockCount,
-    })
-  }
-  return result.messages
 }

@@ -15,7 +15,7 @@ import { filterUnresolvedToolUses } from '../../domain/conversation/recoveryFilt
 import {
   filterOrphanedThinkingOnlyMessages,
   filterWhitespaceOnlyAssistantMessages,
-} from '../../utils/messages.js'
+} from '../../bootstrap/recoveryMessageFiltering.js'
 import { getAgentModel } from '../../utils/model/agent.js'
 import { getQuerySourceForAgent } from '../../utils/promptCategory.js'
 import {

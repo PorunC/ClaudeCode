@@ -229,9 +229,11 @@ import {
 import {
   filterMcpServersByPolicy,
   getMcpConfigByName,
-  setMcpServerEnabled,
 } from 'src/services/mcp/config.js'
-import { isMcpServerDisabled } from 'src/bootstrap/mcpServerEnablement.js'
+import {
+  isMcpServerDisabled,
+  setMcpServerEnabled,
+} from 'src/bootstrap/mcpServerEnablement.js'
 import {
   performMCPOAuthFlow,
   revokeServerTokens,

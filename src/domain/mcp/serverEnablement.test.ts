@@ -2,7 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import {
   isDefaultDisabledMcpServer,
   isMcpServerDisabled,
+  shouldReportBuiltinMcpToggle,
+  updateMcpServerEnablement,
 } from './serverEnablement.js'
+import type { McpServerEnablementConfig } from './serverEnablement.js'
+
+type TestConfig = McpServerEnablementConfig & { marker: string }
 
 describe('MCP server enablement policy', () => {
   test('uses opt-out state for ordinary servers', () => {
@@ -56,6 +61,84 @@ describe('MCP server enablement policy', () => {
       isDefaultDisabledMcpServer({
         name: 'computer-use',
         defaultDisabledServer: null,
+      }),
+    ).toBe(false)
+  })
+
+  test('updates ordinary disabled membership and preserves no-op identity', () => {
+    const config: TestConfig = {
+      disabledMcpServers: ['other'],
+      marker: 'keep',
+    }
+    const disabled = updateMcpServerEnablement({
+      config,
+      name: 'server',
+      enabled: false,
+      isDefaultDisabledServer: false,
+    })
+
+    expect(disabled).toEqual({
+      disabledMcpServers: ['other', 'server'],
+      marker: 'keep',
+    })
+    expect(
+      updateMcpServerEnablement({
+        config: disabled,
+        name: 'server',
+        enabled: false,
+        isDefaultDisabledServer: false,
+      }),
+    ).toBe(disabled)
+    expect(
+      updateMcpServerEnablement({
+        config: disabled,
+        name: 'server',
+        enabled: true,
+        isDefaultDisabledServer: false,
+      }),
+    ).toEqual({ disabledMcpServers: ['other'], marker: 'keep' })
+  })
+
+  test('updates default-disabled opt-in membership and telemetry policy', () => {
+    const config: TestConfig = { marker: 'keep' }
+    const enabled = updateMcpServerEnablement({
+      config,
+      name: 'computer-use',
+      enabled: true,
+      isDefaultDisabledServer: true,
+    })
+
+    expect(enabled).toEqual({
+      enabledMcpServers: ['computer-use'],
+      marker: 'keep',
+    })
+    expect(
+      updateMcpServerEnablement({
+        config: enabled,
+        name: 'computer-use',
+        enabled: true,
+        isDefaultDisabledServer: true,
+      }),
+    ).toBe(enabled)
+    expect(
+      shouldReportBuiltinMcpToggle({
+        isDefaultDisabledServer: true,
+        currentlyDisabled: true,
+        enabled: true,
+      }),
+    ).toBe(true)
+    expect(
+      shouldReportBuiltinMcpToggle({
+        isDefaultDisabledServer: true,
+        currentlyDisabled: false,
+        enabled: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldReportBuiltinMcpToggle({
+        isDefaultDisabledServer: false,
+        currentlyDisabled: true,
+        enabled: true,
       }),
     ).toBe(false)
   })

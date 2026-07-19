@@ -11,6 +11,7 @@ import {
 import {
   isDefaultDisabledMcpServer,
   isMcpServerDisabled,
+  setMcpServerEnabled,
 } from '../../bootstrap/mcpServerEnablement.js'
 import {
   commandArraysMatch,
@@ -51,10 +52,6 @@ import {
 } from '../../utils/settings/types.js'
 import type { ValidationError } from '../../utils/settings/validation.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
-import {
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-  logEvent,
-} from '../analytics/index.js'
 import { fetchClaudeAIMcpConfigsIfEligible } from './claudeai.js'
 import { expandEnvVarsInString } from './envExpansion.js'
 import {
@@ -74,6 +71,7 @@ import { getProjectMcpServerStatus } from './utils.js'
 export {
   getMcpServerSignature,
   isMcpServerDisabled,
+  setMcpServerEnabled,
   unwrapCcrProxyUrl,
 }
 
@@ -1392,47 +1390,4 @@ export function areMcpConfigsAllowedWithEnterpriseMcpConfig(
   return Object.values(configs).every(
     c => c.type === 'sdk' && c.name === 'claude-vscode',
   )
-}
-
-function toggleMembership(
-  list: string[],
-  name: string,
-  shouldContain: boolean,
-): string[] {
-  const contains = list.includes(name)
-  if (contains === shouldContain) return list
-  return shouldContain ? [...list, name] : list.filter(s => s !== name)
-}
-
-/**
- * Enable or disable an MCP server
- * @param name The name of the server
- * @param enabled Whether the server should be enabled
- */
-export function setMcpServerEnabled(name: string, enabled: boolean): void {
-  const isBuiltinStateChange =
-    isDefaultDisabledMcpServer(name) &&
-    isMcpServerDisabled(name) === enabled
-
-  saveCurrentProjectConfig(current => {
-    if (isDefaultDisabledMcpServer(name)) {
-      const prev = current.enabledMcpServers || []
-      const next = toggleMembership(prev, name, enabled)
-      if (next === prev) return current
-      return { ...current, enabledMcpServers: next }
-    }
-
-    const prev = current.disabledMcpServers || []
-    const next = toggleMembership(prev, name, !enabled)
-    if (next === prev) return current
-    return { ...current, disabledMcpServers: next }
-  })
-
-  if (isBuiltinStateChange) {
-    logEvent('tengu_builtin_mcp_toggle', {
-      serverName:
-        name as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      enabled,
-    })
-  }
 }

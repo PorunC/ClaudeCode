@@ -668,6 +668,7 @@ const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['dedupPluginMcpServers', 'bootstrap/mcpConfigDeduplication.ts'],
   ['getMcpServerSignature', 'infrastructure/mcp/configIdentity.ts'],
   ['isMcpServerDisabled', 'bootstrap/mcpServerEnablement.ts'],
+  ['setMcpServerEnabled', 'bootstrap/mcpServerEnablement.ts'],
   ['unwrapCcrProxyUrl', 'domain/mcp/configIdentity.ts'],
 ])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([

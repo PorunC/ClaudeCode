@@ -7,5 +7,8 @@ describe('MCP server enablement composition', () => {
     expect(legacy.isMcpServerDisabled).toBe(
       composed.isMcpServerDisabled,
     )
+    expect(legacy.setMcpServerEnabled).toBe(
+      composed.setMcpServerEnabled,
+    )
   })
 })

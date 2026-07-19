@@ -22,7 +22,10 @@ import type { NonNullableUsage } from 'src/entrypoints/sdk/sdkUtilityTypes.js'
 import { EMPTY_USAGE } from 'src/services/api/emptyUsage.js'
 import stripAnsi from 'strip-ansi'
 import type { Command } from './commands.js'
-import { getSlashCommandToolSkills } from './commands.js'
+import {
+  getSkillToolCommands,
+  getSlashCommandToolSkills,
+} from './commands.js'
 import {
   LOCAL_COMMAND_STDERR_TAG,
   LOCAL_COMMAND_STDOUT_TAG,
@@ -359,6 +362,7 @@ export class QueryEngine {
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,
+        getSkillToolCommands,
         debug: false, // we use stdout, so don't want to clobber it
         tools,
         verbose,
@@ -510,6 +514,7 @@ export class QueryEngine {
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,
+        getSkillToolCommands,
         debug: false,
         tools,
         verbose,

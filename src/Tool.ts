@@ -164,7 +164,7 @@ export type CompactProgressEvent =
 export type ToolUseContext = {
   options: {
     commands: Command[]
-    /** Optional command catalog adapter for attachment skill listings. */
+    /** Optional command catalog adapter for skill listings and agent preload. */
     getSkillToolCommands?: (cwd: string) => Promise<Command[]>
     debug: boolean
     mainLoopModel: string

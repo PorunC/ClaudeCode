@@ -4,7 +4,7 @@ import { randomUUID } from 'crypto'
 import uniqBy from 'lodash-es/uniqBy.js'
 import { logForDebugging } from 'src/utils/debug.js'
 import { getProjectRoot, getSessionId } from '../../bootstrap/state.js'
-import { getCommand, getSkillToolCommands, hasCommand } from '../../commands.js'
+import { resolveAgentSkill } from '../../application/commands/agentSkillSelection.js'
 import {
   DEFAULT_AGENT_PROMPT,
   enhanceSystemPromptWithEnvDetails,
@@ -228,6 +228,21 @@ type QueryMessage =
   | Message
   | ToolUseSummaryMessage
   | TombstoneMessage
+
+type AgentSkillCatalog = NonNullable<
+  ToolUseContext['options']['getSkillToolCommands']
+>
+
+type AgentSkillCatalogModule = {
+  getSkillToolCommands: AgentSkillCatalog
+}
+
+function loadAgentSkillCatalog(): AgentSkillCatalog {
+  // Compatibility path for contexts created outside the production composition.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require('../../commands.js') as AgentSkillCatalogModule)
+    .getSkillToolCommands
+}
 
 /**
  * Type guard to check if a message from query() is a recordable Message type.
@@ -582,6 +597,8 @@ export async function* runAgent({
   // Preload skills from agent frontmatter
   const skillsToPreload = agentDefinition.skills ?? []
   if (skillsToPreload.length > 0) {
+    const getSkillToolCommands =
+      toolUseContext.options.getSkillToolCommands ?? loadAgentSkillCatalog()
     const allSkills = await getSkillToolCommands(getProjectRoot())
 
     // Filter valid skills and warn about missing ones
@@ -592,15 +609,15 @@ export async function* runAgent({
 
     for (const skillName of skillsToPreload) {
       // Resolve the skill name, trying multiple strategies:
-      // 1. Exact match (hasCommand checks name, userFacingName, aliases)
+      // 1. Exact match (name, userFacingName, or aliases)
       // 2. Fully-qualified with agent's plugin prefix (e.g., "my-skill" → "plugin:my-skill")
       // 3. Suffix match on ":skillName" for plugin-namespaced skills
-      const resolvedName = resolveSkillName(
+      const skill = resolveAgentSkill(
         skillName,
         allSkills,
-        agentDefinition,
+        agentDefinition.agentType,
       )
-      if (!resolvedName) {
+      if (!skill) {
         logForDebugging(
           `[Agent: ${agentDefinition.agentType}] Warning: Skill '${skillName}' specified in frontmatter was not found`,
           { level: 'warn' },
@@ -608,7 +625,6 @@ export async function* runAgent({
         continue
       }
 
-      const skill = getCommand(resolvedName, allSkills)
       if (skill.type !== 'prompt') {
         logForDebugging(
           `[Agent: ${agentDefinition.agentType}] Warning: Skill '${skillName}' is not a prompt-based skill`,
@@ -694,6 +710,9 @@ export async function* runAgent({
     mcpClients: mergedMcpClients,
     mcpResources: toolUseContext.options.mcpResources,
     agentDefinitions: toolUseContext.options.agentDefinitions,
+    ...(toolUseContext.options.getSkillToolCommands && {
+      getSkillToolCommands: toolUseContext.options.getSkillToolCommands,
+    }),
     // Fork children (useExactTools path) need querySource on context.options
     // for the recursive-fork guard at AgentTool.tsx call() — it checks
     // options.querySource === 'agent:builtin:fork'. This survives autocompact
@@ -938,45 +957,4 @@ async function getAgentSystemPrompt(
       enabledToolNames,
     )
   }
-}
-
-/**
- * Resolve a skill name from agent frontmatter to a registered command name.
- *
- * Plugin skills are registered with namespaced names (e.g., "my-plugin:my-skill")
- * but agents reference them with bare names (e.g., "my-skill"). This function
- * tries multiple resolution strategies:
- *
- * 1. Exact match via hasCommand (name, userFacingName, aliases)
- * 2. Prefix with agent's plugin name (e.g., "my-skill" → "my-plugin:my-skill")
- * 3. Suffix match — find any command whose name ends with ":skillName"
- */
-function resolveSkillName(
-  skillName: string,
-  allSkills: Command[],
-  agentDefinition: AgentDefinition,
-): string | null {
-  // 1. Direct match
-  if (hasCommand(skillName, allSkills)) {
-    return skillName
-  }
-
-  // 2. Try prefixing with the agent's plugin name
-  // Plugin agents have agentType like "pluginName:agentName"
-  const pluginPrefix = agentDefinition.agentType.split(':')[0]
-  if (pluginPrefix) {
-    const qualifiedName = `${pluginPrefix}:${skillName}`
-    if (hasCommand(qualifiedName, allSkills)) {
-      return qualifiedName
-    }
-  }
-
-  // 3. Suffix match — find a skill whose name ends with ":skillName"
-  const suffix = `:${skillName}`
-  const match = allSkills.find(cmd => cmd.name.endsWith(suffix))
-  if (match) {
-    return match.name
-  }
-
-  return null
 }

@@ -70,7 +70,6 @@ import {
   TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from '../../utils/errors.js'
 import { getMCPUserAgent } from '../../utils/http.js'
-import { maybeNotifyIDEConnected } from '../../utils/ide.js'
 import { maybeResizeAndDownsampleImageBuffer } from '../../utils/imageResizer.js'
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
 import {
@@ -136,6 +135,7 @@ import {
 import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
 import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { getMcpServerHeaders } from './headersHelper.js'
+import { notifyIdeConnected } from './ideConnectionNotification.js'
 import { SdkControlClientTransport } from './SdkControlTransport.js'
 import type {
   ConnectedMCPServer,
@@ -1156,7 +1156,7 @@ export const connectToServer = memoize(
             serverVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         })
         try {
-          void maybeNotifyIDEConnected(client)
+          void notifyIdeConnected(client)
         } catch (error) {
           logMCPError(
             name,

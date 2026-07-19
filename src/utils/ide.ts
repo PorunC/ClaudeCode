@@ -1,4 +1,3 @@
-import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import axios from 'axios'
 import { execa } from 'execa'
 import capitalize from 'lodash-es/capitalize.js'
@@ -824,15 +823,6 @@ export async function detectIDEs(
   }
 
   return detectedIDEs
-}
-
-export async function maybeNotifyIDEConnected(client: Client) {
-  await client.notification({
-    method: 'ide_connected',
-    params: {
-      pid: process.pid,
-    },
-  })
 }
 
 export function hasAccessToIDEExtensionDiffFeature(

@@ -9,6 +9,7 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { getProjectRoot } from '../bootstrap/state.js'
+import { parseToolList } from '../domain/permissions/toolList.js'
 import { logForDebugging } from './debug.js'
 import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
 import { isFsInaccessible } from './errors.js'
@@ -16,7 +17,6 @@ import { normalizePathForComparison } from './file.js'
 import type { FrontmatterData } from './frontmatterParser.js'
 import { parseFrontmatter } from './frontmatterParser.js'
 import { findCanonicalGitRoot, findGitRoot } from './git.js'
-import { parseToolListFromCLI } from './permissions/permissionSetup.js'
 import { ripGrep } from './ripgrep.js'
 import {
   isSettingSourceEnabled,
@@ -98,7 +98,7 @@ function parseToolListString(toolsValue: unknown): string[] | null {
     return []
   }
 
-  const parsedTools = parseToolListFromCLI(toolsArray)
+  const parsedTools = parseToolList(toolsArray)
   if (parsedTools.includes('*')) {
     return ['*']
   }

@@ -32,6 +32,7 @@ import {
   type AutoModeUnavailableReason as ComposedAutoModeUnavailableReason,
 } from '../../bootstrap/permissionModeTransitions.js'
 import type { AutoModeEnabledState as ComposedAutoModeEnabledState } from '../../domain/permissions/autoModeGate.js'
+import { parseToolList } from '../../domain/permissions/toolList.js'
 import { getAutoModeUnavailableNotification as formatAutoModeUnavailableNotification } from '../../presentation/permissions/autoModeGateNotification.js'
 import type { ToolPermissionContext } from '../../Tool.js'
 import { isEnvTruthy } from '../envUtils.js'
@@ -107,6 +108,7 @@ export type DangerousPermissionInfo = ComposedDangerousPermissionInfo
 export type AutoModeUnavailableReason = ComposedAutoModeUnavailableReason
 export type AutoModeEnabledState = ComposedAutoModeEnabledState
 export type AutoModeGateCheckResult = ComposedAutoModeGateCheckResult
+export { parseToolList as parseToolListFromCLI }
 
 /**
  * Parse base tools specification from CLI
@@ -122,7 +124,7 @@ export function parseBaseToolsFromCLI(baseTools: string[]): string[] {
   }
 
   // Parse as a custom tool list using the same parsing logic as allowedTools/disallowedTools
-  const parsedTools = parseToolListFromCLI(baseTools)
+  const parsedTools = parseToolList(baseTools)
 
   return parsedTools
 }
@@ -273,65 +275,6 @@ export function initialPermissionModeFromCLI({
   return result
 }
 
-export function parseToolListFromCLI(tools: string[]): string[] {
-  if (tools.length === 0) {
-    return []
-  }
-
-  const result: string[] = []
-
-  // Process each string in the array
-  for (const toolString of tools) {
-    if (!toolString) continue
-
-    let current = ''
-    let isInParens = false
-
-    // Parse each character in the string
-    for (const char of toolString) {
-      switch (char) {
-        case '(':
-          isInParens = true
-          current += char
-          break
-        case ')':
-          isInParens = false
-          current += char
-          break
-        case ',':
-          if (isInParens) {
-            current += char
-          } else {
-            // Comma separator - push current tool and start new one
-            if (current.trim()) {
-              result.push(current.trim())
-            }
-            current = ''
-          }
-          break
-        case ' ':
-          if (isInParens) {
-            current += char
-          } else if (current.trim()) {
-            // Space separator - push current tool and start new one
-            result.push(current.trim())
-            current = ''
-          }
-          break
-        default:
-          current += char
-      }
-    }
-
-    // Push any remaining tool
-    if (current.trim()) {
-      result.push(current.trim())
-    }
-  }
-
-  return result
-}
-
 export async function initializeToolPermissionContext({
   allowedToolsCli,
   disallowedToolsCli,
@@ -355,10 +298,10 @@ export async function initializeToolPermissionContext({
   // Parse comma-separated allowed and disallowed tools if provided
   // Normalize legacy tool names (e.g., 'Task' → 'Agent') so that in-memory
   // rule removal in stripDangerousPermissionsForAutoMode matches correctly.
-  const parsedAllowedToolsCli = parseToolListFromCLI(allowedToolsCli).map(
+  const parsedAllowedToolsCli = parseToolList(allowedToolsCli).map(
     rule => permissionRuleValueToString(permissionRuleValueFromString(rule)),
   )
-  let parsedDisallowedToolsCli = parseToolListFromCLI(disallowedToolsCli)
+  let parsedDisallowedToolsCli = parseToolList(disallowedToolsCli)
 
   // If base tools are specified, automatically deny all tools NOT in the base set
   // We need to check if base tools were explicitly provided (not just empty default)

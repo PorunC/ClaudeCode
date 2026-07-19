@@ -119,9 +119,10 @@ import { getModelDeprecationWarning } from './utils/model/deprecation.js';
 import { getDefaultMainLoopModel, getUserSpecifiedModelSetting, normalizeModelStringForAPI, parseUserSpecifiedModel } from './utils/model/model.js';
 import { ensureModelStringsInitialized } from './utils/model/modelStrings.js';
 import { PERMISSION_MODES } from './utils/permissions/PermissionMode.js';
+import { parseToolList } from './domain/permissions/toolList.js';
 import { removeDangerousPermissions, stripDangerousPermissionsForAutoMode } from './bootstrap/dangerousPermissions.js';
 import { getAutoModeEnabledStateIfCached, verifyAutoModeGateAccess } from './bootstrap/autoModeGate.js';
-import { checkAndDisableBypassPermissions, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, parseToolListFromCLI } from './utils/permissions/permissionSetup.js';
+import { checkAndDisableBypassPermissions, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto } from './utils/permissions/permissionSetup.js';
 import { cleanupOrphanedPluginVersionsInBackground } from './bootstrap/pluginCaches.js';
 import { initializeVersionedPlugins } from './utils/plugins/installedPluginsManager.js';
 import { getManagedPluginNames } from './utils/plugins/managedPlugins.js';
@@ -1581,7 +1582,7 @@ async function run(): Promise<CommanderCommand> {
         isBriefEntitled
       } = require('./tools/BriefTool/BriefTool.js') as typeof import('./tools/BriefTool/BriefTool.js');
       /* eslint-enable @typescript-eslint/no-require-imports */
-      const parsed = parseToolListFromCLI(baseTools);
+      const parsed = parseToolList(baseTools);
       if ((parsed.includes(BRIEF_TOOL_NAME) || parsed.includes(LEGACY_BRIEF_TOOL_NAME)) && isBriefEntitled()) {
         setUserMsgOptIn(true);
       }

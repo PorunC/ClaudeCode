@@ -683,6 +683,7 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['isDangerousTaskPermission', 'bootstrap/dangerousPermissions.ts'],
   ['isAutoModeGateEnabled', 'bootstrap/permissionModeTransitions.ts'],
+  ['parseToolListFromCLI', 'domain/permissions/toolList.ts'],
   ['getAutoModeEnabledState', 'bootstrap/autoModeGate.ts'],
   ['getAutoModeEnabledStateIfCached', 'bootstrap/autoModeGate.ts'],
   [

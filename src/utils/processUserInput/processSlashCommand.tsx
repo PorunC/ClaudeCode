@@ -37,9 +37,9 @@ import { createCommandInputMessage, createSystemMessage } from '../../infrastruc
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
 import { formatCommandInputTags } from '../../domain/conversation/localCommand.js';
 import { isCompactBoundaryMessage, isSystemLocalCommandMessage } from '../../domain/conversation/messageRules.js';
+import { parseToolList } from '../../domain/permissions/toolList.js';
 import { createSyntheticUserCaveatMessage, createUserInterruptionMessage, prepareUserContent } from '../../infrastructure/messages/userInputMessages.js';
 import type { ModelAlias } from '../model/aliases.js';
-import { parseToolListFromCLI } from '../permissions/permissionSetup.js';
 import { hasPermissionsToUseTool } from '../permissions/permissions.js';
 import { isOfficialMarketplaceName, parsePluginIdentifier } from '../plugins/pluginIdentifier.js';
 import { isRestrictedToPluginOnly, isSourceAdminTrusted } from '../settings/pluginOnlyPolicy.js';
@@ -890,7 +890,7 @@ async function getMessagesForPromptSlashCommand(command: CommandBase & PromptCom
   const skillContent = result.filter((b): b is TextBlockParam => b.type === 'text').map(b => b.text).join('\n\n');
   addInvokedSkill(command.name, skillPath, skillContent, getAgentContext()?.agentId ?? null);
   const metadata = formatCommandLoadingMetadata(command, args);
-  const additionalAllowedTools = parseToolListFromCLI(command.allowedTools ?? []);
+  const additionalAllowedTools = parseToolList(command.allowedTools ?? []);
 
   // Create content for the main message, including any pasted images
   const mainMessageContent: ContentBlockParam[] = imageContentBlocks.length > 0 || precedingInputBlocks.length > 0 ? [...imageContentBlocks, ...precedingInputBlocks, ...result] : result;

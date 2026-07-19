@@ -49,15 +49,28 @@ import {
   logEvent,
 } from '../analytics/index.js'
 import {
-  generateSuggestion,
   getPromptVariant,
-  getSuggestionSuppressReason,
   logSuggestionSuppressed,
   shouldFilterSuggestion,
-} from './promptSuggestion.js'
+  type PromptVariant,
+} from '../../bootstrap/promptSuggestionGeneration.js'
 
 const MAX_SPECULATION_TURNS = 20
 const MAX_SPECULATION_MESSAGES = 100
+
+export interface PromptSuggestionGenerationDependencies {
+  generateSuggestion: (
+    abortController: AbortController,
+    promptId: PromptVariant,
+    cacheSafeParams: CacheSafeParams,
+  ) => Promise<{
+    suggestion: string | null
+    generationRequestId: string | null
+  }>
+  getSuggestionSuppressReason: (
+    appState: ReturnType<REPLHookContext['toolUseContext']['getAppState']>,
+  ) => string | null
+}
 
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit'])
 const SAFE_READ_ONLY_TOOLS = new Set([
@@ -349,10 +362,12 @@ async function generatePipelinedSuggestion(
   speculatedMessages: Message[],
   setAppState: SetAppState,
   parentAbortController: AbortController,
+  generationDependencies: PromptSuggestionGenerationDependencies,
 ): Promise<void> {
   try {
     const appState = context.toolUseContext.getAppState()
-    const suppressReason = getSuggestionSuppressReason(appState)
+    const suppressReason =
+      generationDependencies.getSuggestionSuppressReason(appState)
     if (suppressReason) {
       logSuggestionSuppressed(`pipeline_${suppressReason}`)
       return
@@ -373,11 +388,12 @@ async function generatePipelinedSuggestion(
     if (pipelineAbortController.signal.aborted) return
 
     const promptId = getPromptVariant()
-    const { suggestion, generationRequestId } = await generateSuggestion(
-      pipelineAbortController,
-      promptId,
-      createCacheSafeParams(augmentedContext),
-    )
+    const { suggestion, generationRequestId } =
+      await generationDependencies.generateSuggestion(
+        pipelineAbortController,
+        promptId,
+        createCacheSafeParams(augmentedContext),
+      )
 
     if (pipelineAbortController.signal.aborted) return
     if (shouldFilterSuggestion(suggestion, promptId)) return
@@ -404,8 +420,9 @@ export async function startSpeculation(
   suggestionText: string,
   context: REPLHookContext,
   setAppState: SetAppState,
-  isPipelined = false,
-  cacheSafeParams?: CacheSafeParams,
+  isPipelined: boolean,
+  cacheSafeParams: CacheSafeParams | undefined,
+  generationDependencies: PromptSuggestionGenerationDependencies,
 ): Promise<void> {
   if (!isSpeculationEnabled()) return
 
@@ -677,6 +694,7 @@ export async function startSpeculation(
       messagesRef.current,
       setAppState,
       abortController,
+      generationDependencies,
     )
   } catch (error) {
     abortController.abort()
@@ -842,10 +860,11 @@ export async function handleSpeculationAccept(
     setMessages: (f: (prev: Message[]) => Message[]) => void
     readFileState: { current: FileStateCache }
     cwd: string
+    generationDependencies: PromptSuggestionGenerationDependencies
   },
 ): Promise<{ queryRequired: boolean }> {
   try {
-    const { setMessages, readFileState, cwd } = deps
+    const { setMessages, readFileState, cwd, generationDependencies } = deps
 
     // Clear prompt suggestion state. logOutcomeAtSubmission logged the accept
     // but was called with skipReset to avoid aborting speculation before we use it.
@@ -953,7 +972,14 @@ export async function handleSpeculationAccept(
           ...cleanMessages,
         ],
       }
-      void startSpeculation(text, augmentedContext, setAppState, true)
+      void startSpeculation(
+        text,
+        augmentedContext,
+        setAppState,
+        true,
+        undefined,
+        generationDependencies,
+      )
     }
 
     return { queryRequired: !isComplete }

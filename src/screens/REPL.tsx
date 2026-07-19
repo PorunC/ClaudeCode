@@ -224,7 +224,8 @@ import { SessionBackgroundHint } from '../components/SessionBackgroundHint.js';
 import { startBackgroundSession } from '../tasks/LocalMainSessionTask.js';
 import { useSessionBackgrounding } from '../hooks/useSessionBackgrounding.js';
 import { diagnosticTracker } from '../infrastructure/diagnostics/ideDiagnosticTracker.js';
-import { handleSpeculationAccept, type ActiveSpeculationState } from '../services/PromptSuggestion/speculation.js';
+import type { ActiveSpeculationState } from '../services/PromptSuggestion/speculation.js';
+import { handlePromptSuggestionSpeculationAccept } from '../services/PromptSuggestion/promptSuggestion.js';
 import { IdeOnboardingDialog } from '../components/IdeOnboardingDialog.js';
 import { EffortCallout, shouldShowEffortCallout } from '../components/EffortCallout.js';
 import type { EffortValue } from '../utils/effort.js';
@@ -3440,7 +3441,7 @@ export function REPL({
     if (speculationAccept) {
       const {
         queryRequired
-      } = await handleSpeculationAccept(speculationAccept.state, speculationAccept.speculationSessionTimeSavedMs, speculationAccept.setAppState, input, {
+      } = await handlePromptSuggestionSpeculationAccept(speculationAccept.state, speculationAccept.speculationSessionTimeSavedMs, speculationAccept.setAppState, input, {
         setMessages,
         readFileState,
         cwd: getOriginalCwd()

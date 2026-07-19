@@ -49,11 +49,11 @@ import type {
   SystemAPIErrorMessage,
   UserMessage,
 } from '../../types/message.js'
+import type { CacheScope } from '../../domain/conversation/systemPromptProjection.js'
 import {
-  type CacheScope,
   logAPIPrefix,
   splitSysPromptPrefix,
-} from '../../utils/api.js'
+} from '../../bootstrap/apiSystemPrompt.js'
 import {
   countToolDefinitionTokens,
   toolToAPISchema,

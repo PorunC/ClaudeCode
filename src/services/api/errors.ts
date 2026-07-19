@@ -61,7 +61,7 @@ import {
 } from '../analytics/index.js'
 import {
   getRateLimitErrorMessage,
-} from '../claudeAiLimits.js'
+} from '../../bootstrap/rateLimitMessages.js'
 import { shouldProcessRateLimits } from '../rateLimitMocking.js' // Used for /mock-limits command
 import { extractConnectionErrorDetails, formatAPIError } from './errorUtils.js'
 

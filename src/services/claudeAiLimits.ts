@@ -8,6 +8,7 @@ import {
   publishClaudeAiLimits,
   type RateLimitType,
 } from '../application/rateLimits/state.js'
+import type { QuotaStatus } from '../domain/rateLimits/model.js'
 export {
   type ClaudeAILimits,
   currentLimits,
@@ -36,7 +37,7 @@ export {
   getRateLimitErrorMessage,
   getRateLimitWarning,
   getUsingOverageText,
-} from './rateLimitMessages.js'
+} from '../bootstrap/rateLimitMessages.js'
 
 type EarlyWarningThreshold = {
   utilization: number // 0-1 scale: trigger warning when usage >= this

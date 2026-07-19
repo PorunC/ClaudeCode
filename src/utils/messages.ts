@@ -22,7 +22,6 @@ import {
   extractTextContent,
   getAssistantMessageText,
   getContentText,
-  getUserMessageText,
   isEmptyMessageText,
   NO_CONTENT_MESSAGE,
   NO_RESPONSE_REQUESTED,
@@ -72,12 +71,15 @@ import {
 import { getAttachmentReminderMessages } from '../bootstrap/attachmentReminderMessages.js'
 import { getQueuedCommandMessages } from '../bootstrap/queuedCommandMessages.js'
 import { getMcpResourceMessages } from '../bootstrap/mcpResourceMessages.js'
+export {
+  shouldShowUserMessage,
+  textForResubmit,
+} from '../bootstrap/userMessagePresentation.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
   Message,
   NormalizedAssistantMessage,
-  NormalizedMessage,
   NormalizedUserMessage,
   SystemLocalCommandMessage,
   SystemMessage,
@@ -147,10 +149,6 @@ import { AGENT_TOOL_NAME } from 'src/tools/AgentTool/constants.js'
 import { BashTool } from 'src/tools/BashTool/BashTool.js'
 import { MAX_LINES_TO_READ } from 'src/tools/FileReadTool/prompt.js'
 import type { DeepImmutable } from 'src/types/utils.js'
-import {
-  COMMAND_ARGS_TAG,
-  COMMAND_NAME_TAG,
-} from '../constants/xml.js'
 import { DiagnosticTrackingService } from '../services/diagnosticTracking.js'
 import {
   type Tools,
@@ -258,9 +256,7 @@ export {
 } from '../infrastructure/messages/createSystemMessage.js'
 import { normalizeToolInputForAPI } from '../infrastructure/tools/toolInputNormalization.js'
 import { logAntError } from './debug.js'
-import { stripIdeContextTags } from './displayTags.js'
 import { isTodoV2Enabled } from './tasks.js'
-import { extractTag } from '../shared/text/extractTag.js'
 export { extractTag } from '../shared/text/extractTag.js'
 
 // Lazy import to avoid circular dependency (teammateMailbox -> teammate -> ... -> messages)
@@ -669,21 +665,6 @@ function isToolResultMessage(msg: Message): boolean {
   return content.some(block => block.type === 'tool_result')
 }
 
-export function textForResubmit(
-  msg: UserMessage,
-): { text: string; mode: 'bash' | 'prompt' } | null {
-  const content = getUserMessageText(msg)
-  if (content === null) return null
-  const bash = extractTag(content, 'bash-input')
-  if (bash) return { text: bash, mode: 'bash' }
-  const cmd = extractTag(content, COMMAND_NAME_TAG)
-  if (cmd) {
-    const args = extractTag(content, COMMAND_ARGS_TAG) ?? ''
-    return { text: `${cmd} ${args}`, mode: 'prompt' }
-  }
-  return { text: stripIdeContextTags(content), mode: 'prompt' }
-}
-
 export function normalizeAttachmentForAPI(
   attachment: Attachment,
 ): UserMessage[] {
@@ -1031,27 +1012,6 @@ Read the team config to discover your teammates' names. Check the task list peri
     ),
   )
   return []
-}
-
-export function shouldShowUserMessage(
-  message: NormalizedMessage,
-  isTranscriptMode: boolean,
-): boolean {
-  if (message.type !== 'user') return true
-  if (message.isMeta) {
-    // Channel messages stay isMeta (for snip-tag/turn-boundary/brief-mode
-    // semantics) but render in the default transcript — the keyboard user
-    // should see what arrived. The <channel> tag in UserTextMessage handles
-    // the actual rendering.
-    if (
-      (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
-      message.origin?.kind === 'channel'
-    )
-      return true
-    return false
-  }
-  if (message.isVisibleInTranscriptOnly && !isTranscriptMode) return false
-  return true
 }
 
 type ThinkingBlockType =

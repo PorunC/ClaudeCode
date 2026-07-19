@@ -143,7 +143,7 @@ import { createTurnDurationMessage, createAgentsKilledMessage, createApiMetricsM
 import { getMessagesAfterCompactBoundary } from '../bootstrap/compactBoundary.js';
 import { formatCommandInputTags } from '../domain/conversation/localCommand.js';
 import { isCompactBoundaryMessage } from '../domain/conversation/messageRules.js';
-import { textForResubmit } from '../utils/messages.js';
+import { textForResubmit } from '../presentation/messages/userMessageRules.js';
 import { handleMessageFromStream, type StreamingToolUse, type StreamingThinking } from '../bootstrap/streamMessageHandling.js';
 import { generateSessionTitle } from '../utils/sessionTitle.js';
 import { BASH_INPUT_TAG, COMMAND_MESSAGE_TAG, COMMAND_NAME_TAG, LOCAL_COMMAND_STDOUT_TAG } from '../constants/xml.js';

@@ -253,10 +253,12 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/userInputMessages.ts',
   ],
   ['REJECT_MESSAGE', 'domain/conversation/messageText.ts'],
+  ['shouldShowUserMessage', 'bootstrap/userMessagePresentation.ts'],
   [
     'REJECT_MESSAGE_WITH_REASON_PREFIX',
     'domain/permissions/rejectionMessages.ts',
   ],
+  ['textForResubmit', 'bootstrap/userMessagePresentation.ts'],
   [
     'reorderAttachmentsForAPI',
     'infrastructure/messages/apiMessagePreparation.ts',

@@ -11,6 +11,7 @@ import {
   NO_CONTENT_MESSAGE,
   NO_RESPONSE_REQUESTED,
   REJECT_MESSAGE,
+  stripIdeContextTags,
   stripPromptXMLTags,
   SYNTHETIC_MESSAGES,
 } from './messageText.js'
@@ -46,6 +47,22 @@ describe('conversation message text rules', () => {
       ),
     ).toBe('')
     expect(isEmptyMessageText('<context>context details</context>')).toBe(true)
+  })
+
+  test('removes only IDE context from resubmitted text', async () => {
+    const input =
+      '<ide_opened_file path="one.ts">one</ide_opened_file>\n' +
+      '<code>keep this</code>\n' +
+      '<ide_selection>\nselected\n</ide_selection>\n' +
+      'user text'
+
+    expect(stripIdeContextTags(input)).toBe(
+      '<code>keep this</code>\nuser text',
+    )
+    expect(stripIdeContextTags('<ide_selection>x</ide_selection>')).toBe('')
+
+    const legacy = await import('../../utils/displayTags.js')
+    expect(legacy.stripIdeContextTags).toBe(stripIdeContextTags)
   })
 
   test('preserves user-visible text and unsupported tags', () => {

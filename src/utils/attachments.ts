@@ -150,9 +150,6 @@ import {
   setNeedsPlanModeExitAttachment,
   needsAutoModeExitAttachment,
   setNeedsAutoModeExitAttachment,
-  getLastEmittedDate,
-  setLastEmittedDate,
-  getKairosActive,
 } from '../bootstrap/state.js'
 import type { QuerySource } from '../constants/querySource.js'
 import {
@@ -232,9 +229,6 @@ const BRIEF_TOOL_NAME: string | null =
         require('../tools/BriefTool/prompt.js') as typeof import('../tools/BriefTool/prompt.js')
       ).BRIEF_TOOL_NAME
     : null
-const sessionTranscriptModule = feature('KAIROS')
-  ? (require('../services/sessionTranscript/sessionTranscript.js') as typeof import('../services/sessionTranscript/sessionTranscript.js'))
-  : null
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { hasUltrathinkKeyword, isUltrathinkEnabled } from './thinking.js'
 import {
@@ -254,7 +248,7 @@ import {
 } from './hooks.js'
 import { jsonStringify } from './slowOperations.js'
 import { isPDFExtension } from './pdfUtils.js'
-import { getLocalISODate } from '../constants/common.js'
+import { getDateChangeAttachments as getDateChangeAttachmentsInfrastructure } from '../bootstrap/dateChangeAttachment.js'
 import { isAgentSwarmsEnabled } from './agentSwarmsEnabled.js'
 import { findRelevantMemories } from '../memdir/findRelevantMemories.js'
 import { memoryAge, memoryFreshnessText } from '../memdir/memoryAge.js'
@@ -788,6 +782,10 @@ export type Attachment =
 export const createAttachmentMessage: (
   attachment: Attachment,
 ) => AttachmentMessage = createAttachmentMessageInfrastructure
+
+export const getDateChangeAttachments: (
+  messages: Message[] | undefined,
+) => Attachment[] = getDateChangeAttachmentsInfrastructure
 
 export type TeammateMailboxAttachment = {
   type: 'teammate_mailbox'
@@ -1470,50 +1468,6 @@ async function getAutoModeExitAttachment(
 
   setNeedsAutoModeExitAttachment(false)
   return [{ type: 'auto_mode_exit' }]
-}
-
-/**
- * Detects when the local date has changed since the last turn (user coding
- * past midnight) and emits an attachment to notify the model.
- *
- * The date_change attachment is appended at the tail of the conversation,
- * so the model learns the new date without mutating the cached prefix.
- * messages[0] (from getUserContext → prependUserContext) intentionally
- * keeps the stale date — clearing that cache would regenerate the prefix
- * and turn the entire conversation into cache_creation on the next turn
- * (~920K effective tokens per midnight crossing per overnight session).
- *
- * Exported for testing — regression guard for the cache-clear removal.
- */
-export function getDateChangeAttachments(
-  messages: Message[] | undefined,
-): Attachment[] {
-  const currentDate = getLocalISODate()
-  const lastDate = getLastEmittedDate()
-
-  if (lastDate === null) {
-    // First turn — just record, no attachment needed
-    setLastEmittedDate(currentDate)
-    return []
-  }
-
-  if (currentDate === lastDate) {
-    return []
-  }
-
-  setLastEmittedDate(currentDate)
-
-  // Assistant mode: flush yesterday's transcript to the per-day file so
-  // the /dream skill (1–5am local) finds it even if no compaction fires
-  // today. Fire-and-forget; writeSessionTranscriptSegment buckets by
-  // message timestamp so a multi-day gap flushes each day correctly.
-  if (feature('KAIROS')) {
-    if (getKairosActive() && messages !== undefined) {
-      sessionTranscriptModule?.flushOnDateChange(messages, currentDate)
-    }
-  }
-
-  return [{ type: 'date_change', newDate: currentDate }]
 }
 
 function getUltrathinkEffortAttachment(input: string | null): Attachment[] {

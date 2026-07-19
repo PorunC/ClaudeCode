@@ -194,11 +194,16 @@ import {
   type FileAttachmentGenerationDependencies,
 } from '../infrastructure/filesystem/fileAttachmentGeneration.js'
 import {
-  hasToolResultContent,
   isHumanTurn,
   isToolResultBlock,
   isThinkingMessage,
 } from '../domain/conversation/messageRules.js'
+import {
+  countAutoModeAttachmentsSinceLastExit,
+  countPlanModeAttachmentsSinceLastExit,
+  getAutoModeAttachmentTurnCount,
+  getPlanModeAttachmentTurnCount,
+} from '../domain/conversation/modeAttachmentCounts.js'
 import {
   collectRecentSuccessfulTools,
   collectSurfacedMemories,
@@ -1217,61 +1222,6 @@ async function buildImageContentBlocks(
   return results
 }
 
-function getPlanModeAttachmentTurnCount(messages: Message[]): {
-  turnCount: number
-  foundPlanModeAttachment: boolean
-} {
-  let turnsSinceLastAttachment = 0
-  let foundPlanModeAttachment = false
-
-  // Iterate backwards to find most recent plan_mode attachment.
-  // Count HUMAN turns (non-meta, non-tool-result user messages), not assistant
-  // messages — the tool loop in query.ts calls getAttachmentMessages on every
-  // tool round, so counting assistant messages would fire the reminder every
-  // 5 tool calls instead of every 5 human turns.
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-
-    if (
-      message?.type === 'user' &&
-      !message.isMeta &&
-      !hasToolResultContent(message.message.content)
-    ) {
-      turnsSinceLastAttachment++
-    } else if (
-      message?.type === 'attachment' &&
-      (message.attachment.type === 'plan_mode' ||
-        message.attachment.type === 'plan_mode_reentry')
-    ) {
-      foundPlanModeAttachment = true
-      break
-    }
-  }
-
-  return { turnCount: turnsSinceLastAttachment, foundPlanModeAttachment }
-}
-
-/**
- * Count plan_mode attachments since the last plan_mode_exit (or from start if no exit).
- * This ensures the full/sparse cycle resets when re-entering plan mode.
- */
-function countPlanModeAttachmentsSinceLastExit(messages: Message[]): number {
-  let count = 0
-  // Iterate backwards - if we hit a plan_mode_exit, stop counting
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (message?.type === 'attachment') {
-      if (message.attachment.type === 'plan_mode_exit') {
-        break // Stop counting at the last exit
-      }
-      if (message.attachment.type === 'plan_mode') {
-        count++
-      }
-    }
-  }
-  return count
-}
-
 async function getPlanModeAttachments(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext,
@@ -1284,7 +1234,7 @@ async function getPlanModeAttachments(
 
   // Check if we should attach based on turn count (except for first turn)
   if (messages && messages.length > 0) {
-    const { turnCount, foundPlanModeAttachment } =
+    const { turnCount, foundAttachment: foundPlanModeAttachment } =
       getPlanModeAttachmentTurnCount(messages)
     // Only throttle if we've already sent a plan_mode attachment before
     // On first turn in plan mode, always attach
@@ -1361,66 +1311,6 @@ async function getPlanModeExitAttachment(
   return [{ type: 'plan_mode_exit', planFilePath, planExists }]
 }
 
-function getAutoModeAttachmentTurnCount(messages: Message[]): {
-  turnCount: number
-  foundAutoModeAttachment: boolean
-} {
-  let turnsSinceLastAttachment = 0
-  let foundAutoModeAttachment = false
-
-  // Iterate backwards to find most recent auto_mode attachment.
-  // Count HUMAN turns (non-meta, non-tool-result user messages), not assistant
-  // messages — the tool loop in query.ts calls getAttachmentMessages on every
-  // tool round, so a single human turn with 100 tool calls would fire ~20
-  // reminders if we counted assistant messages. Auto mode's target use case is
-  // long agentic sessions, where this accumulated 60-105× per session.
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-
-    if (
-      message?.type === 'user' &&
-      !message.isMeta &&
-      !hasToolResultContent(message.message.content)
-    ) {
-      turnsSinceLastAttachment++
-    } else if (
-      message?.type === 'attachment' &&
-      message.attachment.type === 'auto_mode'
-    ) {
-      foundAutoModeAttachment = true
-      break
-    } else if (
-      message?.type === 'attachment' &&
-      message.attachment.type === 'auto_mode_exit'
-    ) {
-      // Exit resets the throttle — treat as if no prior attachment exists
-      break
-    }
-  }
-
-  return { turnCount: turnsSinceLastAttachment, foundAutoModeAttachment }
-}
-
-/**
- * Count auto_mode attachments since the last auto_mode_exit (or from start if no exit).
- * This ensures the full/sparse cycle resets when re-entering auto mode.
- */
-function countAutoModeAttachmentsSinceLastExit(messages: Message[]): number {
-  let count = 0
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const message = messages[i]
-    if (message?.type === 'attachment') {
-      if (message.attachment.type === 'auto_mode_exit') {
-        break
-      }
-      if (message.attachment.type === 'auto_mode') {
-        count++
-      }
-    }
-  }
-  return count
-}
-
 async function getAutoModeAttachments(
   messages: Message[] | undefined,
   toolUseContext: ToolUseContext,
@@ -1437,7 +1327,7 @@ async function getAutoModeAttachments(
 
   // Check if we should attach based on turn count (except for first turn)
   if (messages && messages.length > 0) {
-    const { turnCount, foundAutoModeAttachment } =
+    const { turnCount, foundAttachment: foundAutoModeAttachment } =
       getAutoModeAttachmentTurnCount(messages)
     // Only throttle if we've already sent an auto_mode attachment before
     // On first turn in auto mode, always attach

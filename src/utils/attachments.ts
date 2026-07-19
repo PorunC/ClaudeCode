@@ -228,6 +228,10 @@ import {
   type AsyncHookResponseAttachmentDependencies,
 } from '../application/hooks/asyncHookResponseAttachments.js'
 import {
+  getUnifiedTaskAttachments as getUnifiedTaskAttachmentsApplication,
+  type UnifiedTaskAttachmentDependencies,
+} from '../application/tasks/unifiedTaskAttachments.js'
+import {
   getTaskReminderAttachments as getTaskReminderAttachmentsApplication,
   getTodoReminderAttachments as getTodoReminderAttachmentsApplication,
   TODO_REMINDER_CONFIG,
@@ -375,6 +379,15 @@ const asyncHookResponseAttachmentDependencies: AsyncHookResponseAttachmentDepend
     logDebug: logForDebugging,
     stringify: jsonStringify,
   }
+
+const unifiedTaskAttachmentDependencies: UnifiedTaskAttachmentDependencies<
+  ReturnType<ToolUseContext['getAppState']>,
+  ToolUseContext['setAppState']
+> = {
+  generateTaskAttachments,
+  applyTaskOffsetsAndEvictions,
+  getTaskOutputPath,
+}
 
 const TASK_MANAGEMENT_TOOL_NAMES = new Set([
   TASK_CREATE_TOOL_NAME,
@@ -2476,26 +2489,11 @@ async function getTaskReminderAttachments(
 async function getUnifiedTaskAttachments(
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  const appState = toolUseContext.getAppState()
-  const { attachments, updatedTaskOffsets, evictedTaskIds } =
-    await generateTaskAttachments(appState)
-
-  applyTaskOffsetsAndEvictions(
+  return (await getUnifiedTaskAttachmentsApplication(
+    toolUseContext.getAppState(),
     toolUseContext.setAppState,
-    updatedTaskOffsets,
-    evictedTaskIds,
-  )
-
-  // Convert TaskAttachment to Attachment format
-  return attachments.map(taskAttachment => ({
-    type: 'task_status' as const,
-    taskId: taskAttachment.taskId,
-    taskType: taskAttachment.taskType,
-    status: taskAttachment.status,
-    description: taskAttachment.description,
-    deltaSummary: taskAttachment.deltaSummary,
-    outputFilePath: getTaskOutputPath(taskAttachment.taskId),
-  }))
+    unifiedTaskAttachmentDependencies,
+  )) as Attachment[]
 }
 
 async function getAsyncHookResponseAttachments(): Promise<Attachment[]> {

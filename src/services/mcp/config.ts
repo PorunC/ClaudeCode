@@ -1,5 +1,4 @@
 import { feature } from 'bun:bundle'
-import { chmod, open, rename, stat, unlink } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
 import { join } from 'path'
 import {
@@ -23,6 +22,7 @@ import {
 } from '../../bootstrap/mcpConfigScopes.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
+import { writeMcpJsonFile } from '../../infrastructure/mcp/projectConfigWriter.js'
 import type { PluginError } from '../../types/plugin.js'
 import { getPluginErrorMessage } from '../../types/plugin.js'
 import { isClaudeInChromeMCPServer } from '../../utils/claudeInChrome/common.js'
@@ -34,12 +34,10 @@ import {
 } from '../../utils/config.js'
 import { getCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { getErrnoCode } from '../../utils/errors.js'
 import { logError } from '../../utils/log.js'
 import { getPluginMcpServers } from '../../utils/plugins/mcpPluginIntegration.js'
 import { loadAllPluginsCacheOnly } from '../../utils/plugins/pluginLoader.js'
 import { isRestrictedToPluginOnly } from '../../utils/settings/pluginOnlyPolicy.js'
-import { jsonStringify } from '../../utils/slowOperations.js'
 import { fetchClaudeAIMcpConfigsIfEligible } from './claudeai.js'
 import {
   parseMcpConfig,
@@ -47,7 +45,6 @@ import {
 } from '../../infrastructure/mcp/configParser.js'
 import {
   type ConfigScope,
-  type McpJsonConfig,
   type McpServerConfig,
   McpServerConfigSchema,
   type ScopedMcpServerConfig,
@@ -66,56 +63,6 @@ export {
   setMcpServerEnabled,
   shouldAllowManagedMcpServersOnly,
   unwrapCcrProxyUrl,
-}
-
-/**
- * Internal utility: Write MCP config to .mcp.json file.
- * Preserves file permissions and flushes to disk before rename.
- * Uses the original path for rename (does not follow symlinks).
- */
-async function writeMcpjsonFile(config: McpJsonConfig): Promise<void> {
-  const mcpJsonPath = join(getCwd(), '.mcp.json')
-
-  // Read existing file permissions to preserve them
-  let existingMode: number | undefined
-  try {
-    const stats = await stat(mcpJsonPath)
-    existingMode = stats.mode
-  } catch (e: unknown) {
-    const code = getErrnoCode(e)
-    if (code !== 'ENOENT') {
-      throw e
-    }
-    // File doesn't exist yet -- no permissions to preserve
-  }
-
-  // Write to temp file, flush to disk, then atomic rename
-  const tempPath = `${mcpJsonPath}.tmp.${process.pid}.${Date.now()}`
-  const handle = await open(tempPath, 'w', existingMode ?? 0o644)
-  try {
-    await handle.writeFile(jsonStringify(config, null, 2), {
-      encoding: 'utf8',
-    })
-    await handle.datasync()
-  } finally {
-    await handle.close()
-  }
-
-  try {
-    // Restore original file permissions on the temp file before rename
-    if (existingMode !== undefined) {
-      await chmod(tempPath, existingMode)
-    }
-    await rename(tempPath, mcpJsonPath)
-  } catch (e: unknown) {
-    // Clean up temp file on failure
-    try {
-      await unlink(tempPath)
-    } catch {
-      // Best-effort cleanup
-    }
-    throw e
-  }
 }
 
 /**
@@ -278,7 +225,7 @@ export async function addMcpConfig(
 
       // Write back to .mcp.json
       try {
-        await writeMcpjsonFile(mcpConfig)
+        await writeMcpJsonFile(mcpConfig, join(getCwd(), '.mcp.json'))
       } catch (error) {
         throw new Error(`Failed to write to .mcp.json: ${error}`)
       }
@@ -342,7 +289,7 @@ export async function removeMcpConfig(
       }
       const mcpConfig = { mcpServers }
       try {
-        await writeMcpjsonFile(mcpConfig)
+        await writeMcpJsonFile(mcpConfig, join(getCwd(), '.mcp.json'))
       } catch (error) {
         throw new Error(`Failed to remove from .mcp.json: ${error}`)
       }

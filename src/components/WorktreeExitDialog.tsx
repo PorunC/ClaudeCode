@@ -4,6 +4,7 @@ import { logEvent } from 'src/services/analytics/index.js';
 import { logForDebugging } from 'src/utils/debug.js';
 import { Box, Text } from '../ink.js';
 import { execFileNoThrow } from '../utils/execFileNoThrow.js';
+import { worktreeHookRuntime } from '../utils/hooks.js';
 import { getPlansDirectory } from '../utils/plans.js';
 import { setCwd } from '../utils/cwd.js';
 import { cleanupWorktree, getCurrentWorktreeSession, keepWorktree, killTmuxSession } from '../utils/worktree.js';
@@ -56,7 +57,7 @@ export function WorktreeExitDialog({
         // If no changes and no commits, clean up silently
         if (changeLines.length === 0 && count === 0) {
           setStatus('removing');
-          void cleanupWorktree().then(() => {
+          void cleanupWorktree(worktreeHookRuntime).then(() => {
             process.chdir(worktreeSession.originalCwd);
             setCwd(worktreeSession.originalCwd);
             recordWorktreeExit();
@@ -140,7 +141,7 @@ export function WorktreeExitDialog({
         await killTmuxSession(worktreeSession.tmuxSessionName);
       }
       try {
-        await cleanupWorktree();
+        await cleanupWorktree(worktreeHookRuntime);
         process.chdir(worktreeSession.originalCwd);
         setCwd(worktreeSession.originalCwd);
         recordWorktreeExit();

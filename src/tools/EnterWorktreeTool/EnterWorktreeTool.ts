@@ -7,6 +7,7 @@ import { buildTool, type ToolDef } from '../../Tool.js'
 import { clearMemoryFileCaches } from '../../utils/claudemd.js'
 import { getCwd, setCwd } from '../../utils/cwd.js'
 import { findCanonicalGitRoot } from '../../utils/git.js'
+import { worktreeHookRuntime } from '../../utils/hooks.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import { getPlanSlug, getPlansDirectory } from '../../utils/plans.js'
 import { saveWorktreeState } from '../../utils/sessionStorage.js'
@@ -88,7 +89,13 @@ export const EnterWorktreeTool: Tool<InputSchema, Output> = buildTool({
 
     const slug = input.name ?? getPlanSlug()
 
-    const worktreeSession = await createWorktreeForSession(getSessionId(), slug)
+    const worktreeSession = await createWorktreeForSession(
+      getSessionId(),
+      slug,
+      undefined,
+      undefined,
+      worktreeHookRuntime,
+    )
 
     process.chdir(worktreeSession.worktreePath)
     setCwd(worktreeSession.worktreePath)

@@ -17,6 +17,7 @@ import { logForDiagnosticsNoPII } from '../utils/diagLogs.js'
 import { isEnvTruthy, isInProtectedNamespace } from '../utils/envUtils.js'
 import { errorMessage } from '../utils/errors.js'
 import { truncateToWidth } from '../utils/format.js'
+import { worktreeHookRuntime } from '../utils/hooks.js'
 import { logError } from '../utils/log.js'
 import { sleep } from '../utils/sleep.js'
 import { createAgentWorktree, removeAgentWorktree } from '../utils/worktree.js'
@@ -542,6 +543,7 @@ export async function runBridgeLoop(
             wt.worktreeBranch,
             wt.gitRoot,
             wt.hookBased,
+            worktreeHookRuntime,
           ).catch((err: unknown) =>
             logger.logVerbose(
               `Failed to remove worktree ${wt.worktreePath}: ${errorMessage(err)}`,
@@ -982,6 +984,7 @@ export async function runBridgeLoop(
             try {
               const wt = await createAgentWorktree(
                 `bridge-${safeFilenameId(sessionId)}`,
+                worktreeHookRuntime,
               )
               worktreeCreateMs = Date.now() - wtStart
               sessionWorktrees.set(sessionId, {
@@ -1073,6 +1076,7 @@ export async function runBridgeLoop(
                   wt.worktreeBranch,
                   wt.gitRoot,
                   wt.hookBased,
+                  worktreeHookRuntime,
                 ).catch((err: unknown) =>
                   logger.logVerbose(
                     `Failed to remove worktree ${wt.worktreePath}: ${errorMessage(err)}`,
@@ -1486,6 +1490,7 @@ export async function runBridgeLoop(
             wt.worktreeBranch,
             wt.gitRoot,
             wt.hookBased,
+            worktreeHookRuntime,
           ),
         ),
       )
@@ -2209,8 +2214,8 @@ export async function bridgeMain(args: string[]): Promise<void> {
 
   // Precheck worktree availability for the first-run dialog and the `w`
   // toggle. Unconditional so we know upfront whether worktree is an option.
-  const { hasWorktreeCreateHook } = await import('../utils/hooks.js')
-  const worktreeAvailable = hasWorktreeCreateHook() || findGitRoot(dir) !== null
+  const worktreeAvailable =
+    worktreeHookRuntime.hasWorktreeCreateHook() || findGitRoot(dir) !== null
 
   // Load saved per-project spawn-mode preference. Gated by multiSessionEnabled
   // so a GrowthBook rollback cleanly reverts users to single-session —
@@ -2859,11 +2864,9 @@ export async function runBridgeHeadless(
   const { getBranch, getRemoteUrl, findGitRoot } = await import(
     '../utils/git.js'
   )
-  const { hasWorktreeCreateHook } = await import('../utils/hooks.js')
-
   if (opts.spawnMode === 'worktree') {
     const worktreeAvailable =
-      hasWorktreeCreateHook() || findGitRoot(dir) !== null
+      worktreeHookRuntime.hasWorktreeCreateHook() || findGitRoot(dir) !== null
     if (!worktreeAvailable) {
       throw new BridgeHeadlessPermanentError(
         `Worktree mode requires a git repository or WorktreeCreate hooks. Directory ${dir} has neither.`,

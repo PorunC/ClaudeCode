@@ -36,7 +36,7 @@ import {
   captureHooksConfigSnapshot,
   updateHooksConfigSnapshot,
 } from './utils/hooks/hooksConfigSnapshot.js'
-import { hasWorktreeCreateHook } from './utils/hooks.js'
+import { worktreeHookRuntime } from './utils/hooks.js'
 import { checkAndRestoreITerm2Backup } from './utils/iTermBackup.js'
 import { logError } from './utils/log.js'
 import { getRecentActivity } from './utils/logoV2Utils.js'
@@ -175,7 +175,7 @@ export async function setup(
   if (worktreeEnabled) {
     // Mirrors bridgeMain.ts: hook-configured sessions can proceed without git
     // so createWorktreeForSession() can delegate to the hook (non-git VCS).
-    const hasHook = hasWorktreeCreateHook()
+    const hasHook = worktreeHookRuntime.hasWorktreeCreateHook()
     const inGit = await getIsGit()
     if (!hasHook && !inGit) {
       process.stderr.write(
@@ -234,6 +234,7 @@ export async function setup(
         slug,
         tmuxSessionName,
         worktreePRNumber ? { prNumber: worktreePRNumber } : undefined,
+        worktreeHookRuntime,
       )
     } catch (error) {
       process.stderr.write(

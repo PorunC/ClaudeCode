@@ -12,6 +12,7 @@ import {
 } from 'fs/promises'
 import ignore from 'ignore'
 import { basename, dirname, join } from 'path'
+import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
@@ -31,11 +32,6 @@ import {
   getDefaultBranch,
   gitExe,
 } from './git.js'
-import {
-  executeWorktreeCreateHook,
-  executeWorktreeRemoveHook,
-  hasWorktreeCreateHook,
-} from './hooks.js'
 import { containsPathTraversal } from './path.js'
 import { getPlatform } from './platform.js'
 import {
@@ -44,6 +40,20 @@ import {
 } from './settings/settings.js'
 import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
+
+type WorktreeHookModule = {
+  worktreeHookRuntime: WorktreeHookRuntime
+}
+
+// Compatibility fallback for callers outside the repository. Internal
+// composition passes the runtime explicitly.
+function resolveWorktreeHookRuntime(
+  runtime?: WorktreeHookRuntime,
+): WorktreeHookRuntime {
+  if (runtime) return runtime
+  /* eslint-disable-next-line @typescript-eslint/no-require-imports */
+  return (require('./hooks.js') as WorktreeHookModule).worktreeHookRuntime
+}
 
 const VALID_WORKTREE_SLUG_SEGMENT = /^[a-zA-Z0-9._-]+$/
 const MAX_WORKTREE_SLUG_LENGTH = 64
@@ -704,6 +714,7 @@ export async function createWorktreeForSession(
   slug: string,
   tmuxSessionName?: string,
   options?: { prNumber?: number },
+  hookRuntime?: WorktreeHookRuntime,
 ): Promise<WorktreeSession> {
   // Must run before the hook branch below — hooks receive the raw slug as an
   // argument, and the git branch builds a path from it via path.join.
@@ -712,8 +723,9 @@ export async function createWorktreeForSession(
   const originalCwd = getCwd()
 
   // Try hook-based worktree creation first (allows user-configured VCS)
-  if (hasWorktreeCreateHook()) {
-    const hookResult = await executeWorktreeCreateHook(slug)
+  const hooks = resolveWorktreeHookRuntime(hookRuntime)
+  if (hooks.hasWorktreeCreateHook()) {
+    const hookResult = await hooks.executeWorktreeCreateHook(slug)
     logForDebugging(
       `Created hook-based worktree at: ${hookResult.worktreePath}`,
     )
@@ -810,7 +822,9 @@ export async function keepWorktree(): Promise<void> {
   }
 }
 
-export async function cleanupWorktree(): Promise<void> {
+export async function cleanupWorktree(
+  hookRuntime?: WorktreeHookRuntime,
+): Promise<void> {
   if (!currentWorktreeSession) {
     return
   }
@@ -824,7 +838,9 @@ export async function cleanupWorktree(): Promise<void> {
 
     if (hookBased) {
       // Hook-based worktree: delegate cleanup to WorktreeRemove hook
-      const hookRan = await executeWorktreeRemoveHook(worktreePath)
+      const hookRan = await resolveWorktreeHookRuntime(
+        hookRuntime,
+      ).executeWorktreeRemoveHook(worktreePath)
       if (hookRan) {
         logForDebugging(`Removed hook-based worktree at: ${worktreePath}`)
       } else {
@@ -899,7 +915,10 @@ export async function cleanupWorktree(): Promise<void> {
  * global session state (currentWorktreeSession, process.chdir, project config).
  * Falls back to hook-based creation if not in a git repository.
  */
-export async function createAgentWorktree(slug: string): Promise<{
+export async function createAgentWorktree(
+  slug: string,
+  hookRuntime?: WorktreeHookRuntime,
+): Promise<{
   worktreePath: string
   worktreeBranch?: string
   headCommit?: string
@@ -909,8 +928,9 @@ export async function createAgentWorktree(slug: string): Promise<{
   validateWorktreeSlug(slug)
 
   // Try hook-based worktree creation first (allows user-configured VCS)
-  if (hasWorktreeCreateHook()) {
-    const hookResult = await executeWorktreeCreateHook(slug)
+  const hooks = resolveWorktreeHookRuntime(hookRuntime)
+  if (hooks.hasWorktreeCreateHook()) {
+    const hookResult = await hooks.executeWorktreeCreateHook(slug)
     logForDebugging(
       `Created hook-based agent worktree at: ${hookResult.worktreePath}`,
     )
@@ -963,9 +983,12 @@ export async function removeAgentWorktree(
   worktreeBranch?: string,
   gitRoot?: string,
   hookBased?: boolean,
+  hookRuntime?: WorktreeHookRuntime,
 ): Promise<boolean> {
   if (hookBased) {
-    const hookRan = await executeWorktreeRemoveHook(worktreePath)
+    const hookRan = await resolveWorktreeHookRuntime(
+      hookRuntime,
+    ).executeWorktreeRemoveHook(worktreePath)
     if (hookRan) {
       logForDebugging(`Removed hook-based agent worktree at: ${worktreePath}`)
     } else {
@@ -1177,7 +1200,10 @@ export async function hasWorktreeChanges(
  * Creates the worktree and execs into tmux running Claude inside.
  * This is called early in cli.tsx before loading the full CLI.
  */
-export async function execIntoTmuxWorktree(args: string[]): Promise<{
+export async function execIntoTmuxWorktree(
+  args: string[],
+  hookRuntime?: WorktreeHookRuntime,
+): Promise<{
   handled: boolean
   error?: string
 }> {
@@ -1257,9 +1283,10 @@ export async function execIntoTmuxWorktree(args: string[]): Promise<{
   // (anthropics/claude-code#39281). Git path below runs only when no hook.
   let worktreeDir: string
   let repoName: string
-  if (hasWorktreeCreateHook()) {
+  const hooks = resolveWorktreeHookRuntime(hookRuntime)
+  if (hooks.hasWorktreeCreateHook()) {
     try {
-      const hookResult = await executeWorktreeCreateHook(worktreeName)
+      const hookResult = await hooks.executeWorktreeCreateHook(worktreeName)
       worktreeDir = hookResult.worktreePath
     } catch (error) {
       return {

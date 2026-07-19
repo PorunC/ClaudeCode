@@ -5,6 +5,7 @@
  */
 import { basename } from 'path'
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
+import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import { pathExists } from './file.js'
 import { wrapSpawn } from './ShellCommand.js'
 import { TaskOutput } from './task/TaskOutput.js'
@@ -4994,6 +4995,12 @@ export async function executeWorktreeRemoveHook(
 
   return true
 }
+
+export const worktreeHookRuntime = {
+  hasWorktreeCreateHook,
+  executeWorktreeCreateHook,
+  executeWorktreeRemoveHook,
+} satisfies WorktreeHookRuntime
 
 function getHookDefinitionsForTelemetry(
   matchedHooks: MatchedHook[],

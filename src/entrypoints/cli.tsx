@@ -260,7 +260,10 @@ async function main(): Promise<void> {
       const {
         execIntoTmuxWorktree
       } = await import('../utils/worktree.js');
-      const result = await execIntoTmuxWorktree(args);
+      const {
+        worktreeHookRuntime
+      } = await import('../utils/hooks.js');
+      const result = await execIntoTmuxWorktree(args, worktreeHookRuntime);
       if (result.handled) {
         return;
       }

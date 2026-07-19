@@ -29,6 +29,7 @@ import { logForDebugging } from '../../utils/debug.js';
 import { isEnvTruthy } from '../../utils/envUtils.js';
 import { AbortError, errorMessage, toError } from '../../utils/errors.js';
 import type { CacheSafeParams } from '../../utils/forkedAgent.js';
+import { worktreeHookRuntime } from '../../utils/hooks.js';
 import { lazySchema } from '../../utils/lazySchema.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
@@ -603,7 +604,7 @@ export function createAgentTool(
     } | null = null;
     if (effectiveIsolation === 'worktree') {
       const slug = `agent-${earlyAgentId.slice(0, 8)}`;
-      worktreeInfo = await createAgentWorktree(slug);
+      worktreeInfo = await createAgentWorktree(slug, worktreeHookRuntime);
     }
 
     // Fork + worktree: inject a notice telling the child to translate paths
@@ -680,7 +681,13 @@ export function createAgentTool(
       if (headCommit) {
         const changed = await hasWorktreeChanges(worktreePath, headCommit);
         if (!changed) {
-          await removeAgentWorktree(worktreePath, worktreeBranch, gitRoot);
+          await removeAgentWorktree(
+            worktreePath,
+            worktreeBranch,
+            gitRoot,
+            undefined,
+            worktreeHookRuntime,
+          );
           // Clear worktreePath from metadata so resume doesn't try to use
           // a deleted directory. Fire-and-forget to match runAgent's
           // writeAgentMetadata handling.

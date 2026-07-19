@@ -239,6 +239,10 @@ import {
   getMcpResourceAttachments as getMcpResourceAttachmentsApplication,
 } from '../application/conversation/mcpResourceAttachments.js'
 import {
+  getAtMentionedFileAttachments as getAtMentionedFileAttachmentsApplication,
+  type AtMentionedFileAttachmentDependencies,
+} from '../application/conversation/atMentionedFileAttachments.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -271,8 +275,6 @@ export {
 } from '../domain/conversation/memorySelectionContext.js'
 import {
   extractAgentMentions,
-  extractAtMentionedFiles,
-  parseAtMentionedFileLines,
 } from '../domain/conversation/mentions.js'
 export {
   extractAgentMentions,
@@ -1773,72 +1775,41 @@ async function processAtMentionedFiles(
   input: string,
   toolUseContext: ToolUseContext,
 ): Promise<Attachment[]> {
-  const files = extractAtMentionedFiles(input)
-  if (files.length === 0) return []
-
   const appState = toolUseContext.getAppState()
-  const results = await Promise.all(
-    files.map(async file => {
-      try {
-        const { filename, lineStart, lineEnd } = parseAtMentionedFileLines(file)
-        const absoluteFilename = expandPath(filename)
+  const dependencies: AtMentionedFileAttachmentDependencies<
+    ToolUseContext,
+    ToolPermissionContext,
+    Attachment
+  > = {
+    expandPath,
+    isFileReadDenied,
+    stat: filename => stat(filename),
+    readDirectory: async filename =>
+      readdir(filename, { withFileTypes: true }),
+    getDisplayPath: filename => relative(getCwd(), filename),
+    generateFileAttachment: (filename, context, options) =>
+      generateFileAttachment(
+        filename,
+        context,
+        'tengu_at_mention_extracting_filename_success',
+        'tengu_at_mention_extracting_filename_error',
+        'at-mention',
+        options,
+      ),
+    reportDirectorySuccess: () =>
+      logEvent('tengu_at_mention_extracting_directory_success', {}),
+    reportFileError: () =>
+      logEvent('tengu_at_mention_extracting_filename_error', {}),
+  }
 
-        if (
-          isFileReadDenied(absoluteFilename, appState.toolPermissionContext)
-        ) {
-          return null
-        }
-
-        // Check if it's a directory
-        try {
-          const stats = await stat(absoluteFilename)
-          if (stats.isDirectory()) {
-            try {
-              const entries = await readdir(absoluteFilename, {
-                withFileTypes: true,
-              })
-              const MAX_DIR_ENTRIES = 1000
-              const truncated = entries.length > MAX_DIR_ENTRIES
-              const names = entries.slice(0, MAX_DIR_ENTRIES).map(e => e.name)
-              if (truncated) {
-                names.push(
-                  `\u2026 and ${entries.length - MAX_DIR_ENTRIES} more entries`,
-                )
-              }
-              const stdout = names.join('\n')
-              logEvent('tengu_at_mention_extracting_directory_success', {})
-
-              return {
-                type: 'directory' as const,
-                path: absoluteFilename,
-                content: stdout,
-                displayPath: relative(getCwd(), absoluteFilename),
-              }
-            } catch {
-              return null
-            }
-          }
-        } catch {
-          // If stat fails, continue with file logic
-        }
-
-        return await generateFileAttachment(
-          absoluteFilename,
-          toolUseContext,
-          'tengu_at_mention_extracting_filename_success',
-          'tengu_at_mention_extracting_filename_error',
-          'at-mention',
-          {
-            offset: lineStart,
-            limit: lineEnd && lineStart ? lineEnd - lineStart + 1 : undefined,
-          },
-        )
-      } catch {
-        logEvent('tengu_at_mention_extracting_filename_error', {})
-      }
-    }),
-  )
-  return results.filter(Boolean) as Attachment[]
+  return (await getAtMentionedFileAttachmentsApplication(
+    {
+      content: input,
+      context: toolUseContext,
+      permissionContext: appState.toolPermissionContext,
+    },
+    dependencies,
+  )) as Attachment[]
 }
 
 function processAgentMentions(

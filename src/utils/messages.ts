@@ -70,7 +70,6 @@ import {
   getAutoModeInstructions,
   getPlanModeInstructions,
 } from '../bootstrap/modeReminderMessages.js'
-import type { AnyObject } from '../Tool.js'
 import type {
   AssistantMessage,
   AttachmentMessage,
@@ -160,7 +159,6 @@ import {
 } from '../constants/xml.js'
 import { DiagnosticTrackingService } from '../services/diagnosticTracking.js'
 import {
-  type Tool,
   type Tools,
   toolMatchesName,
 } from '../Tool.js'
@@ -173,6 +171,10 @@ import { TASK_CREATE_TOOL_NAME } from '../tools/TaskCreateTool/constants.js'
 import { TASK_OUTPUT_TOOL_NAME } from '../tools/TaskOutputTool/constants.js'
 import { TASK_UPDATE_TOOL_NAME } from '../tools/TaskUpdateTool/constants.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
+import {
+  createToolResultMessage,
+  createToolUseMessage,
+} from '../infrastructure/messages/attachmentToolProjection.js'
 import {
   smooshSystemReminderSiblings,
 } from '../infrastructure/messages/systemReminderSiblings.js'
@@ -768,15 +770,23 @@ Read the team config to discover your teammates' names. Check the task list peri
   switch (attachment.type) {
     case 'directory': {
       return wrapMessagesInSystemReminder([
-        createToolUseMessage(BashTool.name, {
-          command: `ls ${quote([attachment.path])}`,
-          description: `Lists files in ${attachment.path}`,
-        }),
-        createToolResultMessage(BashTool, {
-          stdout: attachment.content,
-          stderr: '',
-          interrupted: false,
-        }),
+        createToolUseMessage(
+          BashTool.name,
+          {
+            command: `ls ${quote([attachment.path])}`,
+            description: `Lists files in ${attachment.path}`,
+          },
+          jsonStringify,
+        ),
+        createToolResultMessage(
+          BashTool,
+          {
+            stdout: attachment.content,
+            stderr: '',
+            interrupted: false,
+          },
+          jsonStringify,
+        ),
       ])
     }
     case 'edited_text_file':
@@ -791,18 +801,22 @@ Read the team config to discover your teammates' names. Check the task list peri
       switch (fileContent.type) {
         case 'image': {
           return wrapMessagesInSystemReminder([
-            createToolUseMessage(FileReadTool.name, {
-              file_path: attachment.filename,
-            }),
-            createToolResultMessage(FileReadTool, fileContent),
+            createToolUseMessage(
+              FileReadTool.name,
+              { file_path: attachment.filename },
+              jsonStringify,
+            ),
+            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
           ])
         }
         case 'text': {
           return wrapMessagesInSystemReminder([
-            createToolUseMessage(FileReadTool.name, {
-              file_path: attachment.filename,
-            }),
-            createToolResultMessage(FileReadTool, fileContent),
+            createToolUseMessage(
+              FileReadTool.name,
+              { file_path: attachment.filename },
+              jsonStringify,
+            ),
+            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
             ...(attachment.truncated
               ? [
                   createUserMessage({
@@ -815,19 +829,23 @@ Read the team config to discover your teammates' names. Check the task list peri
         }
         case 'notebook': {
           return wrapMessagesInSystemReminder([
-            createToolUseMessage(FileReadTool.name, {
-              file_path: attachment.filename,
-            }),
-            createToolResultMessage(FileReadTool, fileContent),
+            createToolUseMessage(
+              FileReadTool.name,
+              { file_path: attachment.filename },
+              jsonStringify,
+            ),
+            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
           ])
         }
         case 'pdf': {
           // PDFs are handled via supplementalContent in the tool result
           return wrapMessagesInSystemReminder([
-            createToolUseMessage(FileReadTool.name, {
-              file_path: attachment.filename,
-            }),
-            createToolResultMessage(FileReadTool, fileContent),
+            createToolUseMessage(
+              FileReadTool.name,
+              { file_path: attachment.filename },
+              jsonStringify,
+            ),
+            createToolResultMessage(FileReadTool, fileContent, jsonStringify),
           ])
         }
       }
@@ -1527,53 +1545,6 @@ You have exited auto mode. The user may now want to interact more directly. You 
     ),
   )
   return []
-}
-
-function createToolResultMessage<Output>(
-  tool: Tool<AnyObject, Output>,
-  toolUseResult: Output,
-): UserMessage {
-  try {
-    const result = tool.mapToolResultToToolResultBlockParam(toolUseResult, '1')
-
-    // If the result contains image content blocks, preserve them as is
-    if (
-      Array.isArray(result.content) &&
-      result.content.some(block => block.type === 'image')
-    ) {
-      return createUserMessage({
-        content: result.content as ContentBlockParam[],
-        isMeta: true,
-      })
-    }
-
-    // For string content, use raw string — jsonStringify would escape \n→\\n,
-    // wasting ~1 token per newline (a 2000-line @-file = ~1000 wasted tokens).
-    // Keep jsonStringify for array/object content where structure matters.
-    const contentStr =
-      typeof result.content === 'string'
-        ? result.content
-        : jsonStringify(result.content)
-    return createUserMessage({
-      content: `Result of calling the ${tool.name} tool:\n${contentStr}`,
-      isMeta: true,
-    })
-  } catch {
-    return createUserMessage({
-      content: `Result of calling the ${tool.name} tool: Error`,
-      isMeta: true,
-    })
-  }
-}
-
-function createToolUseMessage(
-  toolName: string,
-  input: { [key: string]: string | number },
-): UserMessage {
-  return createUserMessage({
-    content: `Called the ${toolName} tool with the following input: ${jsonStringify(input)}`,
-    isMeta: true,
-  })
 }
 
 export function shouldShowUserMessage(

@@ -210,6 +210,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ['getToolUseID', 'presentation/messages/messageLookups.ts'],
   ['getToolUseIDs', 'presentation/messages/messageLookups.ts'],
   ['getUserMessageText', 'domain/conversation/messageText.ts'],
+  ['handleMessageFromStream', 'bootstrap/streamMessageHandling.ts'],
   ['hasSuccessfulToolCall', 'domain/conversation/messageHistory.ts'],
   [
     'hasToolCallsInLastAssistantTurn',
@@ -285,6 +286,8 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['SYNTHETIC_MESSAGES', 'domain/conversation/messageText.ts'],
   ['SYNTHETIC_MODEL', 'domain/model/identity.ts'],
+  ['StreamingThinking', 'bootstrap/streamMessageHandling.ts'],
+  ['StreamingToolUse', 'bootstrap/streamMessageHandling.ts'],
   [
     'withMemoryCorrectionHint',
     'infrastructure/messages/memoryCorrectionHint.ts',

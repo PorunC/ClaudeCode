@@ -30,7 +30,7 @@ import {
 import {
   handleMessageFromStream,
   type StreamingToolUse,
-} from '../utils/messages.js'
+} from '../bootstrap/streamMessageHandling.js'
 import { generateSessionTitle } from '../utils/sessionTitle.js'
 import type { RemoteMessageContent } from '../utils/teleport/api.js'
 import { updateSessionTitle } from '../utils/teleport/api.js'

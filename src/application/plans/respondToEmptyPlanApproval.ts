@@ -13,7 +13,6 @@ export type EmptyPlanExitEvent = {
 export type RespondToEmptyPlanApprovalInput = {
   response: EmptyPlanResponse
   planStructureVariant: unknown
-  restoreAutoPermissions(): void
   onDone(): void
   onReject(): void
   rejectToolUse(): void
@@ -25,10 +24,7 @@ export type RespondToEmptyPlanApprovalInput = {
 
 export type RespondToEmptyPlanApprovalDependencies = {
   recordPlanExit(event: EmptyPlanExitEvent): void
-  isClassifierFeatureEnabled(): boolean
-  isAutoModeActive(): boolean
-  deactivateAutoMode(): void
-  markAutoModeExitAttachment(): void
+  exitAutoMode(outcome: string): void
   markExitedPlanMode(): void
   markPlanModeExitAttachment(): void
 }
@@ -52,15 +48,7 @@ export function respondToEmptyPlanApproval(
     return
   }
 
-  if (
-    dependencies.isClassifierFeatureEnabled() &&
-    dependencies.isAutoModeActive()
-  ) {
-    dependencies.deactivateAutoMode()
-    dependencies.markAutoModeExitAttachment()
-    input.restoreAutoPermissions()
-  }
-
+  dependencies.exitAutoMode(decision.outcome)
   dependencies.markExitedPlanMode()
   dependencies.markPlanModeExitAttachment()
   input.onDone()

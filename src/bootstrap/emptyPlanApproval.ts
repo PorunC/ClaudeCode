@@ -1,4 +1,3 @@
-import { feature } from 'bun:bundle'
 import {
   respondToEmptyPlanApproval as runRespondToEmptyPlanApproval,
   type RespondToEmptyPlanApprovalDependencies,
@@ -9,32 +8,25 @@ import {
   logEvent,
 } from '../services/analytics/index.js'
 import type { ToolPermissionContext } from '../Tool.js'
-import { restoreDangerousPermissions } from '../utils/permissions/permissionSetup.js'
 import { isPlanModeInterviewPhaseEnabled } from '../utils/planModeV2.js'
 import {
   setHasExitedPlanMode,
-  setNeedsAutoModeExitAttachment,
   setNeedsPlanModeExitAttachment,
 } from './state.js'
+import {
+  exitPlanAutoMode as runExitPlanAutoMode,
+  type PlanAutoModeExitHandler,
+} from './planAutoModeExit.js'
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER')
-  ? (require('../utils/permissions/autoModeState.js') as typeof import('../utils/permissions/autoModeState.js'))
-  : null
-/* eslint-enable @typescript-eslint/no-require-imports */
-
-export type EmptyPlanApprovalInput = Omit<
-  RespondToEmptyPlanApprovalInput,
-  'restoreAutoPermissions'
-> & {
+export type EmptyPlanApprovalInput = RespondToEmptyPlanApprovalInput & {
   updateToolPermissionContext(
     update: (context: ToolPermissionContext) => ToolPermissionContext,
   ): void
 }
 
 export type EmptyPlanApprovalComposition = {
-  application: RespondToEmptyPlanApprovalDependencies
-  restorePermissions(context: ToolPermissionContext): ToolPermissionContext
+  application: Omit<RespondToEmptyPlanApprovalDependencies, 'exitAutoMode'>
+  exitAutoMode: PlanAutoModeExitHandler
 }
 
 export function createEmptyPlanApprovalHandler(
@@ -42,17 +34,22 @@ export function createEmptyPlanApprovalHandler(
 ): (input: EmptyPlanApprovalInput) => void {
   return input => {
     const { updateToolPermissionContext, ...applicationInput } = input
-    runRespondToEmptyPlanApproval(composition.application, {
-      ...applicationInput,
-      restoreAutoPermissions: () =>
-        updateToolPermissionContext(context =>
-          composition.restorePermissions(context),
-        ),
-    })
+    runRespondToEmptyPlanApproval(
+      {
+        ...composition.application,
+        exitAutoMode: outcome => {
+          composition.exitAutoMode({
+            outcome,
+            updateToolPermissionContext,
+          })
+        },
+      },
+      applicationInput,
+    )
   }
 }
 
-const dependencies: RespondToEmptyPlanApprovalDependencies = {
+const dependencies: EmptyPlanApprovalComposition['application'] = {
   recordPlanExit: event =>
     logEvent('tengu_plan_exit', {
       planLengthChars: event.planLengthChars,
@@ -62,11 +59,6 @@ const dependencies: RespondToEmptyPlanApprovalDependencies = {
       planStructureVariant:
         event.planStructureVariant as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     }),
-  isClassifierFeatureEnabled: () =>
-    feature('TRANSCRIPT_CLASSIFIER') ? true : false,
-  isAutoModeActive: () => autoModeStateModule?.isAutoModeActive() ?? false,
-  deactivateAutoMode: () => autoModeStateModule?.setAutoModeActive(false),
-  markAutoModeExitAttachment: () => setNeedsAutoModeExitAttachment(true),
   markExitedPlanMode: () => setHasExitedPlanMode(true),
   markPlanModeExitAttachment: () => setNeedsPlanModeExitAttachment(true),
 }
@@ -74,8 +66,5 @@ const dependencies: RespondToEmptyPlanApprovalDependencies = {
 /** Runtime-composed empty-plan response flow for ExitPlan. */
 export const respondToEmptyPlanApproval = createEmptyPlanApprovalHandler({
   application: dependencies,
-  restorePermissions: context => ({
-    ...restoreDangerousPermissions(context),
-    prePlanMode: undefined,
-  }),
+  exitAutoMode: runExitPlanAutoMode,
 })

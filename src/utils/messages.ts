@@ -20,6 +20,10 @@ import {
   type AttachmentNormalizationHandlers,
   type ReminderAttachmentType,
 } from '../application/conversation/attachmentNormalization.js'
+import {
+  runApiMessageNormalization,
+  type ApiMessageNormalizationPipeline,
+} from '../application/conversation/apiMessageNormalization.js'
 import { companionIntroText } from '../buddy/prompt.js'
 import {
   CANCEL_MESSAGE,
@@ -279,9 +283,9 @@ export const createToolResultStopMessage: (
   toolUseID: string,
 ) => ToolResultBlockParam = createToolResultStopMessageCore
 
-export function normalizeMessagesForAPI(
+function projectMessagesForAPI(
   messages: Message[],
-  tools: Tools = [],
+  tools: Tools,
 ): (UserMessage | AssistantMessage)[] {
   // Build set of available tool names for filtering unavailable tool references
   const availableToolNames = new Set(tools.map(t => t.name))
@@ -583,74 +587,44 @@ export function normalizeMessagesForAPI(
       }
     })
 
-  // Relocate text siblings off tool_reference messages — prevents the
-  // anomalous two-consecutive-human-turns pattern that teaches the model
-  // to emit the stop sequence after tool results. See #21049.
-  // Runs after merge (siblings are in place) and before ID tagging (so
-  // tags reflect final positions). When gate is OFF, this is a noop and
-  // the TOOL_REFERENCE_TURN_BOUNDARY injection above serves as fallback.
-  const relocated =
-    messageNormalizationRuntime.isToolReferenceDeferralEnabled()
-      ? relocateToolReferenceSiblings(result)
-      : result
+  return result
+}
 
-  // Filter orphaned thinking-only assistant messages (likely introduced by
-  // compaction slicing away intervening messages between a failed streaming
-  // response and its retry). Without this, consecutive assistant messages with
-  // mismatched thinking block signatures cause API 400 errors.
-  const withFilteredOrphans = filterOrphanedThinkingOnlyMessages(relocated)
+const apiMessageNormalizationPipeline = {
+  projectMessages: projectMessagesForAPI,
+  isToolReferenceDeferralEnabled: () =>
+    messageNormalizationRuntime.isToolReferenceDeferralEnabled(),
+  relocateToolReferenceSiblings,
+  filterOrphanedThinking: filterOrphanedThinkingOnlyMessages,
+  filterTrailingThinking: filterTrailingThinkingFromLastAssistant,
+  filterWhitespaceOnly: filterWhitespaceOnlyAssistantMessages,
+  ensureNonEmptyAssistantContent,
+  isSystemReminderSmooshingEnabled: () =>
+    messageNormalizationRuntime.isSystemReminderSmooshingEnabled(),
+  mergeAdjacentUserMessages,
+  smooshSystemReminderSiblings,
+  sanitizeErrorToolResultContent,
+  shouldAppendMessageIds: () =>
+    messageNormalizationRuntime.shouldAppendMessageIds(),
+  appendMessageId: message =>
+    appendMessageTagToUserMessage(message as UserMessage),
+  validateImages: messages =>
+    messageNormalizationRuntime.validateImages(messages),
+} satisfies ApiMessageNormalizationPipeline<
+  Message,
+  Tools,
+  UserMessage | AssistantMessage
+>
 
-  // Order matters: strip trailing thinking first, THEN filter whitespace-only
-  // messages. The reverse order has a bug: a message like [text("\n\n"), thinking("...")]
-  // survives the whitespace filter (has a non-text block), then thinking stripping
-  // removes the thinking block, leaving [text("\n\n")] — which the API rejects.
-  //
-  // These multi-pass normalizations are inherently fragile — each pass can create
-  // conditions a prior pass was meant to handle. Consider unifying into a single
-  // pass that cleans content, then validates in one shot.
-  const withFilteredThinking =
-    filterTrailingThinkingFromLastAssistant(withFilteredOrphans)
-  const withFilteredWhitespace =
-    filterWhitespaceOnlyAssistantMessages(withFilteredThinking)
-  const withNonEmpty = ensureNonEmptyAssistantContent(withFilteredWhitespace)
-
-  // filterOrphanedThinkingOnlyMessages doesn't merge adjacent users (whitespace
-  // filter does, but only when IT fires). Merge here so smoosh can fold the
-  // SR-text sibling that hoistToolResults produces. The smoosh itself folds
-  // <system-reminder>-prefixed text siblings into the adjacent tool_result.
-  // Gated together: the merge exists solely to feed the smoosh; running it
-  // ungated changes VCR fixture hashes for @-mention scenarios (adjacent
-  // [prompt, attachment] users) without any benefit when the smoosh is off.
-  const smooshed =
-    messageNormalizationRuntime.isSystemReminderSmooshingEnabled()
-      ? smooshSystemReminderSiblings(mergeAdjacentUserMessages(withNonEmpty))
-      : withNonEmpty
-
-  // Unconditional — catches transcripts persisted before smooshIntoToolResult
-  // learned to filter on is_error. Without this a resumed session with an
-  // image-in-error tool_result 400s forever.
-  const sanitized = sanitizeErrorToolResultContent(smooshed)
-
-  // Append message ID tags for snip tool visibility (after all merging,
-  // so tags always match the surviving message's messageId field).
-  // Skip in test mode — tags change message content hashes, breaking
-  // VCR fixture lookup. Gate must match SnipTool.isEnabled() — don't
-  // inject [id:] tags when the tool isn't available (confuses the model
-  // and wastes tokens on every non-meta user message for every ant).
-  if (messageNormalizationRuntime.shouldAppendMessageIds()) {
-    for (let i = 0; i < sanitized.length; i++) {
-      if (sanitized[i]!.type === 'user') {
-        sanitized[i] = appendMessageTagToUserMessage(
-          sanitized[i] as UserMessage,
-        )
-      }
-    }
-  }
-
-  // Validate all images are within API size limits before sending
-  messageNormalizationRuntime.validateImages(sanitized)
-
-  return sanitized
+export function normalizeMessagesForAPI(
+  messages: Message[],
+  tools: Tools = [],
+): (UserMessage | AssistantMessage)[] {
+  return runApiMessageNormalization(
+    messages,
+    tools,
+    apiMessageNormalizationPipeline,
+  )
 }
 
 function isToolResultMessage(msg: Message): boolean {

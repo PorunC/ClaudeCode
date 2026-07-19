@@ -71,6 +71,12 @@ describe('Bash permission composition', () => {
       normalization.isNormalizedCdCommand,
     )
     expect(legacy.commandHasAnyCd).toBe(normalization.commandHasAnyCd)
+    expect(legacy.BINARY_HIJACK_VARS).toBe(
+      normalization.BINARY_HIJACK_VARS,
+    )
+    expect(legacy.stripAllLeadingEnvVars).toBe(
+      normalization.stripAllLeadingEnvVars,
+    )
   })
 
   test('validation helpers import the normalization owner directly', () => {
@@ -86,5 +92,39 @@ describe('Bash permission composition', () => {
         ),
       ).toBe(false)
     }
+  })
+
+  test('Bash and sandbox policy do not import permission orchestration', () => {
+    for (const helperFile of [
+      'bashCommandHelpers.ts',
+      'bashPermissions.ts',
+      'shouldUseSandbox.ts',
+    ]) {
+      const source = readFileSync(new URL(helperFile, import.meta.url), 'utf8')
+      const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
+
+      expect(
+        imports.some(
+          imported =>
+            imported.kind === 'import-statement' &&
+            imported.path === '../../utils/permissions/permissions.js',
+        ),
+      ).toBe(false)
+    }
+
+    const sandboxSource = readFileSync(
+      new URL('shouldUseSandbox.ts', import.meta.url),
+      'utf8',
+    )
+    const sandboxImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      sandboxSource,
+    )
+    expect(
+      sandboxImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === './bashPermissions.js',
+      ),
+    ).toBe(false)
   })
 })

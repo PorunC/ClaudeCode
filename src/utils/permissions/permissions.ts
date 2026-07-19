@@ -1,9 +1,10 @@
 import { feature } from 'bun:bundle'
 import { APIUserAbortError } from '@anthropic-ai/sdk'
-import {
-  getPermissionRules,
-  getRuleByContentsForToolName as getDomainRuleByContentsForToolName,
-} from '../../domain/permissions/ruleSelection.js'
+import { getPermissionRules } from '../../domain/permissions/ruleSelection.js'
+import { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
+export { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
+import { getRuleByContentsForToolName } from '../../bootstrap/permissionRuleSelection.js'
+export { getRuleByContentsForToolName } from '../../bootstrap/permissionRuleSelection.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
 import {
   getToolNameForPermissionCheck,
@@ -16,7 +17,6 @@ import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js'
 import { POWERSHELL_TOOL_NAME } from '../../tools/PowerShellTool/toolName.js'
 import { REPL_TOOL_NAME } from '../../tools/REPLTool/constants.js'
 import type { AssistantMessage } from '../../types/message.js'
-import { extractOutputRedirections } from '../../infrastructure/shell/bashCommandParsing.js'
 import { logForDebugging } from '../debug.js'
 import { AbortError, toError } from '../errors.js'
 import { logError } from '../log.js'
@@ -24,8 +24,6 @@ import { SandboxManager } from '../sandbox/sandbox-adapter.js'
 import {
   getSettingSourceDisplayNameLowercase,
 } from '../settings/constants.js'
-import { plural } from '../stringUtils.js'
-import { permissionModeTitle } from './PermissionMode.js'
 import type {
   PermissionAskDecision,
   PermissionDecision,
@@ -50,7 +48,6 @@ import type {
 } from './PermissionUpdateSchema.js'
 import {
   permissionRuleValueFromString,
-  permissionRuleValueToString,
 } from './permissionRuleParser.js'
 import {
   deletePermissionRuleFromSettings,
@@ -123,85 +120,6 @@ export function getAllowRules(
     'allow',
     permissionRuleValueFromString,
   )
-}
-
-/**
- * Creates a permission request message that explain the permission request
- */
-export function createPermissionRequestMessage(
-  toolName: string,
-  decisionReason?: PermissionDecisionReason,
-): string {
-  // Handle different decision reason types
-  if (decisionReason) {
-    if (
-      (feature('BASH_CLASSIFIER') || feature('TRANSCRIPT_CLASSIFIER')) &&
-      decisionReason.type === 'classifier'
-    ) {
-      return `Classifier '${decisionReason.classifier}' requires approval for this ${toolName} command: ${decisionReason.reason}`
-    }
-    switch (decisionReason.type) {
-      case 'hook': {
-        const hookMessage = decisionReason.reason
-          ? `Hook '${decisionReason.hookName}' blocked this action: ${decisionReason.reason}`
-          : `Hook '${decisionReason.hookName}' requires approval for this ${toolName} command`
-        return hookMessage
-      }
-      case 'rule': {
-        const ruleString = permissionRuleValueToString(
-          decisionReason.rule.ruleValue,
-        )
-        const sourceString = permissionRuleSourceDisplayString(
-          decisionReason.rule.source,
-        )
-        return `Permission rule '${ruleString}' from ${sourceString} requires approval for this ${toolName} command`
-      }
-      case 'subcommandResults': {
-        const needsApproval: string[] = []
-        for (const [cmd, result] of decisionReason.reasons) {
-          if (result.behavior === 'ask' || result.behavior === 'passthrough') {
-            // Strip output redirections for display to avoid showing filenames as commands
-            // Only do this for Bash tool to avoid affecting other tools
-            if (toolName === 'Bash') {
-              const { commandWithoutRedirections, redirections } =
-                extractOutputRedirections(cmd)
-              // Only use stripped version if there were actual redirections
-              const displayCmd =
-                redirections.length > 0 ? commandWithoutRedirections : cmd
-              needsApproval.push(displayCmd)
-            } else {
-              needsApproval.push(cmd)
-            }
-          }
-        }
-        if (needsApproval.length > 0) {
-          const n = needsApproval.length
-          return `This ${toolName} command contains multiple operations. The following ${plural(n, 'part')} ${plural(n, 'requires', 'require')} approval: ${needsApproval.join(', ')}`
-        }
-        return `This ${toolName} command contains multiple operations that require approval`
-      }
-      case 'permissionPromptTool':
-        return `Tool '${decisionReason.permissionPromptToolName}' requires approval for this ${toolName} command`
-      case 'sandboxOverride':
-        return 'Run outside of the sandbox'
-      case 'workingDir':
-        return decisionReason.reason
-      case 'safetyCheck':
-      case 'other':
-        return decisionReason.reason
-      case 'mode': {
-        const modeTitle = permissionModeTitle(decisionReason.mode)
-        return `Current permission mode (${modeTitle}) requires approval for this ${toolName} command`
-      }
-      case 'asyncAgent':
-        return decisionReason.reason
-    }
-  }
-
-  // Default message without listing allowed commands
-  const message = `Claude requested permissions to use ${toolName}, but you haven't granted it yet.`
-
-  return message
 }
 
 export function getDenyRules(context: ToolPermissionContext): PermissionRule[] {
@@ -345,20 +263,6 @@ export function getRuleByContentsForTool(
     context,
     getToolNameForPermissionCheck(tool),
     behavior,
-  )
-}
-
-// Used to break circular dependency where a Tool calls this function
-export function getRuleByContentsForToolName(
-  context: ToolPermissionContext,
-  toolName: string,
-  behavior: PermissionBehavior,
-): Map<string, PermissionRule> {
-  return getDomainRuleByContentsForToolName(
-    context,
-    toolName,
-    behavior,
-    permissionRuleValueFromString,
   )
 }
 

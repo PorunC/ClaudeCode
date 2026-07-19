@@ -3,12 +3,14 @@ import { splitCommand_DEPRECATED } from '../../infrastructure/shell/bashCommandP
 import { SandboxManager } from '../../utils/sandbox/sandbox-adapter.js'
 import { getSettings_DEPRECATED } from '../../utils/settings/settings.js'
 import {
-  BINARY_HIJACK_VARS,
-  bashPermissionRule,
   matchWildcardPattern,
+  parsePermissionRule,
+} from '../../utils/permissions/shellRuleMatching.js'
+import {
+  BINARY_HIJACK_VARS,
   stripAllLeadingEnvVars,
-} from './bashPermissions.js'
-import { stripSafeWrappers } from './commandNormalization.js'
+  stripSafeWrappers,
+} from './commandNormalization.js'
 
 type SandboxInput = {
   command?: string
@@ -101,7 +103,7 @@ function containsExcludedCommand(command: string): boolean {
     }
 
     for (const pattern of userExcludedCommands) {
-      const rule = bashPermissionRule(pattern)
+      const rule = parsePermissionRule(pattern)
       for (const cand of candidates) {
         switch (rule.type) {
           case 'prefix':

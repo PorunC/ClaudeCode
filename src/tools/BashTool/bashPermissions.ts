@@ -1,5 +1,7 @@
 import { feature } from 'bun:bundle'
 import { APIUserAbortError } from '@anthropic-ai/sdk'
+import { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
+import { getRuleByContentsForToolName } from '../../bootstrap/permissionRuleSelection.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import type {
   CommandPrefixResult,
@@ -53,10 +55,6 @@ import { extractRules } from '../../utils/permissions/PermissionUpdate.js'
 import type { PermissionUpdate } from '../../utils/permissions/PermissionUpdateSchema.js'
 import { permissionRuleValueToString } from '../../utils/permissions/permissionRuleParser.js'
 import {
-  createPermissionRequestMessage,
-  getRuleByContentsForToolName,
-} from '../../utils/permissions/permissions.js'
-import {
   parsePermissionRule,
   type ShellPermissionRule,
   matchWildcardPattern as sharedMatchWildcardPattern,
@@ -79,6 +77,7 @@ import {
   isNormalizedGitCommand,
   isSafeBashEnvironmentVariable,
   stripCommentLines,
+  stripAllLeadingEnvVars,
   stripSafeWrappers,
 } from './commandNormalization.js'
 import { checkPermissionMode } from './modeValidation.js'
@@ -92,9 +91,11 @@ import type {
 import { BASH_TOOL_NAME } from './toolName.js'
 
 export {
+  BINARY_HIJACK_VARS,
   commandHasAnyCd,
   isNormalizedCdCommand,
   isNormalizedGitCommand,
+  stripAllLeadingEnvVars,
   stripSafeWrappers,
 } from './commandNormalization.js'
 
@@ -463,81 +464,6 @@ export function stripWrappersFromArgv(argv: string[]): string[] {
       return a
     }
   }
-}
-
-/**
- * Env vars that make a *different binary* run (injection or resolution hijack).
- * Heuristic only — export-&& form bypasses this, and excludedCommands isn't a
- * security boundary anyway.
- */
-export const BINARY_HIJACK_VARS = /^(LD_|DYLD_|PATH$)/
-
-/**
- * Strip ALL leading env var prefixes from a command, regardless of whether the
- * var name is in the safe-list.
- *
- * Used for deny/ask rule matching: when a user denies `claude` or `rm`, the
- * command should stay blocked even if prefixed with arbitrary env vars like
- * `FOO=bar claude`. The safe-list restriction in stripSafeWrappers is correct
- * for allow rules (prevents `DOCKER_HOST=evil docker ps` from auto-matching
- * `Bash(docker ps:*)`), but deny rules must be harder to circumvent.
- *
- * Also used for sandbox.excludedCommands matching (not a security boundary —
- * permission prompts are), with BINARY_HIJACK_VARS as a blocklist.
- *
- * SECURITY: Uses a broader value pattern than stripSafeWrappers. The value
- * pattern excludes only actual shell injection characters ($, backtick, ;, |,
- * &, parens, redirects, quotes, backslash) and whitespace. Characters like
- * =, +, @, ~, , are harmless in unquoted env var assignment position and must
- * be matched to prevent trivial bypass via e.g. `FOO=a=b denied_command`.
- *
- * @param blocklist - optional regex tested against each var name; matching vars
- *   are NOT stripped (and stripping stops there). Omit for deny rules; pass
- *   BINARY_HIJACK_VARS for excludedCommands.
- */
-export function stripAllLeadingEnvVars(
-  command: string,
-  blocklist?: RegExp,
-): string {
-  // Broader value pattern for deny-rule stripping. Handles:
-  //
-  // - Standard assignment (FOO=bar), append (FOO+=bar), array (FOO[0]=bar)
-  // - Single-quoted values: '[^'\n\r]*' — bash suppresses all expansion
-  // - Double-quoted values with backslash escapes: "(?:\\.|[^"$`\\\n\r])*"
-  //   In bash double quotes, only \$, \`, \", \\, and \newline are special.
-  //   Other \x sequences are harmless, so we allow \. inside double quotes.
-  //   We still exclude raw $ and ` (without backslash) to block expansion.
-  // - Unquoted values: excludes shell metacharacters, allows backslash escapes
-  // - Concatenated segments: FOO='x'y"z" — bash concatenates adjacent segments
-  //
-  // SECURITY: Trailing whitespace MUST be [ \t]+ (horizontal only), NOT \s+.
-  //
-  // The outer * matches one atomic unit per iteration: a complete quoted
-  // string, a backslash-escape pair, or a single unquoted safe character.
-  // The inner double-quote alternation (?:...|...)* is bounded by the
-  // closing ", so it cannot interact with the outer * for backtracking.
-  //
-  // Note: $ is excluded from unquoted/double-quoted value classes to block
-  // dangerous forms like $(cmd), ${var}, and $((expr)). This means
-  // FOO=$VAR is not stripped — adding $VAR matching creates ReDoS risk
-  // (CodeQL #671) and $VAR bypasses are low-priority.
-  const ENV_VAR_PATTERN =
-    /^([A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?)\+?=(?:'[^'\n\r]*'|"(?:\\.|[^"$`\\\n\r])*"|\\.|[^ \t\n\r$`;|&()<>\\\\'"])*[ \t]+/
-
-  let stripped = command
-  let previousStripped = ''
-
-  while (stripped !== previousStripped) {
-    previousStripped = stripped
-    stripped = stripCommentLines(stripped)
-
-    const m = stripped.match(ENV_VAR_PATTERN)
-    if (!m) continue
-    if (blocklist?.test(m[1]!)) break
-    stripped = stripped.slice(m[0].length)
-  }
-
-  return stripped.trim()
 }
 
 function filterRulesByContentsMatchingInput(

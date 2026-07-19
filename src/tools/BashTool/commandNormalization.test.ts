@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  BINARY_HIJACK_VARS,
   commandHasAnyCd,
   isNormalizedCdCommand,
   isNormalizedGitCommand,
   isSafeBashEnvironmentVariable,
+  stripAllLeadingEnvVars,
   stripSafeWrappers,
 } from './commandNormalization.js'
 
@@ -32,6 +34,24 @@ describe('Bash command normalization', () => {
     expect(stripSafeWrappers('TZ=UTC\necho test')).toBe('TZ=UTC\necho test')
     expect(stripSafeWrappers('timeout -k$(id) 10 git status')).toBe(
       'timeout -k$(id) 10 git status',
+    )
+  })
+
+  test('strips arbitrary deny-rule prefixes without crossing security boundaries', () => {
+    expect(
+      stripAllLeadingEnvVars("FOO=a=b BAR='x y' rm -rf /tmp/example"),
+    ).toBe('rm -rf /tmp/example')
+    expect(
+      stripAllLeadingEnvVars(
+        'FOO=bar PATH=/tmp rm -rf /tmp/example',
+        BINARY_HIJACK_VARS,
+      ),
+    ).toBe('PATH=/tmp rm -rf /tmp/example')
+    expect(stripAllLeadingEnvVars('FOO=$(id) rm file')).toBe(
+      'FOO=$(id) rm file',
+    )
+    expect(stripAllLeadingEnvVars('FOO=bar\nrm file')).toBe(
+      'FOO=bar\nrm file',
     )
   })
 

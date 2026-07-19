@@ -4,6 +4,8 @@
  */
 
 import { resolve } from 'path'
+import { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
+import { getRuleByContentsForToolName } from '../../bootstrap/permissionRuleSelection.js'
 import type { ToolPermissionContext, ToolUseContext } from '../../Tool.js'
 import type {
   PermissionDecisionReason,
@@ -13,10 +15,6 @@ import { getCwd } from '../../utils/cwd.js'
 import { isCurrentDirectoryBareGitRepo } from '../../utils/git.js'
 import type { PermissionRule } from '../../utils/permissions/PermissionRule.js'
 import type { PermissionUpdate } from '../../utils/permissions/PermissionUpdateSchema.js'
-import {
-  createPermissionRequestMessage,
-  getRuleByContentsForToolName,
-} from '../../utils/permissions/permissions.js'
 import {
   matchWildcardPattern,
   parsePermissionRule,

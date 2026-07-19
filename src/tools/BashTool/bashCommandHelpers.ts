@@ -10,7 +10,7 @@ import {
 import { type Node, PARSE_ABORTED } from '../../utils/bash/parser.js'
 import type { PermissionResult } from '../../utils/permissions/PermissionResult.js'
 import type { PermissionUpdate } from '../../utils/permissions/PermissionUpdateSchema.js'
-import { createPermissionRequestMessage } from '../../utils/permissions/permissions.js'
+import { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
 import { bashCommandIsSafeAsync_DEPRECATED } from './bashSecurity.js'
 import type { BashToolInput } from './contract.js'
 import { BASH_TOOL_NAME } from './toolName.js'

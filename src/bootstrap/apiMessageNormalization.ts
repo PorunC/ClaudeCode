@@ -43,7 +43,7 @@ import {
   getPdfTooLargeErrorMessage,
   getRequestTooLargeErrorMessage,
 } from '../services/api/errors.js'
-import { DiagnosticTrackingService } from '../services/diagnosticTracking.js'
+import { formatDiagnosticsSummary } from '../presentation/diagnostics/formatDiagnostics.js'
 import {
   type Tools,
   toolMatchesName,
@@ -479,9 +479,7 @@ function projectDiagnosticsAttachment(
 ): UserMessage[] {
   if (attachment.files.length === 0) return []
 
-  const summary = DiagnosticTrackingService.formatDiagnosticsSummary(
-    attachment.files,
-  )
+  const summary = formatDiagnosticsSummary(attachment.files)
   return wrapMessagesInSystemReminder([
     createUserMessage({
       content: `<new-diagnostics>The following new diagnostic issues were detected:\n\n${summary}</new-diagnostics>`,

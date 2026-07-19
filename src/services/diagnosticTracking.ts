@@ -1,5 +1,19 @@
-import figures from 'figures'
 import { logError } from 'src/utils/log.js'
+import {
+  areDiagnosticArraysEqual,
+  areDiagnosticsEqual,
+  stripDiagnosticUriPrefix,
+  type Diagnostic,
+  type DiagnosticFile,
+} from '../domain/diagnostics/model.js'
+export type {
+  Diagnostic,
+  DiagnosticFile,
+} from '../domain/diagnostics/model.js'
+import {
+  formatDiagnosticsSummary,
+  getDiagnosticSeveritySymbol,
+} from '../presentation/diagnostics/formatDiagnostics.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type { MCPServerConnection } from '../services/mcp/types.js'
 import { ClaudeError } from '../utils/errors.js'
@@ -8,24 +22,6 @@ import { getConnectedIdeClient } from '../utils/ide.js'
 import { jsonParse } from '../utils/slowOperations.js'
 
 class DiagnosticsTrackingError extends ClaudeError {}
-
-const MAX_DIAGNOSTICS_SUMMARY_CHARS = 4000
-
-export interface Diagnostic {
-  message: string
-  severity: 'Error' | 'Warning' | 'Info' | 'Hint'
-  range: {
-    start: { line: number; character: number }
-    end: { line: number; character: number }
-  }
-  source?: string
-  code?: string
-}
-
-export interface DiagnosticFile {
-  uri: string
-  diagnostics: Diagnostic[]
-}
 
 export class DiagnosticTrackingService {
   private static instance: DiagnosticTrackingService | undefined
@@ -76,24 +72,9 @@ export class DiagnosticTrackingService {
   }
 
   private normalizeFileUri(fileUri: string): string {
-    // Remove our protocol prefixes
-    const protocolPrefixes = [
-      'file://',
-      '_claude_fs_right:',
-      '_claude_fs_left:',
-    ]
-
-    let normalized = fileUri
-    for (const prefix of protocolPrefixes) {
-      if (fileUri.startsWith(prefix)) {
-        normalized = fileUri.slice(prefix.length)
-        break
-      }
-    }
-
     // Use shared utility for platform-aware path normalization
     // (handles Windows case-insensitivity and path separators)
-    return normalizePathForComparison(normalized)
+    return normalizePathForComparison(stripDiagnosticUriPrefix(fileUri))
   }
 
   /**
@@ -248,7 +229,7 @@ export class DiagnosticTrackingService {
         // 2. OR the right file diagnostics have just changed
         if (
           !previousRightDiagnostics ||
-          !this.areDiagnosticArraysEqual(
+          !areDiagnosticArraysEqual(
             previousRightDiagnostics,
             claudeFsRightFile.diagnostics,
           )
@@ -265,7 +246,10 @@ export class DiagnosticTrackingService {
 
       // Find new diagnostics that aren't in the baseline
       const newDiagnostics = fileToUse.diagnostics.filter(
-        d => !baselineDiagnostics.some(b => this.areDiagnosticsEqual(d, b)),
+        diagnostic =>
+          !baselineDiagnostics.some(baseline =>
+            areDiagnosticsEqual(diagnostic, baseline),
+          ),
       )
 
       if (newDiagnostics.length > 0) {
@@ -291,31 +275,6 @@ export class DiagnosticTrackingService {
       }
     }
     return []
-  }
-
-  private areDiagnosticsEqual(a: Diagnostic, b: Diagnostic): boolean {
-    return (
-      a.message === b.message &&
-      a.severity === b.severity &&
-      a.source === b.source &&
-      a.code === b.code &&
-      a.range.start.line === b.range.start.line &&
-      a.range.start.character === b.range.start.character &&
-      a.range.end.line === b.range.end.line &&
-      a.range.end.character === b.range.end.character
-    )
-  }
-
-  private areDiagnosticArraysEqual(a: Diagnostic[], b: Diagnostic[]): boolean {
-    if (a.length !== b.length) return false
-
-    // Check if every diagnostic in 'a' exists in 'b'
-    return (
-      a.every(diagA =>
-        b.some(diagB => this.areDiagnosticsEqual(diagA, diagB)),
-      ) &&
-      b.every(diagB => a.some(diagA => this.areDiagnosticsEqual(diagA, diagB)))
-    )
   }
 
   /**
@@ -350,47 +309,14 @@ export class DiagnosticTrackingService {
    * @returns Formatted string representation of the diagnostics
    */
   static formatDiagnosticsSummary(files: DiagnosticFile[]): string {
-    const truncationMarker = '…[truncated]'
-    const result = files
-      .map(file => {
-        const filename = file.uri.split('/').pop() || file.uri
-        const diagnostics = file.diagnostics
-          .map(d => {
-            const severitySymbol = DiagnosticTrackingService.getSeveritySymbol(
-              d.severity,
-            )
-
-            return `  ${severitySymbol} [Line ${d.range.start.line + 1}:${d.range.start.character + 1}] ${d.message}${d.code ? ` [${d.code}]` : ''}${d.source ? ` (${d.source})` : ''}`
-          })
-          .join('\n')
-
-        return `${filename}:\n${diagnostics}`
-      })
-      .join('\n\n')
-
-    if (result.length > MAX_DIAGNOSTICS_SUMMARY_CHARS) {
-      return (
-        result.slice(
-          0,
-          MAX_DIAGNOSTICS_SUMMARY_CHARS - truncationMarker.length,
-        ) + truncationMarker
-      )
-    }
-    return result
+    return formatDiagnosticsSummary(files)
   }
 
   /**
    * Get the severity symbol for a diagnostic
    */
   static getSeveritySymbol(severity: Diagnostic['severity']): string {
-    return (
-      {
-        Error: figures.cross,
-        Warning: figures.warning,
-        Info: figures.info,
-        Hint: figures.star,
-      }[severity] || figures.bullet
-    )
+    return getDiagnosticSeveritySymbol(severity)
   }
 }
 

@@ -50,7 +50,7 @@ import { getViewedTeammateTask } from '../state/selectors.js'
 import { logError } from './log.js'
 import { logAntError } from './debug.js'
 import { isENOENT, toError } from './errors.js'
-import type { DiagnosticFile } from '../services/diagnosticTracking.js'
+import type { DiagnosticFile } from '../domain/diagnostics/model.js'
 import { diagnosticTracker } from '../services/diagnosticTracking.js'
 import type {
   AttachmentMessage,

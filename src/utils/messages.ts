@@ -101,6 +101,8 @@ import {
   isSystemLocalCommandMessage,
   isToolReferenceBlock,
 } from '../domain/conversation/messageRules.js'
+import { deriveShortMessageId } from '../domain/conversation/ids.js'
+export { deriveShortMessageId } from '../domain/conversation/ids.js'
 import {
   selectNonOrphanedThinkingMessages,
   selectNonWhitespaceAssistantMessages,
@@ -276,18 +278,6 @@ function getTeammateMailbox(): typeof import('./teammateMailbox.js') {
 import { isToolSearchEnabledOptimistic } from './toolSearch.js'
 
 const TOOL_REFERENCE_TURN_BOUNDARY = 'Tool loaded.'
-
-/**
- * Derive a short stable message ID (6-char base36 string) from a UUID.
- * Used for snip tool referencing — injected into API-bound messages as [id:...] tags.
- * Deterministic: same UUID always produces the same short ID.
- */
-export function deriveShortMessageId(uuid: string): string {
-  // Take first 10 hex chars from the UUID (skipping dashes)
-  const hex = uuid.replace(/-/g, '').slice(0, 10)
-  // Convert to base36 for shorter representation, take 6 chars
-  return parseInt(hex, 16).toString(36).slice(0, 6)
-}
 
 function isSyntheticApiErrorMessage(
   message: Message,

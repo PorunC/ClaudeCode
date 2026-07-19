@@ -1,7 +1,7 @@
 {
   "sourceFiles": 2413,
-  "staticEdges": 11747,
-  "allEdges": 12222,
+  "staticEdges": 11748,
+  "allEdges": 12224,
   "staticCycleComponents": 1,
   "staticLargestCycle": 123,
   "allCycleComponents": 1,

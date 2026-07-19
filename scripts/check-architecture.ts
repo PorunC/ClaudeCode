@@ -175,6 +175,7 @@ const MESSAGE_FACADE_EXPORT_OWNERS = new Map([
     'infrastructure/messages/userInputMessages.ts',
   ],
   ['DENIAL_WORKAROUND_GUIDANCE', 'domain/permissions/rejectionMessages.ts'],
+  ['deriveShortMessageId', 'domain/conversation/ids.ts'],
   ['deriveUUID', 'domain/conversation/messageNormalization.ts'],
   ['DONT_ASK_REJECT_MESSAGE', 'domain/permissions/rejectionMessages.ts'],
   ['EMPTY_LOOKUPS', 'presentation/messages/messageLookups.ts'],

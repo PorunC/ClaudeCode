@@ -1,7 +1,4 @@
-/**
- * Branded types for session and agent IDs.
- * These prevent accidentally mixing up session IDs and agent IDs at compile time.
- */
+/** Conversation identifier types, validation, and stable projections. */
 
 /**
  * A session ID uniquely identifies a Claude Code session.
@@ -41,4 +38,10 @@ const AGENT_ID_PATTERN = /^a(?:.+-)?[0-9a-f]{16}$/
  */
 export function toAgentId(s: string): AgentId | null {
   return AGENT_ID_PATTERN.test(s) ? (s as AgentId) : null
+}
+
+/** Derive the stable six-character ID used in model-visible message tags. */
+export function deriveShortMessageId(uuid: string): string {
+  const hex = uuid.replace(/-/g, '').slice(0, 10)
+  return parseInt(hex, 16).toString(36).slice(0, 6)
 }

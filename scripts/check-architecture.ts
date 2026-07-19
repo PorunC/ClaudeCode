@@ -450,6 +450,14 @@ const ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
 const DIAGNOSTIC_TRACKING_FACADE_EXPORT_OWNERS = new Map([
   ['Diagnostic', 'domain/diagnostics/model.ts'],
   ['DiagnosticFile', 'domain/diagnostics/model.ts'],
+  [
+    'DiagnosticTrackingService',
+    'infrastructure/diagnostics/ideDiagnosticTracker.ts',
+  ],
+  [
+    'diagnosticTracker',
+    'infrastructure/diagnostics/ideDiagnosticTracker.ts',
+  ],
 ])
 const SESSION_NAME_GENERATOR_FACADE_EXPORT_OWNERS = new Map([
   ['generateSessionName', 'bootstrap/sessionNameGeneration.ts'],

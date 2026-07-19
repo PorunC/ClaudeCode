@@ -237,6 +237,12 @@ import {
   type TeamContextAttachmentDependencies,
 } from '../application/teammates/teamContextAttachment.js'
 import {
+  getMaxBudgetUsdAttachment as getMaxBudgetUsdAttachmentApplication,
+  getOutputTokenUsageAttachment as getOutputTokenUsageAttachmentApplication,
+  getTokenUsageAttachment as getTokenUsageAttachmentApplication,
+  type UsageAttachmentDependencies,
+} from '../application/context/usageAttachments.js'
+import {
   getTaskReminderAttachments as getTaskReminderAttachmentsApplication,
   getTodoReminderAttachments as getTodoReminderAttachmentsApplication,
   TODO_REMINDER_CONFIG,
@@ -280,9 +286,7 @@ const BRIEF_TOOL_NAME: string | null =
     : null
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { hasUltrathinkKeyword, isUltrathinkEnabled } from './thinking.js'
-import {
-  tokenCountFromLastAPIResponse,
-} from '../domain/conversation/tokenAccounting.js'
+import { tokenCountFromLastAPIResponse } from '../domain/conversation/tokenAccounting.js'
 import { tokenCountWithEstimation } from '../bootstrap/conversationTokens.js'
 import {
   getEffectiveContextWindowSize,
@@ -399,6 +403,23 @@ const teamContextAttachmentDependencies: TeamContextAttachmentDependencies = {
   getAgentId,
   getAgentName,
   getConfigDir: getClaudeConfigHomeDir,
+}
+
+function isTokenBudgetFeatureEnabled(): boolean {
+  if (feature('TOKEN_BUDGET')) return true
+  return false
+}
+
+const usageAttachmentDependencies: UsageAttachmentDependencies = {
+  isTokenUsageAttachmentEnabled: () =>
+    isEnvTruthy(process.env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT),
+  getEffectiveContextWindowSize,
+  getUsedTokens: tokenCountFromLastAPIResponse,
+  isTokenBudgetFeatureEnabled,
+  getCurrentTurnTokenBudget,
+  getTurnOutputTokens,
+  getTotalOutputTokens,
+  getTotalCostUSD,
 }
 
 const TASK_MANAGEMENT_TOOL_NAMES = new Set([
@@ -2740,57 +2761,24 @@ function getTokenUsageAttachment(
   messages: Message[],
   model: string,
 ): Attachment[] {
-  if (!isEnvTruthy(process.env.CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT)) {
-    return []
-  }
-
-  const contextWindow = getEffectiveContextWindowSize(model)
-  const usedTokens = tokenCountFromLastAPIResponse(messages)
-
-  return [
-    {
-      type: 'token_usage',
-      used: usedTokens,
-      total: contextWindow,
-      remaining: contextWindow - usedTokens,
-    },
-  ]
+  return getTokenUsageAttachmentApplication(
+    messages,
+    model,
+    usageAttachmentDependencies,
+  ) as Attachment[]
 }
 
 function getOutputTokenUsageAttachment(): Attachment[] {
-  if (feature('TOKEN_BUDGET')) {
-    const budget = getCurrentTurnTokenBudget()
-    if (budget === null || budget <= 0) {
-      return []
-    }
-    return [
-      {
-        type: 'output_token_usage',
-        turn: getTurnOutputTokens(),
-        session: getTotalOutputTokens(),
-        budget,
-      },
-    ]
-  }
-  return []
+  return getOutputTokenUsageAttachmentApplication(
+    usageAttachmentDependencies,
+  ) as Attachment[]
 }
 
 function getMaxBudgetUsdAttachment(maxBudgetUsd?: number): Attachment[] {
-  if (maxBudgetUsd === undefined) {
-    return []
-  }
-
-  const usedCost = getTotalCostUSD()
-  const remainingBudget = maxBudgetUsd - usedCost
-
-  return [
-    {
-      type: 'budget_usd',
-      used: usedCost,
-      total: maxBudgetUsd,
-      remaining: remainingBudget,
-    },
-  ]
+  return getMaxBudgetUsdAttachmentApplication(
+    maxBudgetUsd,
+    usageAttachmentDependencies,
+  ) as Attachment[]
 }
 
 /**

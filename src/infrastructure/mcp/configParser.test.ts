@@ -1,10 +1,18 @@
 import { describe, expect, test } from 'bun:test'
+import * as legacy from '../../services/mcp/config.js'
 import {
   parseMcpConfig,
   parseMcpConfigFromFilePath,
 } from './configParser.js'
 
 describe('MCP configuration parser infrastructure', () => {
+  test('preserves the historical config facade identities', () => {
+    expect(legacy.parseMcpConfig).toBe(parseMcpConfig)
+    expect(legacy.parseMcpConfigFromFilePath).toBe(
+      parseMcpConfigFromFilePath,
+    )
+  })
+
   test('validates configs and preserves the requested scope', () => {
     const result = parseMcpConfig({
       configObject: {

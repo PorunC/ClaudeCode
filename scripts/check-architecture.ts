@@ -76,6 +76,11 @@ const SESSION_NAME_GENERATOR_FACADE =
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
 const EXIT_PLAN_PERMISSION_FACADE =
   'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
+
+export function isMcpConfigFacadeImportAllowed(importer: string): boolean {
+  return importer.endsWith('.test.ts') || importer.endsWith('.test.tsx')
+}
+
 const APP_STATE_FACADE_EXPORT_OWNERS = new Map([
   ['AppStoreContext', 'appStateHooks.ts'],
   ['useAppState', 'appStateHooks.ts'],
@@ -976,6 +981,7 @@ async function buildGraph(): Promise<{
 
   for (const importer of sourceFiles) {
     const source = await Bun.file(join(ROOT, importer)).text()
+    const namedCompatibilityTargets = new Set<string>()
     for (const imported of findNamedImports(source)) {
       const target = resolveLocalImport(importer, imported.specifier, sourceSet)
       const exportOwners = target
@@ -987,7 +993,16 @@ async function buildGraph(): Promise<{
             return owner ? [`${name} -> ${owner}`] : []
           })
         : []
-      if (target && exportOwners && dedicatedImports.length > 0) {
+      const facadeImportAllowed =
+        target === MCP_CONFIG_FACADE &&
+        isMcpConfigFacadeImportAllowed(importer)
+      if (
+        target &&
+        exportOwners &&
+        dedicatedImports.length > 0 &&
+        !facadeImportAllowed
+      ) {
+        namedCompatibilityTargets.add(target)
         compatibilityFacadeImports.push(
           `${importer} imports ${dedicatedImports.join(', ')} from ${target}`,
         )
@@ -1004,6 +1019,16 @@ async function buildGraph(): Promise<{
           unresolvedLocalImports += 1
         }
         continue
+      }
+
+      if (
+        target === MCP_CONFIG_FACADE &&
+        !namedCompatibilityTargets.has(target) &&
+        !isMcpConfigFacadeImportAllowed(importer)
+      ) {
+        compatibilityFacadeImports.push(
+          `${importer} imports the MCP compatibility facade instead of its owning module`,
+        )
       }
 
       allGraph.get(importer)!.add(target)
@@ -1077,20 +1102,25 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
   }
 }
 
-const { stats, layerViolations, compatibilityFacadeImports } = await buildGraph()
-const baseline = loadBaseline()
-reportAndValidate(stats, baseline)
+async function main(): Promise<void> {
+  const { stats, layerViolations, compatibilityFacadeImports } =
+    await buildGraph()
+  const baseline = loadBaseline()
+  reportAndValidate(stats, baseline)
 
-if (layerViolations.length > 0) {
-  throw new Error(
-    `layer dependency violations:\n- ${layerViolations.join('\n- ')}`,
-  )
+  if (layerViolations.length > 0) {
+    throw new Error(
+      `layer dependency violations:\n- ${layerViolations.join('\n- ')}`,
+    )
+  }
+
+  if (compatibilityFacadeImports.length > 0) {
+    throw new Error(
+      `compatibility imports must use their owning modules:\n- ${compatibilityFacadeImports.join('\n- ')}`,
+    )
+  }
+
+  console.log('architecture dependency check: passed')
 }
 
-if (compatibilityFacadeImports.length > 0) {
-  throw new Error(
-    `compatibility imports must use their owning modules:\n- ${compatibilityFacadeImports.join('\n- ')}`,
-  )
-}
-
-console.log('architecture dependency check: passed')
+if (import.meta.main) await main()

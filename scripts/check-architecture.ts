@@ -356,6 +356,10 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
     'collectSurfacedMemories',
     'domain/conversation/memorySelectionContext.ts',
   ],
+  [
+    'filterDuplicateMemoryAttachments',
+    'bootstrap/memoryAttachmentDeduplication.ts',
+  ],
   ['extractAgentMentions', 'domain/conversation/mentions.ts'],
   ['extractAtMentionedFiles', 'domain/conversation/mentions.ts'],
   ['extractMcpResourceMentions', 'domain/conversation/mentions.ts'],

@@ -201,6 +201,7 @@ import {
   collectRecentSuccessfulTools,
   collectSurfacedMemories,
 } from '../domain/conversation/memorySelectionContext.js'
+export { filterDuplicateMemoryAttachments } from '../bootstrap/memoryAttachmentDeduplication.js'
 export {
   collectRecentSuccessfulTools,
   collectSurfacedMemories,
@@ -2436,29 +2437,6 @@ export function startRelevantMemoryPrefetch(
  * filter runs, breaks that cycle while still deduping against tool calls
  * from any iteration.
  */
-export function filterDuplicateMemoryAttachments(
-  attachments: Attachment[],
-  readFileState: FileStateCache,
-): Attachment[] {
-  return attachments
-    .map(attachment => {
-      if (attachment.type !== 'relevant_memories') return attachment
-      const filtered = attachment.memories.filter(
-        m => !readFileState.has(m.path),
-      )
-      for (const m of filtered) {
-        readFileState.set(m.path, {
-          content: m.content,
-          timestamp: m.mtimeMs,
-          offset: undefined,
-          limit: m.limit,
-        })
-      }
-      return filtered.length > 0 ? { ...attachment, memories: filtered } : null
-    })
-    .filter((a): a is Attachment => a !== null)
-}
-
 /**
  * Processes skill directories that were discovered during file operations.
  * Uses dynamicSkillDirTriggers field from ToolUseContext

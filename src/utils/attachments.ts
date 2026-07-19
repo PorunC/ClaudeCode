@@ -247,6 +247,9 @@ import {
   type NestedMemoryAttachmentFlowDependencies,
 } from '../application/conversation/nestedMemoryAttachmentFlow.js'
 import {
+  getRelevantMemoryAttachments as getRelevantMemoryAttachmentsApplication,
+} from '../application/conversation/relevantMemoryAttachments.js'
+import {
   getTeammateMailboxAttachments as getTeammateMailboxAttachmentsApplication,
   type TeammateMailboxAttachment as TeammateMailboxAttachmentApplication,
 } from '../application/teammates/mailboxAttachments.js'
@@ -1880,44 +1883,25 @@ async function getRelevantMemoryAttachments(
   signal: AbortSignal,
   alreadySurfaced: ReadonlySet<string>,
 ): Promise<Attachment[]> {
-  // If an agent is @-mentioned, search only its memory dir (isolation).
-  // Otherwise search the auto-memory dir.
-  const memoryDirs = extractAgentMentions(input).flatMap(mention => {
-    const agentType = mention.replace('agent-', '')
-    const agentDef = agents.find(def => def.agentType === agentType)
-    return agentDef?.memory
-      ? [getAgentMemoryDir(agentType, agentDef.memory)]
-      : []
-  })
-  const dirs = memoryDirs.length > 0 ? memoryDirs : [getAutoMemPath()]
-
-  const allResults = await Promise.all(
-    dirs.map(dir =>
-      findRelevantMemories(
-        input,
-        dir,
-        signal,
-        recentTools,
-        alreadySurfaced,
-      ).catch(() => []),
-    ),
-  )
-  // alreadySurfaced is filtered inside the selector so Sonnet spends its
-  // 5-slot budget on fresh candidates; readFileState catches files the
-  // model read via FileReadTool. The redundant alreadySurfaced check here
-  // is a belt-and-suspenders guard (multi-dir results may re-introduce a
-  // path the selector filtered in a different dir).
-  const selected = allResults
-    .flat()
-    .filter(m => !readFileState.has(m.path) && !alreadySurfaced.has(m.path))
-    .slice(0, 5)
-
-  const memories = await readMemoriesForSurfacing(selected, signal)
-
-  if (memories.length === 0) {
-    return []
-  }
-  return [{ type: 'relevant_memories' as const, memories }]
+  return (await getRelevantMemoryAttachmentsApplication(
+    {
+      content: input,
+      agents,
+      readFileState,
+      recentTools,
+      signal,
+      alreadySurfaced,
+    },
+    {
+      getAgentMemoryDirectory: agent =>
+        agent.memory
+          ? getAgentMemoryDir(agent.agentType, agent.memory)
+          : undefined,
+      getAutoMemoryDirectory: getAutoMemPath,
+      findRelevantMemories,
+      readMemoriesForSurfacing,
+    },
+  )) as Attachment[]
 }
 
 /**

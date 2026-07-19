@@ -224,6 +224,7 @@ import { SessionBackgroundHint } from '../components/SessionBackgroundHint.js';
 import { startBackgroundSession } from '../tasks/LocalMainSessionTask.js';
 import { useSessionBackgrounding } from '../hooks/useSessionBackgrounding.js';
 import { diagnosticTracker } from '../infrastructure/diagnostics/ideDiagnosticTracker.js';
+import { markIdeOnboardingDialogAsShown } from '../infrastructure/ide/onboardingState.js';
 import type { ActiveSpeculationState } from '../services/PromptSuggestion/speculation.js';
 import { handlePromptSuggestionSpeculationAccept } from '../services/PromptSuggestion/promptSuggestion.js';
 import { IdeOnboardingDialog } from '../components/IdeOnboardingDialog.js';
@@ -4874,7 +4875,7 @@ export function REPL({
               resetHistory: () => {}
             });
           }} />}
-                {focusedInputDialog === 'ide-onboarding' && <IdeOnboardingDialog onDone={() => setShowIdeOnboarding(false)} installationStatus={ideInstallationStatus} />}
+                {focusedInputDialog === 'ide-onboarding' && <IdeOnboardingDialog onDone={() => setShowIdeOnboarding(false)} onShown={markIdeOnboardingDialogAsShown} installationStatus={ideInstallationStatus} />}
                 {"external" === 'ant' && focusedInputDialog === 'model-switch' && AntModelSwitchCallout && <AntModelSwitchCallout onDone={(selection: string, modelAlias?: string) => {
             setShowModelSwitchCallout(false);
             if (selection === 'switch' && modelAlias) {

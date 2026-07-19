@@ -5,7 +5,6 @@ import { ConfigurableShortcutHint } from 'src/components/ConfigurableShortcutHin
 import { CtrlOToExpand, SubAgentProvider } from 'src/components/CtrlOToExpand.js';
 import { Byline } from 'src/components/design-system/Byline.js';
 import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShortcutHint.js';
-import type { z } from 'zod/v4';
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
 import { FallbackToolUseRejectedMessage } from '../../components/FallbackToolUseRejectedMessage.js';
@@ -27,8 +26,12 @@ import { buildSubagentLookups, EMPTY_LOOKUPS } from '../../presentation/messages
 import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
 import type { Theme, ThemeName } from '../../utils/theme.js';
-import type { outputSchema, Progress, RemoteLaunchedOutput } from './implementation.js';
-import { inputSchema } from './implementation.js';
+import type {
+  AgentToolInputParser,
+  AgentToolOutput as Output,
+  Progress,
+  RemoteLaunchedOutput,
+} from './contract.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
@@ -181,7 +184,6 @@ function processProgressMessages(messages: ProgressMessage<Progress>[], tools: T
 }
 const ESTIMATED_LINES_PER_TOOL = 9;
 const TERMINAL_BUFFER_LINES = 7;
-type Output = z.input<ReturnType<typeof outputSchema>>;
 export function AgentPromptDisplay(t0) {
   const $ = _c(3);
   const {
@@ -655,12 +657,12 @@ export function renderGroupedAgentToolUse(toolUses: Array<{
   progressMessages: ProgressMessage<Progress>[];
   result?: {
     param: ToolResultBlockParam;
-    output: Output;
+    output: unknown;
   };
 }>, options: {
   shouldAnimate: boolean;
   tools: Tools;
-}): React.ReactNode | null {
+}, parseInput: AgentToolInputParser): React.ReactNode | null {
   const {
     shouldAnimate,
     tools
@@ -676,7 +678,7 @@ export function renderGroupedAgentToolUse(toolUses: Array<{
   }) => {
     const stats = calculateAgentStats(progressMessages);
     const lastToolInfo = extractLastToolInfo(progressMessages, tools);
-    const parsedInput = inputSchema().safeParse(param.input);
+    const parsedInput = parseInput(param.input);
 
     // teammate_spawned is not part of the exported Output type (cast through unknown
     // for dead code elimination), so check via string comparison on the raw value

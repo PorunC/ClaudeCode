@@ -55,6 +55,11 @@ import { setAgentColor } from './agentColorManager.js';
 import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, finalizeAgentTool, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
+import type {
+  AgentToolInputParser,
+  Progress,
+  RemoteLaunchedOutput,
+} from './contract.js';
 import { buildForkedMessages, buildWorktreeNotice, FORK_AGENT, isForkSubagentEnabled, isInForkChild } from './forkSubagent.js';
 import type { AgentDefinition } from './loadAgentsDir.js';
 import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } from './loadAgentsDir.js';
@@ -131,6 +136,7 @@ export const inputSchema = lazySchema(() => {
   }) : schema;
 });
 type InputSchema = ReturnType<typeof inputSchema>;
+const parseAgentToolPresentationInput: AgentToolInputParser = input => inputSchema().safeParse(input);
 
 // Explicit type widens the schema inference to always include all optional
 // fields even when .omit() strips them for gating (cwd, run_in_background).
@@ -184,22 +190,9 @@ type TeammateSpawnedOutput = {
 
 // Combined output type including both public and internal types
 // Note: TeammateSpawnedOutput type is fine - TypeScript types are erased at compile time
-// Private type for remote-launched results — excluded from exported schema
-// like TeammateSpawnedOutput for dead code elimination purposes. Exported
-// for UI.tsx to do proper discriminated-union narrowing instead of ad-hoc casts.
-export type RemoteLaunchedOutput = {
-  status: 'remote_launched';
-  taskId: string;
-  sessionUrl: string;
-  description: string;
-  prompt: string;
-  outputFile: string;
-};
 type InternalOutput = Output | TeammateSpawnedOutput | RemoteLaunchedOutput;
-import type { AgentToolProgress, ShellProgress } from '../../types/tools.js';
-// AgentTool forwards both its own progress events and shell progress
-// events from the sub-agent so the SDK receives tool_progress updates during bash/powershell runs.
-export type Progress = AgentToolProgress | ShellProgress;
+
+export type { Progress, RemoteLaunchedOutput } from './contract.js';
 
 export type AgentToolDependencies = {
   assembleToolPool(
@@ -1404,7 +1397,13 @@ duration_ms: ${data.totalDurationMs}</usage>`
   renderToolUseProgressMessage,
   renderToolUseRejectedMessage,
   renderToolUseErrorMessage,
-  renderGroupedToolUse: renderGroupedAgentToolUse
+  renderGroupedToolUse(toolUses, options) {
+    return renderGroupedAgentToolUse(
+      toolUses,
+      options,
+      parseAgentToolPresentationInput,
+    );
+  }
   } satisfies ToolDef<InputSchema, Output, Progress>);
 }
 // `var` is intentional: the registry can be reached through a UI dependency

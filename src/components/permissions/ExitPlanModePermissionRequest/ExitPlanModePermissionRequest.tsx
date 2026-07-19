@@ -6,6 +6,7 @@ import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEve
 import { useAppState, useAppStateStore, useSetAppState } from 'src/state/appStateHooks.js';
 import { acceptPlanWithClearContext } from '../../../bootstrap/clearContextPlanAcceptance.js';
 import { acceptPlanWithCurrentContext } from '../../../bootstrap/currentContextPlanAcceptance.js';
+import { respondToEmptyPlanApproval } from '../../../bootstrap/emptyPlanApproval.js';
 import { autoNameSessionFromPlan as runAutoNameSessionFromPlan } from '../../../bootstrap/planSessionNaming.js';
 import { editPlanExternally } from '../../../bootstrap/planExternalEditor.js';
 import { loadInitialPlanApprovalContent, loadPlanApprovalView } from '../../../bootstrap/planApprovalLoading.js';
@@ -378,46 +379,18 @@ export function ExitPlanModePermissionRequest({
   // Simplified UI for empty plans
   if (isEmpty) {
     function handleEmptyPlanResponse(value: 'yes' | 'no'): void {
-      if (value === 'yes') {
-        logEvent('tengu_plan_exit', {
-          planLengthChars: 0,
-          outcome: 'yes-default' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-          planStructureVariant
-        });
-        if (feature('TRANSCRIPT_CLASSIFIER')) {
-          const autoWasUsedDuringPlan = autoModeStateModule?.isAutoModeActive() ?? false;
-          if (autoWasUsedDuringPlan) {
-            autoModeStateModule?.setAutoModeActive(false);
-            setNeedsAutoModeExitAttachment(true);
-            setAppState(prev => ({
-              ...prev,
-              toolPermissionContext: {
-                ...restoreDangerousPermissions(prev.toolPermissionContext),
-                prePlanMode: undefined
-              }
-            }));
-          }
-        }
-        setHasExitedPlanMode(true);
-        setNeedsPlanModeExitAttachment(true);
-        onDone();
-        toolUseConfirm.onAllow({}, [{
-          type: 'setMode',
-          mode: 'default',
-          destination: 'session'
-        }]);
-      } else {
-        logEvent('tengu_plan_exit', {
-          planLengthChars: 0,
-          outcome: 'no' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-          interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-          planStructureVariant
-        });
-        onDone();
-        onReject();
-        toolUseConfirm.onReject();
-      }
+      respondToEmptyPlanApproval({
+        response: value,
+        planStructureVariant,
+        updateToolPermissionContext: update => setAppState(prev => ({
+          ...prev,
+          toolPermissionContext: update(prev.toolPermissionContext)
+        })),
+        onDone,
+        onReject,
+        rejectToolUse: () => toolUseConfirm.onReject(),
+        allowToolUse: (input, permissionUpdates) => toolUseConfirm.onAllow(input, permissionUpdates)
+      });
     }
     return <PermissionDialog color="planMode" title="Exit plan mode?" workerBadge={workerBadge}>
         <Box flexDirection="column" paddingX={1} marginTop={1}>
@@ -429,17 +402,7 @@ export function ExitPlanModePermissionRequest({
           }, {
             label: 'No',
             value: 'no' as const
-          }]} onChange={handleEmptyPlanResponse} onCancel={() => {
-            logEvent('tengu_plan_exit', {
-              planLengthChars: 0,
-              outcome: 'no' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-              interviewPhaseEnabled: isPlanModeInterviewPhaseEnabled(),
-              planStructureVariant
-            });
-            onDone();
-            onReject();
-            toolUseConfirm.onReject();
-          }} />
+          }]} onChange={handleEmptyPlanResponse} onCancel={() => handleEmptyPlanResponse('no')} />
           </Box>
         </Box>
       </PermissionDialog>;

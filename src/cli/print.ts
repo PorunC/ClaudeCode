@@ -226,9 +226,7 @@ import {
   areMcpConfigsEqual,
   reconnectMcpServerImpl,
 } from 'src/services/mcp/client.js'
-import {
-  getMcpConfigByName,
-} from 'src/services/mcp/config.js'
+import { getMcpConfigByName } from 'src/bootstrap/mcpConfigLookup.js'
 import {
   isMcpServerDisabled,
   setMcpServerEnabled,

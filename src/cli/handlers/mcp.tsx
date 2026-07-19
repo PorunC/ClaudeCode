@@ -14,7 +14,8 @@ import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEve
 import { clearMcpClientConfig, clearServerTokensFromLocalStorage, getMcpClientConfig, readClientSecret, saveMcpClientSecret } from '../../services/mcp/auth.js';
 import { connectToServer, getMcpServerConnectionBatchSize } from '../../services/mcp/client.js';
 import { addMcpConfig, removeMcpConfig } from '../../bootstrap/mcpConfigMutations.js';
-import { getAllMcpConfigs, getMcpConfigByName } from '../../services/mcp/config.js';
+import { getMcpConfigByName } from '../../bootstrap/mcpConfigLookup.js';
+import { getAllMcpConfigs } from '../../services/mcp/config.js';
 import { getMcpConfigsByScope } from '../../bootstrap/mcpConfigScopes.js';
 import type { ConfigScope, ScopedMcpServerConfig } from '../../services/mcp/types.js';
 import { describeMcpConfigFilePath, ensureConfigScope, getScopeLabel } from '../../services/mcp/utils.js';

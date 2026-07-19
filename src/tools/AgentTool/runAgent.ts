@@ -23,7 +23,7 @@ import {
   connectToServer,
   fetchToolsForClient,
 } from '../../services/mcp/client.js'
-import { getMcpConfigByName } from '../../services/mcp/config.js'
+import { getMcpConfigByName } from '../../bootstrap/mcpConfigLookup.js'
 import type {
   MCPServerConnection,
   ScopedMcpServerConfig,

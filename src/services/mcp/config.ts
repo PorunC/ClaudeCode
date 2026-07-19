@@ -21,6 +21,7 @@ import {
   doesEnterpriseMcpConfigExist,
   removeMcpConfig,
 } from '../../bootstrap/mcpConfigMutations.js'
+import { getMcpConfigByName } from '../../bootstrap/mcpConfigLookup.js'
 import { unwrapCcrProxyUrl } from '../../domain/mcp/configIdentity.js'
 import { getMcpServerSignature } from '../../infrastructure/mcp/configIdentity.js'
 import type { PluginError } from '../../types/plugin.js'
@@ -43,6 +44,7 @@ export {
   addMcpConfig,
   doesEnterpriseMcpConfigExist,
   getEnterpriseMcpFilePath,
+  getMcpConfigByName,
   getMcpConfigsByScope,
   getMcpServerSignature,
   isMcpServerDisabled,
@@ -102,40 +104,6 @@ export function dedupClaudeAiMcpServers(
     isManualServerDisabled: isMcpServerDisabled,
     logDebug: logForDebugging,
   })
-}
-
-/**
- * Get an MCP server configuration by name
- * @param name The name of the server
- * @returns The server configuration with scope, or undefined if not found
- */
-export function getMcpConfigByName(name: string): ScopedMcpServerConfig | null {
-  const { servers: enterpriseServers } = getMcpConfigsByScope('enterprise')
-
-  // When MCP is locked to plugin-only, only enterprise servers are reachable
-  // by name. User/project/local servers are blocked — same as getClaudeCodeMcpConfigs().
-  if (isRestrictedToPluginOnly('mcp')) {
-    return enterpriseServers[name] ?? null
-  }
-
-  const { servers: userServers } = getMcpConfigsByScope('user')
-  const { servers: projectServers } = getMcpConfigsByScope('project')
-  const { servers: localServers } = getMcpConfigsByScope('local')
-
-  if (enterpriseServers[name]) {
-    return enterpriseServers[name]
-  }
-  if (localServers[name]) {
-    return localServers[name]
-  }
-  if (projectServers[name]) {
-    return projectServers[name]
-  }
-  if (userServers[name]) {
-    return userServers[name]
-  }
-
-  return null
 }
 
 /**

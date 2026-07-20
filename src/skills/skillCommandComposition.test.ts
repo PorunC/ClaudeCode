@@ -126,7 +126,7 @@ describe('skill command composition', () => {
   test('injects the production runtime at every prompt execution boundary', () => {
     for (const path of [
       '../utils/processUserInput/processSlashCommand.tsx',
-      '../tools/AgentTool/runAgent.ts',
+      '../tools/AgentTool/runAgentCore.ts',
       '../tools/SkillTool/SkillTool.ts',
     ]) {
       const source = readFileSync(new URL(path, import.meta.url), 'utf8')

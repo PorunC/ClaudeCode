@@ -12,6 +12,7 @@ import review from '../commands/review.js'
 import type { Command } from '../commands.js'
 import { configureAgentTeamTools } from '../bootstrap/agentTeamTools.js'
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
+import { collaborationLifecycleHookRuntime } from '../bootstrap/collaborationHookRuntime.js'
 import { spawnTeammate } from '../bootstrap/teammateSpawning.js'
 import { stopTask } from '../bootstrap/taskStopping.js'
 import {
@@ -133,6 +134,7 @@ export async function startMCPServer(
         messages: [],
         readFileState: readFileStateCache,
         toolExecutionMetrics: createToolExecutionMetrics(),
+        collaborationLifecycleHooks: collaborationLifecycleHookRuntime,
         spawnTeammate,
         stopTask,
         setInProgressToolUseIDs: () => {},

@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { createCollaborationLifecycleHookRuntime } from './collaborationLifecycleHooks.js'
+import {
+  createCollaborationExecutionHookRuntime,
+  createCollaborationLifecycleHookRuntime,
+} from './collaborationLifecycleHooks.js'
 
 describe('collaboration lifecycle Hook composition', () => {
   test('preserves every historical facade signature', async () => {
     const facade = await import('../utils/hooks.js')
 
     expect(createCollaborationLifecycleHookRuntime.length).toBe(1)
+    expect(createCollaborationExecutionHookRuntime.length).toBe(1)
     expect(facade.executeTeammateIdleHooks.length).toBe(4)
     expect(facade.executeTaskCreatedHooks.length).toBe(7)
     expect(facade.executeTaskCompletedHooks.length).toBe(7)
@@ -37,12 +41,18 @@ describe('collaboration lifecycle Hook composition', () => {
     expect(bootstrapSource).toContain(
       '/application/hooks/executeCollaborationLifecycleHooks.js',
     )
+    expect(bootstrapSource).toContain(
+      '/application/ports/collaborationLifecycleHooks.js',
+    )
     expect(bootstrapSource).toContain("'./hooksInRepl.js'")
     expect(bootstrapSource).toContain("'./baseHookInput.js'")
     expect(bootstrapSource).toContain('agentHookExecutor')
     expect(bootstrapSource).not.toContain("import('../query.js')")
     expect(bootstrapSource).not.toContain('/hooks/execAgentHook.js')
     expect(bootstrapSource).not.toContain("'../utils/hooks.js'")
+    expect(bootstrapSource).toContain('executeTaskCreated(input)')
+    expect(bootstrapSource).toContain('executeTaskCompleted(input)')
+    expect(bootstrapSource).toContain('executeSubagentStart(input)')
 
     expect(facadeSource).toContain(
       "'../bootstrap/collaborationLifecycleHooks.js'",

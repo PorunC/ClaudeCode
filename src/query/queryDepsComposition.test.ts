@@ -15,6 +15,7 @@ import {
   productionDeps as productionDepsOwner,
 } from '../bootstrap/queryDeps.js'
 import type { ToolLifecycleHookRuntime } from '../application/ports/toolLifecycleHooks.js'
+import { collaborationLifecycleHookRuntime } from '../bootstrap/collaborationHookRuntime.js'
 
 describe('query dependency composition', () => {
   test('preserves the query dependency compatibility facade', () => {
@@ -199,6 +200,12 @@ describe('query dependency composition', () => {
       executePostToolUseFailure: expect.any(Function),
       executePermissionDenied: expect.any(Function),
     })
+  })
+
+  test('installs the collaboration lifecycle adapter in the production runtime', () => {
+    expect(productionDeps().collaborationLifecycleHooks).toBe(
+      collaborationLifecycleHookRuntime,
+    )
   })
 
   test('resolves deprecated tool aliases in the production runtime', () => {

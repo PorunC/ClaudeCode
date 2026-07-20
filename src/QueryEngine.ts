@@ -425,15 +425,17 @@ export class QueryEngine {
     // Handle orphaned permission (only once per engine lifetime)
     if (orphanedPermission && !this.hasHandledOrphanedPermission) {
       this.hasHandledOrphanedPermission = true
-      const toolLifecycleHooks =
-        this.config.deps?.toolLifecycleHooks ??
-        loadProductionQueryDeps().toolLifecycleHooks
+      const queryDeps = this.config.deps ?? loadProductionQueryDeps()
       for await (const message of handleOrphanedPermission(
         orphanedPermission,
         tools,
         this.mutableMessages,
-        processUserInputContext,
-        toolLifecycleHooks,
+        {
+          ...processUserInputContext,
+          collaborationLifecycleHooks:
+            queryDeps.collaborationLifecycleHooks,
+        },
+        queryDeps.toolLifecycleHooks,
       )) {
         yield message
       }

@@ -35,8 +35,10 @@ test('injects tool lifecycle hooks through every tool execution path', () => {
   expect(orchestrationSource).toContain('hookRuntime: ToolExecutionHookRuntime')
   expect(executionSource).toContain('hookRuntime.executePermissionDenied({')
   expect(helperSource).toContain('hookRuntime: ToolExecutionHookRuntime')
-  expect(engineSource).toContain('this.config.deps?.toolLifecycleHooks')
-  expect(engineSource).toContain('loadProductionQueryDeps().toolLifecycleHooks')
+  expect(engineSource).toContain(
+    'const queryDeps = this.config.deps ?? loadProductionQueryDeps()',
+  )
+  expect(engineSource).toContain('queryDeps.toolLifecycleHooks')
 })
 
 test('keeps concrete Hook ownership out of tool infrastructure', () => {

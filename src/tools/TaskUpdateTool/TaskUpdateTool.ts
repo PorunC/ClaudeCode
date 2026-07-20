@@ -4,7 +4,6 @@ import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/gr
 import { buildTool, type ToolDef } from '../../Tool.js'
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js'
 import { getTaskCompletedHookMessage } from '../../domain/hooks/blockingFeedback.js'
-import { executeTaskCompletedHooks } from '../../utils/hooks.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import {
   blockTask,
@@ -230,17 +229,17 @@ export const TaskUpdateTool = buildTool({
         if (status === 'completed') {
           const blockingErrors: string[] = []
 
-          const generator = executeTaskCompletedHooks(
-            taskId,
-            existingTask.subject,
-            existingTask.description,
-            getAgentName(),
-            getTeamName(),
-            undefined,
-            context?.abortController?.signal,
-            undefined,
-            context,
-          )
+          const generator =
+            context.collaborationLifecycleHooks!.executeTaskCompleted({
+              taskId,
+              taskSubject: existingTask.subject,
+              taskDescription: existingTask.description,
+              teammateName: getAgentName(),
+              teamName: getTeamName(),
+              permissionMode: undefined,
+              signal: context?.abortController?.signal,
+              toolUseContext: context,
+            })
 
           for await (const result of generator) {
             if (result.blockingError) {

@@ -1,7 +1,6 @@
 import { z } from 'zod/v4'
 import { buildTool, type ToolDef } from '../../Tool.js'
 import { getTaskCreatedHookMessage } from '../../domain/hooks/blockingFeedback.js'
-import { executeTaskCreatedHooks } from '../../utils/hooks.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import {
   createTask,
@@ -88,17 +87,16 @@ export const TaskCreateTool = buildTool({
     })
 
     const blockingErrors: string[] = []
-    const generator = executeTaskCreatedHooks(
+    const generator = context.collaborationLifecycleHooks!.executeTaskCreated({
       taskId,
-      subject,
-      description,
-      getAgentName(),
-      getTeamName(),
-      undefined,
-      context?.abortController?.signal,
-      undefined,
-      context,
-    )
+      taskSubject: subject,
+      taskDescription: description,
+      teammateName: getAgentName(),
+      teamName: getTeamName(),
+      permissionMode: undefined,
+      signal: context?.abortController?.signal,
+      toolUseContext: context,
+    })
     for await (const result of generator) {
       if (result.blockingError) {
         blockingErrors.push(getTaskCreatedHookMessage(result.blockingError))

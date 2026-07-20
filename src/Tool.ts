@@ -9,9 +9,10 @@ import type {
 } from '@modelcontextprotocol/sdk/types.js'
 import type { UUID } from 'crypto'
 import type { z } from 'zod/v4'
+import type { CollaborationLifecycleHookRuntime } from './application/ports/collaborationLifecycleHooks.js'
 import type { SpawnTeammate } from './application/ports/teammateSpawn.js'
-import type { StopTask } from './application/ports/taskStopping.js'
 import type { RequestIt2Setup } from './application/ports/teammateSetup.js'
+import type { StopTask } from './application/ports/taskStopping.js'
 import type { Command } from './commands.js'
 import type { ToolExecutionMetrics } from './application/ports/toolExecutionMetrics.js'
 import type { McpElicitationHookRuntime } from './application/ports/queryDeps.js'
@@ -213,6 +214,8 @@ export type ToolUseContext = {
     ElicitRequestParams,
     ElicitResult
   >
+  /** Collaboration Hook runtime installed by query or entrypoint composition. */
+  collaborationLifecycleHooks?: CollaborationLifecycleHookRuntime<ToolUseContext>
   setToolJSX?: SetToolJSXFn
   requestIt2Setup?: RequestIt2Setup
   spawnTeammate: SpawnTeammate<ToolUseContext>

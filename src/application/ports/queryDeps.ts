@@ -1,3 +1,4 @@
+import type { CollaborationLifecycleHookRuntime } from './collaborationLifecycleHooks.js'
 import type { FallbackToolResolver } from './toolFallback.js'
 import type { ToolLifecycleHookRuntime } from './toolLifecycleHooks.js'
 
@@ -140,6 +141,7 @@ export type QueryDeps<ToolType = any> = {
   autocompact: AutoCompactCall
   handleStopHooks: StopHookCall
   toolLifecycleHooks: ToolLifecycleHookRuntime<any, any, any>
+  collaborationLifecycleHooks: CollaborationLifecycleHookRuntime<any, any>
   mcpElicitationHooks: McpElicitationHookRuntime<any, any>
   resolveFallbackTool: FallbackToolResolver<ToolType>
   uuid: () => string

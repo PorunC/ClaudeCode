@@ -84,7 +84,7 @@ describe('agent skill selection', () => {
 
   test('keeps Agent runtime independent from static command composition', () => {
     const runAgentSource = readFileSync(
-      new URL('../../tools/AgentTool/runAgent.ts', import.meta.url),
+      new URL('../../tools/AgentTool/runAgentCore.ts', import.meta.url),
       'utf8',
     )
     const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(

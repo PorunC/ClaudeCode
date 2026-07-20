@@ -299,6 +299,7 @@ async function* queryLoop(
     toolUseContext: {
       ...params.toolUseContext,
       mcpElicitationHooks: deps.mcpElicitationHooks,
+      collaborationLifecycleHooks: deps.collaborationLifecycleHooks,
     },
     maxOutputTokensOverride: params.maxOutputTokensOverride,
   })

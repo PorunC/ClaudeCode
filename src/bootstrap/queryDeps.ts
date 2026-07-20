@@ -18,6 +18,7 @@ import {
   getMcpInstructionsDeltaAttachment,
 } from '../utils/attachments.js'
 import { runForkedAgent } from '../utils/forkedAgent.js'
+import { collaborationLifecycleHookRuntime } from './collaborationHookRuntime.js'
 import type {
   AutoCompactCall,
   QueryDeps,
@@ -165,6 +166,7 @@ export function productionDeps(): QueryDeps<Tool> {
     autocompact: productionAutoCompact,
     handleStopHooks: productionStopHookHandler,
     toolLifecycleHooks: productionToolLifecycleHooks,
+    collaborationLifecycleHooks: collaborationLifecycleHookRuntime,
     mcpElicitationHooks: mcpElicitationHookRuntime,
     resolveFallbackTool: toolName =>
       findToolByName(getAllBaseTools(), toolName),

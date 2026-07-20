@@ -10,8 +10,8 @@ import type { McpElicitationHookRuntime } from '../../application/ports/queryDep
 import {
   executeElicitationHooks,
   executeElicitationResultHooks,
-  executeNotificationHooks,
-} from '../../utils/hooks.js'
+} from '../../bootstrap/elicitationHooks.js'
+import { executeNotificationHooks } from '../../utils/hooks.js'
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import {

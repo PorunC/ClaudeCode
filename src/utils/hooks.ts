@@ -28,7 +28,16 @@ import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.j
 export { getSessionEndHookTimeoutMs }
 import { executeConfigChangeHooks } from '../bootstrap/configChangeHooks.js'
 export { executeConfigChangeHooks }
-import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
+import {
+  executeElicitationHooks,
+  executeElicitationResultHooks,
+} from '../bootstrap/elicitationHooks.js'
+export { executeElicitationHooks, executeElicitationResultHooks }
+export type {
+  ElicitationHookResult,
+  ElicitationResponse,
+  ElicitationResultHookResult,
+} from '../bootstrap/elicitationHooks.js'
 import {
   executeCwdChangedHooks,
   executeFileChangedHooks,
@@ -97,12 +106,9 @@ import type {
   TaskCompletedHookInput,
   UserPromptSubmitHookInput,
   PermissionRequestHookInput,
-  ElicitationHookInput,
-  ElicitationResultHookInput,
   PermissionUpdate,
   ExitReason,
 } from 'src/entrypoints/agentSdkTypes.js'
-import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
 import { logForDebugging } from './debug.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
@@ -126,9 +132,6 @@ const agentHookExecutor = createProductionAgentHookExecutor(
   loadAgentHookQuery,
   loadAgentHookExecutor,
 )
-
-/** Re-export ElicitResult from MCP SDK as ElicitationResponse for backward compat. */
-export type ElicitationResponse = ElicitResult
 
 /**
  * Lightweight existence check for hooks on a given event. Mirrors the sources
@@ -1087,123 +1090,4 @@ export async function* executePermissionRequestHooks<ToolInput>(
     requestPrompt,
     toolInputSummary,
   })
-}
-
-/** Result of an elicitation hook execution (non-REPL path). */
-export type ElicitationHookResult = {
-  elicitationResponse?: ElicitationResponse
-  blockingError?: HookBlockingError
-}
-
-/** Result of an elicitation-result hook execution (non-REPL path). */
-export type ElicitationResultHookResult = {
-  elicitationResultResponse?: ElicitationResponse
-  blockingError?: HookBlockingError
-}
-
-export async function executeElicitationHooks({
-  serverName,
-  message,
-  requestedSchema,
-  permissionMode,
-  signal,
-  timeoutMs = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  mode,
-  url,
-  elicitationId,
-}: {
-  serverName: string
-  message: string
-  requestedSchema?: Record<string, unknown>
-  permissionMode?: string
-  signal?: AbortSignal
-  timeoutMs?: number
-  mode?: 'form' | 'url'
-  url?: string
-  elicitationId?: string
-}): Promise<ElicitationHookResult> {
-  const hookInput: ElicitationHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'Elicitation',
-    mcp_server_name: serverName,
-    message,
-    mode,
-    url,
-    elicitation_id: elicitationId,
-    requested_schema: requestedSchema,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    hookInput,
-    matchQuery: serverName,
-    signal,
-    timeoutMs,
-  })
-
-  let elicitationResponse: ElicitationResponse | undefined
-  let blockingError: HookBlockingError | undefined
-
-  for (const result of results) {
-    const parsed = parseElicitationHookOutput(result, 'Elicitation')
-    if (parsed.blockingError) {
-      blockingError = parsed.blockingError
-    }
-    if (parsed.response) {
-      elicitationResponse = parsed.response
-    }
-  }
-
-  return { elicitationResponse, blockingError }
-}
-
-export async function executeElicitationResultHooks({
-  serverName,
-  action,
-  content,
-  permissionMode,
-  signal,
-  timeoutMs = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  mode,
-  elicitationId,
-}: {
-  serverName: string
-  action: 'accept' | 'decline' | 'cancel'
-  content?: Record<string, unknown>
-  permissionMode?: string
-  signal?: AbortSignal
-  timeoutMs?: number
-  mode?: 'form' | 'url'
-  elicitationId?: string
-}): Promise<ElicitationResultHookResult> {
-  const hookInput: ElicitationResultHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'ElicitationResult',
-    mcp_server_name: serverName,
-    elicitation_id: elicitationId,
-    mode,
-    action,
-    content,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    hookInput,
-    matchQuery: serverName,
-    signal,
-    timeoutMs,
-  })
-
-  let elicitationResultResponse: ElicitationResponse | undefined
-  let blockingError: HookBlockingError | undefined
-
-  for (const result of results) {
-    const parsed = parseElicitationHookOutput(result, 'ElicitationResult')
-    if (parsed.blockingError) {
-      blockingError = parsed.blockingError
-    }
-    if (parsed.response) {
-      elicitationResultResponse = parsed.response
-    }
-  }
-
-  return { elicitationResultResponse, blockingError }
 }

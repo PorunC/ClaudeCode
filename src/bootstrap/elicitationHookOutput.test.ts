@@ -47,7 +47,12 @@ test('elicitation output composition preserves protocol and boundaries', async (
     ),
   ).toEqual({})
 
-  const [applicationSource, bootstrapSource, hooksSource] = await Promise.all([
+  const [
+    applicationSource,
+    bootstrapSource,
+    executionBootstrapSource,
+    hooksSource,
+  ] = await Promise.all([
     Bun.file(
       new URL(
         '../application/hooks/parseElicitationHookOutput.ts',
@@ -55,6 +60,7 @@ test('elicitation output composition preserves protocol and boundaries', async (
       ),
     ).text(),
     Bun.file(new URL('./elicitationHookOutput.ts', import.meta.url)).text(),
+    Bun.file(new URL('./elicitationHooks.ts', import.meta.url)).text(),
     Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
   ])
 
@@ -68,9 +74,14 @@ test('elicitation output composition preserves protocol and boundaries', async (
   expect(bootstrapSource).toContain('/application/hooks/parseElicitationHookOutput.js')
   expect(bootstrapSource).toContain("from '../types/hooks.js'")
   expect(bootstrapSource).toContain('JSON.parse(json)')
-  expect(hooksSource).toContain("from '../bootstrap/elicitationHookOutput.js'")
+  expect(executionBootstrapSource).toContain(
+    "from './elicitationHookOutput.js'",
+  )
+  expect(hooksSource).not.toContain(
+    "from '../bootstrap/elicitationHookOutput.js'",
+  )
   expect(hooksSource).not.toContain('function parseElicitationHookOutput(')
   expect(hooksSource).not.toContain('hookJSONOutputSchema')
   expect(hooksSource).not.toContain('JSON.parse(')
-  expect(hooksSource.match(/parseElicitationHookOutput\(/g)).toHaveLength(2)
+  expect(hooksSource).not.toContain('parseElicitationHookOutput(')
 })

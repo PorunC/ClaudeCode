@@ -9,6 +9,8 @@ type SessionMetadataEntry = Extract<
   {
     type:
       | 'custom-title'
+      | 'ai-title'
+      | 'task-summary'
       | 'tag'
       | 'agent-name'
       | 'agent-color'
@@ -44,6 +46,14 @@ export type SessionMetadataPersistenceDependencies =
 type CustomTitleDependencies = SessionMetadataStorageDependencies &
   Pick<SessionMetadataTelemetryDependencies, 'trackSessionRenamed'>
 
+type AppendOnlyMetadataDependencies = Pick<
+  SessionMetadataStorageDependencies,
+  'getTranscriptPath' | 'appendEntry'
+>
+
+type TaskSummaryDependencies = AppendOnlyMetadataDependencies &
+  Pick<SessionMetadataRuntimeDependencies, 'now'>
+
 type TagDependencies = SessionMetadataStorageDependencies &
   Pick<SessionMetadataTelemetryDependencies, 'trackSessionTagged'>
 
@@ -66,6 +76,16 @@ type SessionMetadataTarget = {
 type CustomTitleInput = SessionMetadataTarget & {
   customTitle: string
   source: SessionMetadataSource
+}
+
+type AiGeneratedTitleInput = {
+  sessionId: UUID
+  aiTitle: string
+}
+
+type TaskSummaryInput = {
+  sessionId: UUID
+  summary: string
 }
 
 type TagInput = SessionMetadataTarget & {
@@ -110,6 +130,31 @@ export function persistCustomTitle(
     })
   }
   dependencies.trackSessionRenamed(input.source)
+}
+
+export function persistAiGeneratedTitle(
+  dependencies: AppendOnlyMetadataDependencies,
+  input: AiGeneratedTitleInput,
+): void {
+  const fullPath = dependencies.getTranscriptPath(input.sessionId)
+  dependencies.appendEntry(fullPath, {
+    type: 'ai-title',
+    aiTitle: input.aiTitle,
+    sessionId: input.sessionId,
+  })
+}
+
+export function persistTaskSummary(
+  dependencies: TaskSummaryDependencies,
+  input: TaskSummaryInput,
+): void {
+  const fullPath = dependencies.getTranscriptPath(input.sessionId)
+  dependencies.appendEntry(fullPath, {
+    type: 'task-summary',
+    summary: input.summary,
+    sessionId: input.sessionId,
+    timestamp: dependencies.now(),
+  })
 }
 
 export function persistTag(

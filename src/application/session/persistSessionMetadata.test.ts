@@ -3,9 +3,11 @@ import type { UUID } from 'crypto'
 import {
   persistAgentColor,
   persistAgentName,
+  persistAiGeneratedTitle,
   persistCustomTitle,
   persistPrLink,
   persistTag,
+  persistTaskSummary,
   type SessionMetadataPersistenceDependencies,
 } from './persistSessionMetadata.js'
 
@@ -70,6 +72,50 @@ describe('session metadata persistence application flow', () => {
       ['current'],
       ['cache', { customTitle: 'New title' }],
       ['renamed', 'auto'],
+    ])
+  })
+
+  test('persists an AI-generated title without cache or telemetry', () => {
+    const events: unknown[] = []
+    persistAiGeneratedTitle(createDependencies(events), {
+      sessionId: currentSessionId,
+      aiTitle: 'Generated title',
+    })
+
+    expect(events).toEqual([
+      ['path', currentSessionId],
+      [
+        'append',
+        `/sessions/${currentSessionId}.jsonl`,
+        {
+          type: 'ai-title',
+          aiTitle: 'Generated title',
+          sessionId: currentSessionId,
+        },
+      ],
+    ])
+  })
+
+  test('timestamps and persists a task summary without other side effects', () => {
+    const events: unknown[] = []
+    persistTaskSummary(createDependencies(events), {
+      sessionId: otherSessionId,
+      summary: 'Reviewing metadata ownership',
+    })
+
+    expect(events).toEqual([
+      ['path', otherSessionId],
+      ['now'],
+      [
+        'append',
+        `/sessions/${otherSessionId}.jsonl`,
+        {
+          type: 'task-summary',
+          summary: 'Reviewing metadata ownership',
+          sessionId: otherSessionId,
+          timestamp: '2026-01-01T00:00:00.000Z',
+        },
+      ],
     ])
   })
 

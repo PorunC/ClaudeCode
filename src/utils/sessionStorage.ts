@@ -34,9 +34,11 @@ import {
 import {
   persistAgentColor,
   persistAgentName,
+  persistAiGeneratedTitle,
   persistCustomTitle,
   persistPrLink,
   persistTag,
+  persistTaskSummary,
   type SessionMetadataPersistenceDependencies,
 } from '../application/session/persistSessionMetadata.js'
 import {
@@ -2442,15 +2444,10 @@ export async function saveCustomTitle(
  * where the AI title lands after a mid-flight user rename.
  */
 export function saveAiGeneratedTitle(sessionId: UUID, aiTitle: string): void {
-  appendTranscriptEntrySync(
-    syncTranscriptFileDependencies,
-    getTranscriptPathForSession(sessionId),
-    {
-      type: 'ai-title',
-      aiTitle,
-      sessionId,
-    },
-  )
+  persistAiGeneratedTitle(sessionMetadataPersistenceDependencies, {
+    sessionId,
+    aiTitle,
+  })
 }
 
 /**
@@ -2460,16 +2457,10 @@ export function saveAiGeneratedTitle(sessionId: UUID, aiTitle: string): void {
  * recent one from the tail.
  */
 export function saveTaskSummary(sessionId: UUID, summary: string): void {
-  appendTranscriptEntrySync(
-    syncTranscriptFileDependencies,
-    getTranscriptPathForSession(sessionId),
-    {
-      type: 'task-summary',
-      summary,
-      sessionId,
-      timestamp: new Date().toISOString(),
-    },
-  )
+  persistTaskSummary(sessionMetadataPersistenceDependencies, {
+    sessionId,
+    summary,
+  })
 }
 
 export async function saveTag(sessionId: UUID, tag: string, fullPath?: string) {

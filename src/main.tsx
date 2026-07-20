@@ -42,7 +42,7 @@ import { loadRemoteManagedSettings, refreshRemoteManagedSettings } from './boots
 import { createTeleportPrerequisiteCheck } from './bootstrap/teleportPrerequisites.js';
 import type { ToolInputJSONSchema } from './Tool.js';
 import { createSyntheticOutputTool, isSyntheticOutputToolEnabled } from './tools/SyntheticOutputTool/SyntheticOutputTool.js';
-import { getTools } from './tools.js';
+import { configureAgentTeamToolProvider, getTools } from './tools.js';
 import { canUserConfigureAdvisor, getInitialAdvisorSetting, isAdvisorEnabled, isValidAdvisorModel, modelSupportsAdvisor } from './utils/advisor.js';
 import { isAgentSwarmsEnabled } from './utils/agentSwarmsEnabled.js';
 import { count, uniq } from './utils/array.js';
@@ -524,6 +524,10 @@ const _pendingSSH: PendingSSH | undefined = feature('SSH_REMOTE') ? {
 } : undefined;
 export async function main() {
   profileCheckpoint('main_function_start');
+  configureAgentTeamToolProvider(() => [
+    require('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool,
+    require('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool,
+  ]);
   configureTeleportMessageDeserializer(deserializeMessages);
   configureSessionEndHookRuntime(() => import('./utils/hooks.js'));
   configureInstructionsLoadedHookRuntime(() => import('./utils/hooks.js'));

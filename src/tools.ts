@@ -67,12 +67,25 @@ import { TungstenTool } from './tools/TungstenTool/TungstenTool.js'
 const getSkillTool = () =>
   require('./tools/SkillTool/SkillTool.js')
     .SkillTool as typeof import('./tools/SkillTool/SkillTool.js').SkillTool
-const getTeamCreateTool = () =>
+export type AgentTeamToolProvider = () => readonly [Tool, Tool]
+
+const compatibilityAgentTeamToolProvider: AgentTeamToolProvider = () => [
   require('./tools/TeamCreateTool/TeamCreateTool.js')
-    .TeamCreateTool as typeof import('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool
-const getTeamDeleteTool = () =>
+    .TeamCreateTool as typeof import('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool,
   require('./tools/TeamDeleteTool/TeamDeleteTool.js')
-    .TeamDeleteTool as typeof import('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool
+    .TeamDeleteTool as typeof import('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool,
+]
+
+let provideAgentTeamTools: AgentTeamToolProvider =
+  compatibilityAgentTeamToolProvider
+
+/** Compose the paired agent-team tools without changing their registry order. */
+export function configureAgentTeamToolProvider(
+  provider: AgentTeamToolProvider,
+): void {
+  provideAgentTeamTools = provider
+}
+
 const getSendMessageTool = () =>
   require('./tools/SendMessageTool/SendMessageTool.js')
     .SendMessageTool as typeof import('./tools/SendMessageTool/SendMessageTool.js').SendMessageTool
@@ -232,9 +245,7 @@ export function getAllBaseTools(): Tools {
     ...(isWorktreeModeEnabled() ? [EnterWorktreeTool, ExitWorktreeTool] : []),
     getSendMessageTool(),
     ...(ListPeersTool ? [ListPeersTool] : []),
-    ...(isAgentSwarmsEnabled()
-      ? [getTeamCreateTool(), getTeamDeleteTool()]
-      : []),
+    ...(isAgentSwarmsEnabled() ? provideAgentTeamTools() : []),
     ...(VerifyPlanExecutionTool ? [VerifyPlanExecutionTool] : []),
     ...(process.env.USER_TYPE === 'ant' && REPLTool ? [REPLTool] : []),
     ...(WorkflowTool ? [WorkflowTool] : []),

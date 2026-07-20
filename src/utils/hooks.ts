@@ -53,6 +53,8 @@ import {
   hasInstructionsLoadedHook,
 } from '../bootstrap/instructionsLoadedHooks.js'
 export { executeInstructionsLoadedHooks, hasInstructionsLoadedHook }
+import { executeNotificationHooks } from '../bootstrap/notificationHooks.js'
+export { executeNotificationHooks }
 import {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
@@ -87,7 +89,6 @@ import type { PromptRequest, PromptResponse } from '../types/hooks.js'
 import type {
   HookEvent,
   HookInput,
-  NotificationHookInput,
   PostToolUseHookInput,
   PostToolUseFailureHookInput,
   PermissionDeniedHookInput,
@@ -459,36 +460,6 @@ export async function* executePermissionDeniedHooks<ToolInput>(
     signal,
     timeoutMs,
     toolUseContext,
-  })
-}
-
-/**
- * Execute notification hooks if configured
- * @param notificationData The notification data to pass to hooks
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Promise that resolves when all hooks complete
- */
-export async function executeNotificationHooks(
-  notificationData: {
-    message: string
-    title?: string
-    notificationType: string
-  },
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<void> {
-  const { message, title, notificationType } = notificationData
-  const hookInput: NotificationHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'Notification',
-    message,
-    title,
-    notification_type: notificationType,
-  }
-
-  await executeHooksOutsideREPL({
-    hookInput,
-    timeoutMs,
-    matchQuery: notificationType,
   })
 }
 

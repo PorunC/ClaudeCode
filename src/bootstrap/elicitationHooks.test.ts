@@ -59,6 +59,5 @@ test('Elicitation Hook facade preserves signatures and composition boundaries', 
   expect(facadeSource).not.toContain('ElicitationResultHookInput')
 
   expect(handlerSource).toContain('../../bootstrap/elicitationHooks.js')
-  expect(handlerSource).toContain('{ executeNotificationHooks }')
-  expect(handlerSource).toContain('../../utils/hooks.js')
+  expect(handlerSource).not.toContain('../../utils/hooks.js')
 })

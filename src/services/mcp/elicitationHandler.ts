@@ -11,7 +11,7 @@ import {
   executeElicitationHooks,
   executeElicitationResultHooks,
 } from '../../bootstrap/elicitationHooks.js'
-import { executeNotificationHooks } from '../../utils/hooks.js'
+import { executeNotificationHooks } from '../../bootstrap/notificationHooks.js'
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import {

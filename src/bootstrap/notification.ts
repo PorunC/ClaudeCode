@@ -9,7 +9,7 @@ import { generateKittyNotificationId } from '../infrastructure/notifications/kit
 import { recordNotificationMethodUsed } from '../infrastructure/notifications/notificationAnalytics.js'
 import { getGlobalConfig } from '../utils/config.js'
 import { env } from '../utils/env.js'
-import { executeNotificationHooks } from '../utils/hooks.js'
+import { executeNotificationHooks } from './notificationHooks.js'
 
 const dependencies: SendNotificationDependencies = {
   getPreferredChannel: () => getGlobalConfig().preferredNotifChannel,

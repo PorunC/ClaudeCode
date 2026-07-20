@@ -753,6 +753,7 @@ const PERMISSIONS_FACADE_EXPORT_OWNERS = new Map([
     'getRuleByContentsForToolName',
     'bootstrap/permissionRuleSelection.ts',
   ],
+  ['hasPermissionsToUseTool', 'bootstrap/permissionRequestHooks.ts'],
 ])
 const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['addMcpConfig', 'bootstrap/mcpConfigMutations.ts'],

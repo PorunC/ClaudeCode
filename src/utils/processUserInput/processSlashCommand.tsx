@@ -40,7 +40,7 @@ import { isCompactBoundaryMessage, isSystemLocalCommandMessage } from '../../dom
 import { parseToolList } from '../../domain/permissions/toolList.js';
 import { createSyntheticUserCaveatMessage, createUserInterruptionMessage, prepareUserContent } from '../../infrastructure/messages/userInputMessages.js';
 import type { ModelAlias } from '../model/aliases.js';
-import { hasPermissionsToUseTool } from '../permissions/permissions.js';
+import { hasPermissionsToUseTool } from 'src/bootstrap/permissionRequestHooks.js';
 import { isOfficialMarketplaceName, parsePluginIdentifier } from '../plugins/pluginIdentifier.js';
 import { isRestrictedToPluginOnly, isSourceAdminTrusted } from '../settings/pluginOnlyPolicy.js';
 import { parseSlashCommand } from '../slashCommandParsing.js';

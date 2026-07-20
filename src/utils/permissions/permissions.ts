@@ -1,5 +1,6 @@
 import { feature } from 'bun:bundle'
 import { APIUserAbortError } from '@anthropic-ai/sdk'
+import type { HeadlessPermissionRequestRuntimeLoader } from '../../application/ports/headlessPermissionRequest.js'
 import { getPermissionRules } from '../../domain/permissions/ruleSelection.js'
 import { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
 export { createPermissionRequestMessage } from '../../bootstrap/permissionRequestMessage.js'
@@ -40,7 +41,6 @@ import type {
 import {
   applyPermissionUpdate,
   applyPermissionUpdates,
-  persistPermissionUpdates,
 } from './PermissionUpdate.js'
 import type {
   PermissionUpdate,
@@ -87,7 +87,6 @@ import {
   setClassifierChecking,
 } from '../classifierApprovals.js'
 import { isInProtectedNamespace } from '../envUtils.js'
-import { executePermissionRequestHooks } from '../hooks.js'
 import { calculateCostFromTokens } from '../modelCost.js'
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { jsonStringify } from '../slowOperations.js'
@@ -275,6 +274,10 @@ export function getRuleByContentsForTool(
  * hook provided a decision (caller should proceed to auto-deny).
  */
 async function runPermissionRequestHooksForHeadlessAgent(
+  loadRuntime: HeadlessPermissionRequestRuntimeLoader<
+    ToolUseContext,
+    PermissionUpdate
+  >,
   tool: Tool,
   input: { [key: string]: unknown },
   toolUseID: string,
@@ -283,59 +286,18 @@ async function runPermissionRequestHooksForHeadlessAgent(
   suggestions: PermissionUpdate[] | undefined,
 ): Promise<PermissionDecision | null> {
   try {
-    for await (const hookResult of executePermissionRequestHooks(
-      tool.name,
-      toolUseID,
-      input,
-      context,
-      permissionMode,
-      suggestions,
-      context.abortController.signal,
-    )) {
-      if (!hookResult.permissionRequestResult) {
-        continue
-      }
-      const decision = hookResult.permissionRequestResult
-      if (decision.behavior === 'allow') {
-        const finalInput = decision.updatedInput ?? input
-        // Persist permission updates if provided
-        if (decision.updatedPermissions?.length) {
-          persistPermissionUpdates(decision.updatedPermissions)
-          context.setAppState(prev => ({
-            ...prev,
-            toolPermissionContext: applyPermissionUpdates(
-              prev.toolPermissionContext,
-              decision.updatedPermissions!,
-            ),
-          }))
-        }
-        return {
-          behavior: 'allow',
-          updatedInput: finalInput,
-          decisionReason: {
-            type: 'hook',
-            hookName: 'PermissionRequest',
-          },
-        }
-      }
-      if (decision.behavior === 'deny') {
-        if (decision.interrupt) {
-          logForDebugging(
-            `Hook interrupt: tool=${tool.name} hookMessage=${decision.message}`,
-          )
-          context.abortController.abort()
-        }
-        return {
-          behavior: 'deny',
-          message: decision.message || 'Permission denied by hook',
-          decisionReason: {
-            type: 'hook',
-            hookName: 'PermissionRequest',
-            reason: decision.message,
-          },
-        }
-      }
-    }
+    const runtime = await loadRuntime()
+    return (
+      (await runtime.resolvePermissionRequest({
+        toolName: tool.name,
+        toolUseID,
+        input,
+        toolUseContext: context,
+        permissionMode,
+        suggestions,
+        signal: context.abortController.signal,
+      })) ?? null
+    )
   } catch (error) {
     // If hooks fail, fall through to auto-deny rather than crashing
     logError(
@@ -347,15 +309,42 @@ async function runPermissionRequestHooksForHeadlessAgent(
   return null
 }
 
-export const hasPermissionsToUseTool: CanUseToolFn = async (
-  tool,
-  input,
-  context,
-  assistantMessage,
-  toolUseID,
-): Promise<PermissionDecision> => {
-  const result = await hasPermissionsToUseToolInner(tool, input, context)
+export function createHasPermissionsToUseTool(
+  loadHeadlessPermissionRequestRuntime: HeadlessPermissionRequestRuntimeLoader<
+    ToolUseContext,
+    PermissionUpdate
+  >,
+): CanUseToolFn {
+  return function hasPermissionsToUseTool(
+    tool,
+    input,
+    context,
+    assistantMessage,
+    toolUseID,
+  ): Promise<PermissionDecision> {
+    return hasPermissionsToUseToolWithRuntime(
+      loadHeadlessPermissionRequestRuntime,
+      tool,
+      input,
+      context,
+      assistantMessage,
+      toolUseID,
+    )
+  }
+}
 
+async function hasPermissionsToUseToolWithRuntime(
+  loadHeadlessPermissionRequestRuntime: HeadlessPermissionRequestRuntimeLoader<
+    ToolUseContext,
+    PermissionUpdate
+  >,
+  tool: Tool,
+  input: Record<string, unknown>,
+  context: ToolUseContext,
+  assistantMessage: AssistantMessage,
+  toolUseID: string,
+): Promise<PermissionDecision> {
+  const result = await hasPermissionsToUseToolInner(tool, input, context)
 
   // Reset consecutive denials on any allowed tool use in auto mode.
   // This ensures that a successful tool use (even one auto-allowed by rules)
@@ -808,6 +797,7 @@ export const hasPermissionsToUseTool: CanUseToolFn = async (
     // Only auto-deny if no hook provides a decision.
     if (appState.toolPermissionContext.shouldAvoidPermissionPrompts) {
       const hookDecision = await runPermissionRequestHooksForHeadlessAgent(
+        loadHeadlessPermissionRequestRuntime,
         tool,
         input,
         toolUseID,
@@ -831,6 +821,15 @@ export const hasPermissionsToUseTool: CanUseToolFn = async (
 
   return result
 }
+
+export const hasPermissionsToUseTool = createHasPermissionsToUseTool(
+  async () => {
+    const { headlessPermissionRequestHookRuntime } = await import(
+      '../../bootstrap/permissionRequestHooks.js'
+    )
+    return headlessPermissionRequestHookRuntime
+  },
+)
 
 /**
  * Persist denial tracking state. For async subagents with localDenialTracking,

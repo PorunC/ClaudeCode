@@ -1,5 +1,21 @@
 import { expect, test } from 'bun:test'
-import { permissionRequestHookRuntime } from './permissionRequestHooks.js'
+import {
+  hasPermissionsToUseTool,
+  headlessPermissionRequestHookRuntime,
+  permissionRequestHookRuntime,
+} from './permissionRequestHooks.js'
+
+const permissionCheckerConsumers = [
+  '../cli/print.ts',
+  '../cli/structuredIO.ts',
+  '../entrypoints/mcp.ts',
+  '../hooks/toolPermission/handlers/interactiveHandler.ts',
+  '../hooks/useCanUseTool.tsx',
+  '../utils/hooks/execAgentHook.ts',
+  '../utils/processUserInput/processSlashCommand.tsx',
+  '../utils/promptShellExecution.ts',
+  '../utils/swarm/inProcessRunner.ts',
+] as const
 
 test('interactive PermissionRequest Hook runtime preserves its layer boundaries', async () => {
   expect(permissionRequestHookRuntime.executePermissionRequestHooks.length).toBe(
@@ -88,4 +104,70 @@ test('interactive PermissionRequest Hook runtime preserves its layer boundaries'
   expect(dialogLaunchersSource).toContain(
     'PermissionRequestHookRuntimeProvider',
   )
+})
+
+test('headless permission checking is composed by the PermissionRequest owner', async () => {
+  const compatibility = await import('../utils/permissions/permissions.js')
+  expect(
+    headlessPermissionRequestHookRuntime.resolvePermissionRequest.length,
+  ).toBe(1)
+  expect(Object.isFrozen(headlessPermissionRequestHookRuntime)).toBe(true)
+  expect(hasPermissionsToUseTool.length).toBe(5)
+  expect(compatibility.hasPermissionsToUseTool.length).toBe(5)
+  expect(compatibility.createHasPermissionsToUseTool.length).toBe(1)
+
+  const [coreSource, resolverSource, bootstrapSource, ...consumerSources] =
+    await Promise.all([
+      Bun.file(
+        new URL('../utils/permissions/permissions.ts', import.meta.url),
+      ).text(),
+      Bun.file(
+        new URL(
+          '../application/permissions/resolveHeadlessPermissionRequest.ts',
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(new URL('./permissionRequestHooks.ts', import.meta.url)).text(),
+      ...permissionCheckerConsumers.map(path =>
+        Bun.file(new URL(path, import.meta.url)).text(),
+      ),
+    ])
+
+  const coreImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+    coreSource,
+  )
+  expect(
+    coreImports.some(imported => imported.path === '../hooks.js'),
+  ).toBe(false)
+  expect(coreSource).toContain('loadHeadlessPermissionRequestRuntime')
+  expect(coreSource).toContain(
+    "'../../bootstrap/permissionRequestHooks.js'",
+  )
+  expect(resolverSource).not.toContain('/bootstrap/')
+  expect(resolverSource).not.toContain('/infrastructure/')
+  expect(resolverSource).not.toContain('/presentation/')
+  expect(resolverSource).not.toContain('/utils/')
+  expect(resolverSource).not.toContain('process.')
+  expect(resolverSource).not.toContain('Bun.')
+  expect(bootstrapSource).toContain(
+    'createHeadlessPermissionRequestResolver',
+  )
+  expect(bootstrapSource).toContain('createHasPermissionsToUseTool(')
+  expect(bootstrapSource).toContain('headlessPermissionRequestHookRuntime')
+
+  for (const source of consumerSources) {
+    const imports = new Bun.Transpiler({ loader: 'tsx' }).scanImports(source)
+    expect(
+      imports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === 'src/bootstrap/permissionRequestHooks.js',
+      ),
+    ).toBe(true)
+    expect(
+      imports.some(imported =>
+        imported.path.endsWith('/permissions/permissions.js'),
+      ),
+    ).toBe(false)
+  }
 })

@@ -6,7 +6,7 @@ import { logForDebugging } from './debug.js'
 import { errorMessage, MalformedCommandError, ShellError } from './errors.js'
 import type { FrontmatterShell } from './frontmatterParser.js'
 import type { PromptCommandExecutionDependencies } from '../types/command.js'
-import { hasPermissionsToUseTool } from './permissions/permissions.js'
+import { hasPermissionsToUseTool } from 'src/bootstrap/permissionRequestHooks.js'
 import { processToolResultBlock } from './toolResultStorage.js'
 
 // Narrow structural slice both BashTool and PowerShellTool satisfy. We can't

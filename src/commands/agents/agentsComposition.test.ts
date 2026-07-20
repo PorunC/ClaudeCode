@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { isValidElement, type ReactElement } from 'react'
 import type { ToolPermissionContext, Tools, ToolUseContext } from '../../Tool.js'
 import { createAgentsCommandCall } from './agents.js'
+import agentsCommand from './index.js'
 
 describe('agents command composition', () => {
   test('resolves tools through the injected command dependency', async () => {
@@ -24,6 +25,12 @@ describe('agents command composition', () => {
     expect(receivedPermissionContext).toBe(permissionContext)
     expect(isValidElement(result)).toBe(true)
     expect((result as ReactElement<{ tools: Tools }>).props.tools).toBe(tools)
+  })
+
+  test('requires the command registry loader to be composed', async () => {
+    await expect(agentsCommand.load()).rejects.toThrow(
+      'Agents command runtime was not configured',
+    )
   })
 
   test('keeps loading lazy while main supplies the production resolver', () => {
@@ -52,7 +59,7 @@ describe('agents command composition', () => {
               imported.kind === 'dynamic-import' &&
               imported.path === './agents.js',
           ),
-        ).toBe(true)
+        ).toBe(false)
         expect(
           implementationImports.some(
             imported =>

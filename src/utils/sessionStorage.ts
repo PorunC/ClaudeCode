@@ -71,6 +71,10 @@ import {
   isChainParticipant,
   isTranscriptMessage,
 } from '../domain/session/transcriptPolicy.js'
+import {
+  getSessionIdFromLog,
+  isLiteLog,
+} from '../domain/session/sessionLogIdentity.js'
 import { extractTag } from '../shared/text/extractTag.js'
 import type { QueueOperationMessage } from '../types/messageQueueTypes.js'
 import { uniq } from './array.js'
@@ -106,6 +110,10 @@ export {
   isChainParticipant,
   isTranscriptMessage,
 } from '../domain/session/transcriptPolicy.js'
+export {
+  getSessionIdFromLog,
+  isLiteLog,
+} from '../domain/session/sessionLogIdentity.js'
 
 // Cache MACRO.VERSION at module level to work around bun --define bug in async contexts
 // See: https://github.com/oven-sh/bun/issues/26168
@@ -2907,23 +2915,6 @@ export function saveWorktreeState(
  * For lite logs, uses the sessionId field directly.
  * For full logs, extracts from the first message.
  */
-export function getSessionIdFromLog(log: LogOption): UUID | undefined {
-  // For lite logs, use the direct sessionId field
-  if (log.sessionId) {
-    return log.sessionId as UUID
-  }
-  // Fall back to extracting from first message (full logs)
-  return log.messages[0]?.sessionId as UUID | undefined
-}
-
-/**
- * Checks if a log is a lite log that needs full loading.
- * Lite logs have messages: [] and sessionId set.
- */
-export function isLiteLog(log: LogOption): boolean {
-  return log.messages.length === 0 && log.sessionId !== undefined
-}
-
 /**
  * Loads full messages for a lite log by reading its JSONL file.
  * Returns a new LogOption with populated messages array.

@@ -21,6 +21,10 @@ import { NO_RESPONSE_REQUESTED } from '../domain/conversation/messageText.js'
 import { isToolUseResultMessage } from '../domain/conversation/messageRules.js'
 import { normalizeMessages } from '../domain/conversation/messageNormalization.js'
 import { filterUnresolvedToolUses } from '../domain/conversation/recoveryFilters.js'
+import {
+  getSessionIdFromLog,
+  isLiteLog,
+} from '../domain/session/sessionLogIdentity.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
@@ -40,8 +44,6 @@ import {
   buildConversationChain,
   checkResumeConsistency,
   getLastSessionLog,
-  getSessionIdFromLog,
-  isLiteLog,
   loadFullLog,
   loadMessageLogs,
   loadTranscriptFile,

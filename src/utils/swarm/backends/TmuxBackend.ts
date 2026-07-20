@@ -16,7 +16,7 @@ import {
   isInsideTmux as isInsideTmuxFromDetection,
   isTmuxAvailable,
 } from './detection.js'
-import { registerTmuxBackend } from './registry.js'
+import { registerTmuxBackend } from './backendRegistration.js'
 import type { CreatePaneResult, PaneBackend, PaneId } from './types.js'
 
 // Track whether the first pane has been used for external swarm session
@@ -758,7 +758,6 @@ export class TmuxBackend implements PaneBackend {
   }
 }
 
-// Register the backend with the registry when this module is imported.
-// This side effect is intentional - the registry needs backends to self-register to avoid circular dependencies.
+// Preserve direct-import registration without depending on backend selection.
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 registerTmuxBackend(TmuxBackend)

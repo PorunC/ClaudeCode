@@ -12,6 +12,14 @@ import { createInProcessBackend } from './InProcessBackend.js'
 import { getPreferTmuxOverIterm2 } from './it2Setup.js'
 import { createPaneBackendExecutor } from './PaneBackendExecutor.js'
 import { getTeammateModeFromSnapshot } from './teammateModeSnapshot.js'
+import {
+  createITermBackend,
+  createTmuxBackend,
+} from './backendRegistration.js'
+export {
+  registerITermBackend,
+  registerTmuxBackend,
+} from './backendRegistration.js'
 import type {
   BackendDetectionResult,
   PaneBackend,
@@ -54,18 +62,6 @@ let cachedPaneBackendExecutor: TeammateExecutor | null = null
 let inProcessFallbackActive = false
 
 /**
- * Placeholder for TmuxBackend - will be replaced with actual implementation.
- * This allows the registry to compile before the backend implementations exist.
- */
-let TmuxBackendClass: (new () => PaneBackend) | null = null
-
-/**
- * Placeholder for ITermBackend - will be replaced with actual implementation.
- * This allows the registry to compile before the backend implementations exist.
- */
-let ITermBackendClass: (new () => PaneBackend) | null = null
-
-/**
  * Ensures backend classes are dynamically imported so getBackendByType() can
  * construct them. Unlike detectAndGetBackend(), this never spawns subprocesses
  * and never throws — it's the lightweight option when you only need class
@@ -76,53 +72,6 @@ export async function ensureBackendsRegistered(): Promise<void> {
   await import('./TmuxBackend.js')
   await import('./ITermBackend.js')
   backendsRegistered = true
-}
-
-/**
- * Registers the TmuxBackend class with the registry.
- * Called by TmuxBackend.ts to avoid circular dependencies.
- */
-export function registerTmuxBackend(backendClass: new () => PaneBackend): void {
-  TmuxBackendClass = backendClass
-}
-
-/**
- * Registers the ITermBackend class with the registry.
- * Called by ITermBackend.ts to avoid circular dependencies.
- */
-export function registerITermBackend(
-  backendClass: new () => PaneBackend,
-): void {
-  logForDebugging(
-    `[registry] registerITermBackend called, class=${backendClass?.name || 'undefined'}`,
-  )
-  ITermBackendClass = backendClass
-}
-
-/**
- * Creates a TmuxBackend instance.
- * Throws if TmuxBackend hasn't been registered.
- */
-function createTmuxBackend(): PaneBackend {
-  if (!TmuxBackendClass) {
-    throw new Error(
-      'TmuxBackend not registered. Import TmuxBackend.ts before using the registry.',
-    )
-  }
-  return new TmuxBackendClass()
-}
-
-/**
- * Creates an ITermBackend instance.
- * Throws if ITermBackend hasn't been registered.
- */
-function createITermBackend(): PaneBackend {
-  if (!ITermBackendClass) {
-    throw new Error(
-      'ITermBackend not registered. Import ITermBackend.ts before using the registry.',
-    )
-  }
-  return new ITermBackendClass()
 }
 
 /**

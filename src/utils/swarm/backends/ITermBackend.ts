@@ -1,8 +1,8 @@
 import type { AgentColorName } from '../../../tools/AgentTool/agentColorManager.js'
 import { logForDebugging } from '../../../utils/debug.js'
 import { execFileNoThrow } from '../../../utils/execFileNoThrow.js'
+import { registerITermBackend } from './backendRegistration.js'
 import { IT2_COMMAND, isInITerm2, isIt2CliAvailable } from './detection.js'
-import { registerITermBackend } from './registry.js'
 import type { CreatePaneResult, PaneBackend, PaneId } from './types.js'
 
 // Track session IDs for teammates
@@ -364,7 +364,6 @@ export class ITermBackend implements PaneBackend {
   }
 }
 
-// Register the backend with the registry when this module is imported.
-// This side effect is intentional - the registry needs backends to self-register to avoid circular dependencies.
+// Preserve direct-import registration without depending on backend selection.
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 registerITermBackend(ITermBackend)

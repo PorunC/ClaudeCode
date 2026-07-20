@@ -1,7 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
 import type { TextBlockParam } from '@anthropic-ai/sdk/resources/index.mjs';
 import React, { useContext } from 'react';
-import { ERROR_MESSAGE_USER_ABORT } from 'src/services/compact/compact.js';
+import { ERROR_MESSAGE_USER_ABORT } from 'src/services/compact/compactCore.js';
 import { isRateLimitErrorMessage } from 'src/presentation/rateLimits/rateLimitMessages.js';
 import { BLACK_CIRCLE } from '../../constants/figures.js';
 import { isEmptyMessageText, NO_RESPONSE_REQUESTED } from '../../domain/conversation/messageText.js';

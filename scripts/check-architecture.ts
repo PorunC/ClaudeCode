@@ -90,6 +90,7 @@ const EXIT_PLAN_PERMISSION_FACADE =
 const TOOL_REGISTRY_FACADE = 'src/tools.ts'
 const COMMANDS_FACADE = 'src/commands.ts'
 const QUERY_RUNTIME_FACADE = 'src/queryRuntime.ts'
+const COMPACT_FACADE = 'src/services/compact/compact.ts'
 const CONTEXT_COMMANDS_FACADE = 'src/commands/context/index.ts'
 const CONTEXT_INTERACTIVE_FACADE = 'src/commands/context/context.tsx'
 const CONTEXT_NON_INTERACTIVE_FACADE =
@@ -889,6 +890,37 @@ const COMMANDS_FACADE_EXPORT_OWNERS = new Map([
 const QUERY_RUNTIME_FACADE_EXPORT_OWNERS = new Map([
   ['requireQueryDeps', 'application/ports/queryDeps.ts'],
 ])
+const COMPACT_FACADE_EXPORT_OWNERS = new Map(
+  [
+    'annotateBoundaryWithPreservedSegment',
+    'buildPostCompactMessages',
+    'compactConversation',
+    'CompactAttachmentServices',
+    'CompactForkRunner',
+    'CompactionResult',
+    'createAsyncAgentAttachmentsIfNeeded',
+    'createCompactCanUseTool',
+    'createPlanAttachmentIfNeeded',
+    'createPlanModeAttachmentIfNeeded',
+    'createPostCompactFileAttachments',
+    'createSkillAttachmentIfNeeded',
+    'ERROR_MESSAGE_INCOMPLETE_RESPONSE',
+    'ERROR_MESSAGE_NOT_ENOUGH_MESSAGES',
+    'ERROR_MESSAGE_PROMPT_TOO_LONG',
+    'ERROR_MESSAGE_USER_ABORT',
+    'mergeHookInstructions',
+    'partialCompactConversation',
+    'POST_COMPACT_MAX_FILES_TO_RESTORE',
+    'POST_COMPACT_MAX_TOKENS_PER_FILE',
+    'POST_COMPACT_MAX_TOKENS_PER_SKILL',
+    'POST_COMPACT_SKILLS_TOKEN_BUDGET',
+    'POST_COMPACT_TOKEN_BUDGET',
+    'RecompactionInfo',
+    'stripImagesFromMessages',
+    'stripReinjectedAttachments',
+    'truncateHeadForPTLRetry',
+  ].map(name => [name, 'services/compact/compactCore.ts']),
+)
 const CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   ['createContextCommands', 'commands/context/commandDefinitions.ts'],
 ])
@@ -982,6 +1014,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [TOOL_REGISTRY_FACADE, TOOL_REGISTRY_FACADE_EXPORT_OWNERS],
   [COMMANDS_FACADE, COMMANDS_FACADE_EXPORT_OWNERS],
   [QUERY_RUNTIME_FACADE, QUERY_RUNTIME_FACADE_EXPORT_OWNERS],
+  [COMPACT_FACADE, COMPACT_FACADE_EXPORT_OWNERS],
   [CONTEXT_COMMANDS_FACADE, CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS],
   [CONTEXT_INTERACTIVE_FACADE, CONTEXT_INTERACTIVE_FACADE_EXPORT_OWNERS],
   [

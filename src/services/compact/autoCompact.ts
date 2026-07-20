@@ -23,7 +23,7 @@ import {
   compactConversation,
   ERROR_MESSAGE_USER_ABORT,
   type RecompactionInfo,
-} from './compact.js'
+} from './compactCore.js'
 import { runPostCompactCleanup } from './postCompactCleanup.js'
 import { trySessionMemoryCompaction } from './sessionMemoryCompact.js'
 

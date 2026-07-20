@@ -17,7 +17,7 @@ test('PostCompact Hook facade preserves signature and composition boundaries', a
       Bun.file(new URL('./postCompactHooks.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
       Bun.file(
-        new URL('../services/compact/compact.ts', import.meta.url),
+        new URL('../services/compact/compactCore.ts', import.meta.url),
       ).text(),
     ])
 

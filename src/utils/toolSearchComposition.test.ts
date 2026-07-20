@@ -135,7 +135,7 @@ describe('tool search token-count composition', () => {
 
     const boundaries = [
       ['../services/api/claude.ts', "'query'"],
-      ['../services/compact/compact.ts', "'compact'"],
+      ['../services/compact/compactCore.ts', "'compact'"],
       ['./contextUsageAnalysis.ts', "'analyzeBuiltIn'"],
       ['./contextUsageAnalysis.ts', "'analyzeMcp'"],
     ] as const

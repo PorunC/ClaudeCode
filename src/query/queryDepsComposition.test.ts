@@ -362,23 +362,30 @@ describe('query dependency composition', () => {
   })
 
   test('injects fork execution at composition instead of compact orchestration', () => {
-    const compactSource = readFileSync(
+    const compactCoreSource = readFileSync(
+      new URL('../services/compact/compactCore.ts', import.meta.url),
+      'utf8',
+    )
+    const compactFacadeSource = readFileSync(
       new URL('../services/compact/compact.ts', import.meta.url),
       'utf8',
     )
-    const compactImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
-      compactSource,
+    const compactCoreImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      compactCoreSource,
+    )
+    const compactFacadeImports = new Bun.Transpiler({
+      loader: 'ts',
+    }).scanImports(
+      compactFacadeSource,
     )
 
     expect(
-      compactImports.some(
-        imported =>
-          imported.kind === 'import-statement' &&
-          imported.path === '../../utils/forkedAgent.js',
+      compactCoreImports.some(
+        imported => imported.path === '../../utils/forkedAgent.js',
       ),
     ).toBe(false)
     expect(
-      compactImports.some(
+      compactFacadeImports.some(
         imported =>
           imported.kind === 'dynamic-import' &&
           imported.path === '../../utils/forkedAgent.js',

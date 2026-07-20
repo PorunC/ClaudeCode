@@ -1,8 +1,8 @@
 import { feature } from 'bun:bundle';
-import { spawnSync } from 'child_process';
 import sample from 'lodash-es/sample.js';
 import type { ReactNode } from 'react';
 import { requestSessionExit } from '../../application/session/exitSession.js';
+import { detachTmuxClient } from '../../infrastructure/session/tmuxClient.js';
 import { runExitCommand } from '../../presentation/commands/exit.js';
 import type { LocalJSXCommandOnDone } from '../../types/command.js';
 import { isBgSession } from '../../utils/concurrentSessions.js';
@@ -20,11 +20,7 @@ export function call(onDone: LocalJSXCommandOnDone): Promise<ReactNode> {
       backgroundSessionsEnabled,
       isBackgroundSession: isBgSession,
       isWorktreeSessionActive: () => getCurrentWorktreeSession() !== null,
-      detachBackgroundClient: () => {
-        spawnSync('tmux', ['detach-client'], {
-          stdio: 'ignore'
-        });
-      },
+      detachBackgroundClient: detachTmuxClient,
       getGoodbyeMessage: getRandomGoodbyeMessage,
       shutdown: gracefulShutdown
     }, input);

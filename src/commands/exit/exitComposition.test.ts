@@ -53,6 +53,13 @@ describe('exit command composition', () => {
       "from '../../presentation/commands/exit.js'",
     )
     expect(exitSource).not.toContain("from '../../components/ExitFlow.js'")
+    const exitImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(exitSource)
+      .map(imported => imported.path)
+    expect(exitImports).toContain(
+      '../../infrastructure/session/tmuxClient.js',
+    )
+    expect(exitImports).not.toContain('child_process')
 
     const flowSource = readFileSync(
       new URL('../../presentation/commands/ExitFlow.tsx', import.meta.url),

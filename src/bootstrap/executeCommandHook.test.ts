@@ -4,16 +4,18 @@ import { executeCommandHook } from './executeCommandHook.js'
 test('command Hook execution is composed outside its compatibility caller', async () => {
   expect(executeCommandHook.length).toBe(12)
 
-  const [applicationSource, bootstrapSource, hooksSource] = await Promise.all([
-    Bun.file(
-      new URL(
-        '../application/hooks/executeCommandHook.ts',
-        import.meta.url,
-      ),
-    ).text(),
-    Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
-    Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
-  ])
+  const [applicationSource, bootstrapSource, outsideReplSource, hooksSource] =
+    await Promise.all([
+      Bun.file(
+        new URL(
+          '../application/hooks/executeCommandHook.ts',
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
+      Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+    ])
 
   expect(applicationSource).toContain("from './hookProcessIO.js'")
   expect(applicationSource).toContain("from './launchHookProcess.js'")
@@ -43,6 +45,8 @@ test('command Hook execution is composed outside its compatibility caller', asyn
   expect(bootstrapSource).toContain("from './hookBackgroundTransfer.js'")
   expect(bootstrapSource).toContain('log: logForDebugging')
   expect(bootstrapSource).toContain('now: Date.now')
+  expect(outsideReplSource).toContain("from './executeCommandHook.js'")
+  expect(outsideReplSource.match(/executeCommandHook\(/g)).toHaveLength(1)
 
   expect(hooksSource).toContain(
     "from '../bootstrap/executeCommandHook.js'",
@@ -61,5 +65,5 @@ test('command Hook execution is composed outside its compatibility caller', asyn
     "from '../bootstrap/hookCommandPreparation.js'",
   )
   expect(hooksSource).not.toContain('async_hook_')
-  expect(hooksSource.match(/execCommandHook\(/g)).toHaveLength(4)
+  expect(hooksSource.match(/execCommandHook\(/g)).toHaveLength(3)
 })

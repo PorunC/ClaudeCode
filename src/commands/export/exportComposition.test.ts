@@ -3,15 +3,15 @@ import { readFileSync } from 'fs'
 import exportCommand from './index.js'
 
 describe('export command composition', () => {
-  test('preserves CLI metadata and the restored lazy loader', async () => {
+  test('preserves CLI metadata and requires the loader to be composed', async () => {
     expect(exportCommand).toMatchObject({
       type: 'local-jsx',
       name: 'export',
       argumentHint: '[filename]',
     })
-    await expect(exportCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+    await expect(exportCommand.load()).rejects.toThrow(
+      'Export command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -29,7 +29,7 @@ describe('export command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './export.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

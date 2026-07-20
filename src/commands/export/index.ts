@@ -2,14 +2,18 @@ import type { Command, LocalJSXCommandModule } from '../../types/command.js'
 
 export type ExportCommandLoader = () => Promise<LocalJSXCommandModule>
 
-const compatibilityExportCommandLoader: ExportCommandLoader = () =>
-  import('./export.js')
-
-let loadExportCommand: ExportCommandLoader = compatibilityExportCommandLoader
+let loadExportCommand: ExportCommandLoader | undefined
 
 /** Compose the lazy export UI without coupling the registry to it. */
 export function configureExportCommandLoader(loader: ExportCommandLoader): void {
   loadExportCommand = loader
+}
+
+async function loadConfiguredExportCommand(): Promise<LocalJSXCommandModule> {
+  if (!loadExportCommand) {
+    throw new Error('Export command runtime was not configured')
+  }
+  return loadExportCommand()
 }
 
 const exportCommand = {
@@ -17,7 +21,7 @@ const exportCommand = {
   name: 'export',
   description: 'Export the current conversation to a file or clipboard',
   argumentHint: '[filename]',
-  load: () => loadExportCommand(),
+  load: loadConfiguredExportCommand,
 } satisfies Command
 
 export default exportCommand

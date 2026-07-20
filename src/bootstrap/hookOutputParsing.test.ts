@@ -14,13 +14,19 @@ test('hook output parser composition preserves behavior and boundaries', async (
   })
   expect(parseHttpHookOutput('')).toEqual({ json: {} })
 
-  const [applicationSource, bootstrapSource, outsideReplSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    bootstrapSource,
+    outsideReplSource,
+    replExecutionSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL('../application/hooks/hookOutputParsing.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hookOutputParsing.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
+      Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -35,13 +41,17 @@ test('hook output parser composition preserves behavior and boundaries', async (
   expect(bootstrapSource).toContain("from '../types/hooks.js'")
   expect(bootstrapSource).toContain("from '../utils/slowOperations.js'")
   expect(outsideReplSource).toContain("from './hookOutputParsing.js'")
-  expect(hooksSource).toContain("from '../bootstrap/hookOutputParsing.js'")
+  expect(replExecutionSource).toContain("from './hookOutputParsing.js'")
+  expect(hooksSource).toContain("from '../bootstrap/replHookExecution.js'")
+  expect(hooksSource).not.toContain("from '../bootstrap/hookOutputParsing.js'")
   expect(hooksSource).not.toContain('function validateHookJson(')
   expect(hooksSource).not.toContain('function parseHookOutput(')
   expect(hooksSource).not.toContain('function parseHttpHookOutput(')
   expect(hooksSource).not.toContain('hookJSONOutputSchema')
-  expect(hooksSource.match(/parseHookOutput\(/g)).toHaveLength(1)
-  expect(hooksSource.match(/parseHttpHookOutput\(/g)).toHaveLength(1)
+  expect(hooksSource).not.toContain('parseHookOutput(')
+  expect(hooksSource).not.toContain('parseHttpHookOutput(')
+  expect(replExecutionSource.match(/parseHookOutput\(/g)).toHaveLength(1)
+  expect(replExecutionSource.match(/parseHttpHookOutput\(/g)).toHaveLength(1)
   expect(outsideReplSource.match(/parseHookOutput\(/g)).toHaveLength(1)
   expect(outsideReplSource.match(/parseHttpHookOutput\(/g)).toHaveLength(1)
 })

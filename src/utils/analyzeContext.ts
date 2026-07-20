@@ -3,7 +3,7 @@ import type { Anthropic } from '@anthropic-ai/sdk'
 import { getSystemPrompt } from 'src/constants/prompts.js'
 import { microcompactMessages } from 'src/services/compact/microCompact.js'
 import { getSdkBetas } from '../bootstrap/state.js'
-import { getCommandName } from '../commands.js'
+import { getCommandName, getSkillToolCommands } from '../commands.js'
 import { getSystemContext } from '../bootstrap/conversationContext.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import {
@@ -29,10 +29,6 @@ import type {
   AgentDefinitionsResult,
 } from '../tools/AgentTool/loadAgentsDir.js'
 import { SKILL_TOOL_NAME } from '../tools/SkillTool/constants.js'
-import {
-  getLimitedSkillToolCommands,
-  getSkillToolInfo as getSlashCommandInfo,
-} from '../tools/SkillTool/prompt.js'
 import { isDeferredTool } from '../tools/ToolSearchTool/prompt.js'
 import type {
   AssistantMessage,
@@ -451,7 +447,7 @@ async function countSlashCommandTokens(
   slashCommandTokens: number
   commandInfo: { totalCommands: number; includedCommands: number }
 }> {
-  const info = await getSlashCommandInfo(getCwd())
+  const commands = await getSkillToolCommands(getCwd())
 
   const slashCommandTool = findSkillTool(tools)
   if (!slashCommandTool) {
@@ -470,8 +466,8 @@ async function countSlashCommandTokens(
   return {
     slashCommandTokens,
     commandInfo: {
-      totalCommands: info.totalCommands,
-      includedCommands: info.includedCommands,
+      totalCommands: commands.length,
+      includedCommands: commands.length,
     },
   }
 }
@@ -489,7 +485,7 @@ async function countSkillTokens(
   }
 }> {
   try {
-    const skills = await getLimitedSkillToolCommands(getCwd())
+    const skills = await getSkillToolCommands(getCwd())
 
     const slashCommandTool = findSkillTool(tools)
     if (!slashCommandTool) {

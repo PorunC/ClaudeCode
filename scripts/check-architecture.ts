@@ -40,6 +40,7 @@ const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const ATTACHMENTS_FACADE = 'src/utils/attachments.ts'
 const HOOKS_FACADE = 'src/utils/hooks.ts'
 const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
+const SKILL_PROMPT_FACADE = 'src/tools/SkillTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
 const CONVERSATION_TOKENS_FACADE = 'src/utils/tokens.ts'
 const CLAUDE_AI_LIMITS_FACADE = 'src/services/claudeAiLimits.ts'
@@ -428,6 +429,19 @@ const IMAGE_VALIDATION_FACADE_EXPORT_OWNERS = new Map([
 ])
 const TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS = new Map([
   ['TOOL_SEARCH_TOOL_NAME', 'tools/ToolSearchTool/constants.ts'],
+])
+const SKILL_PROMPT_FACADE_EXPORT_OWNERS = new Map([
+  ['CHARS_PER_TOKEN', 'utils/skillListingFormatter.ts'],
+  ['clearPromptCache', 'tools/SkillTool/skillPromptRuntime.ts'],
+  ['DEFAULT_CHAR_BUDGET', 'utils/skillListingFormatter.ts'],
+  ['formatCommandsWithinBudget', 'utils/skillListingFormatter.ts'],
+  ['getCharBudget', 'utils/skillListingFormatter.ts'],
+  ['getLimitedSkillToolCommands', 'bootstrap/skillCommandCatalog.ts'],
+  ['getPrompt', 'tools/SkillTool/skillPromptRuntime.ts'],
+  ['getSkillInfo', 'bootstrap/skillCommandCatalog.ts'],
+  ['getSkillToolInfo', 'bootstrap/skillCommandCatalog.ts'],
+  ['MAX_LISTING_DESC_CHARS', 'utils/skillListingFormatter.ts'],
+  ['SKILL_BUDGET_CONTEXT_PERCENT', 'utils/skillListingFormatter.ts'],
 ])
 const TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS = new Map([
   ['bytesPerTokenForFileType', 'shared/text/tokenEstimation.ts'],
@@ -855,6 +869,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [ATTACHMENTS_FACADE, ATTACHMENTS_FACADE_EXPORT_OWNERS],
   [HOOKS_FACADE, HOOKS_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
+  [SKILL_PROMPT_FACADE, SKILL_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],
   [
     CONVERSATION_TOKENS_FACADE,

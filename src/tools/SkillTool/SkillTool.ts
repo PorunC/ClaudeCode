@@ -67,7 +67,7 @@ import {
   tagMessagesWithToolUseID,
 } from '../utils.js'
 import { SKILL_TOOL_NAME } from './constants.js'
-import { getPrompt } from './prompt.js'
+import { getPrompt } from './skillPromptRuntime.js'
 import {
   renderToolResultMessage,
   renderToolUseErrorMessage,

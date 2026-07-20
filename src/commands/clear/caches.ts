@@ -138,7 +138,7 @@ export function clearSessionCaches(
     ({ clearAgentDefinitionsCache }) => clearAgentDefinitionsCache(),
   )
   // Clear SkillTool prompt cache (accumulates per project root)
-  void import('../../tools/SkillTool/prompt.js').then(({ clearPromptCache }) =>
-    clearPromptCache(),
+  void import('../../tools/SkillTool/skillPromptRuntime.js').then(
+    ({ clearPromptCache }) => clearPromptCache(),
   )
 }

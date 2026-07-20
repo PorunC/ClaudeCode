@@ -37,6 +37,8 @@ import {
 } from '../bootstrap/agentHookExecutor.js'
 import { createBaseHookInput } from '../bootstrap/baseHookInput.js'
 export { createBaseHookInput }
+import { shouldSkipHookDueToTrust } from '../bootstrap/hookTrust.js'
+export { shouldSkipHookDueToTrust }
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -54,13 +56,11 @@ import { getPluginDataDir } from './plugins/pluginDirectories.js'
 import {
   getSessionId,
   getProjectRoot,
-  getIsNonInteractiveSession,
   getRegisteredHooks,
   getStatsStore,
   addToTurnHookDuration,
   getOriginalCwd,
 } from '../bootstrap/state.js'
-import { checkHasTrustDialogAccepted } from './config.js'
 import {
   getHooksConfigFromSnapshot,
   shouldAllowManagedHooksOnly,
@@ -296,37 +296,6 @@ function executeInBackground({
   })
 
   return true
-}
-
-/**
- * Checks if a hook should be skipped due to lack of workspace trust.
- *
- * ALL hooks require workspace trust because they execute arbitrary commands from
- * .claude/settings.json. This is a defense-in-depth security measure.
- *
- * Context: Hooks are captured via captureHooksConfigSnapshot() before the trust
- * dialog is shown. While most hooks won't execute until after trust is established
- * through normal program flow, enforcing trust for ALL hooks prevents:
- * - Future bugs where a hook might accidentally execute before trust
- * - Any codepath that might trigger hooks before trust dialog
- * - Security issues from hook execution in untrusted workspaces
- *
- * Historical vulnerabilities that prompted this check:
- * - SessionEnd hooks executing when user declines trust dialog
- * - SubagentStop hooks executing when subagent completes before trust
- *
- * @returns true if hook should be skipped, false if it should execute
- */
-export function shouldSkipHookDueToTrust(): boolean {
-  // In non-interactive mode (SDK), trust is implicit - always execute
-  const isInteractive = !getIsNonInteractiveSession()
-  if (!isInteractive) {
-    return false
-  }
-
-  // In interactive mode, ALL hooks require trust
-  const hasTrust = checkHasTrustDialogAccepted()
-  return !hasTrust
 }
 
 /** Re-export ElicitResult from MCP SDK as ElicitationResponse for backward compat. */

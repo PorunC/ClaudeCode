@@ -9,9 +9,9 @@ import type {
 import { readSettledHookShellCommandOutput } from '../infrastructure/hooks/hookShellCommand.js'
 import { wrapInSystemReminder } from '../domain/conversation/systemReminder.js'
 import type { ShellCommand } from '../utils/ShellCommand.js'
-import { registerPendingAsyncHook } from '../utils/hooks/AsyncHookRegistry.js'
 import { emitHookResponse } from '../utils/hooks/hookEvents.js'
 import { enqueuePendingNotification } from '../utils/messageQueueManager.js'
+import { registerPendingAsyncHook } from './asyncHookRegistry.js'
 
 type BackgroundHookEvent = HookEvent | 'StatusLine' | 'FileSuggestion'
 type BackgroundRegistration = HookBackgroundRegistration<

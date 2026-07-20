@@ -88,7 +88,8 @@ test('hook background transfer composition preserves layer boundaries', async ()
   expect(bootstrapSource).toContain(
     '/application/hooks/transferHookProcessToBackground.js',
   )
-  expect(bootstrapSource).toContain('/utils/hooks/AsyncHookRegistry.js')
+  expect(bootstrapSource).toContain("from './asyncHookRegistry.js'")
+  expect(bootstrapSource).not.toContain('/utils/hooks/AsyncHookRegistry.js')
   expect(bootstrapSource).toContain('/utils/messageQueueManager.js')
   expect(hooksSource).toContain(
     "from '../bootstrap/hookBackgroundTransfer.js'",

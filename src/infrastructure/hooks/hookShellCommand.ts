@@ -19,13 +19,20 @@ export function createHookShellCommand(
   )
 }
 
-/** Read in-memory hook output after pending stream handlers have drained. */
-export async function readSettledHookShellCommandOutput(
+/** Read the current in-memory output owned by a hook shell command. */
+export async function readHookShellCommandOutput(
   command: ShellCommand,
 ): Promise<{ stdout: string; stderr: string }> {
-  await new Promise(resolve => setImmediate(resolve))
   return {
     stdout: await command.taskOutput.getStdout(),
     stderr: command.taskOutput.getStderr(),
   }
+}
+
+/** Read hook output after pending stream handlers have drained. */
+export async function readSettledHookShellCommandOutput(
+  command: ShellCommand,
+): Promise<{ stdout: string; stderr: string }> {
+  await new Promise(resolve => setImmediate(resolve))
+  return readHookShellCommandOutput(command)
 }

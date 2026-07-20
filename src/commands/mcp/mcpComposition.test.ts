@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import mcpCommand from './index.js'
 
 describe('MCP command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(mcpCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(mcpCommand.load()).rejects.toThrow(
+      'MCP command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -23,7 +23,7 @@ describe('MCP command composition', () => {
         imported =>
           imported.kind === 'dynamic-import' && imported.path === './mcp.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

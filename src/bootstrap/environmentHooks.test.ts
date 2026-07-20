@@ -59,5 +59,11 @@ test('environment Hook facade preserves signatures and composition', async () =>
   expect(facadeSource).not.toContain('invalidateSessionEnvCache')
   expect(facadeSource).not.toContain('CwdChangedHookInput')
   expect(facadeSource).not.toContain('FileChangedHookInput')
-  expect(watcherSource).toContain("from '../hooks.js'")
+  expect(watcherSource).toContain(
+    "../../bootstrap/environmentHooks.js",
+  )
+  expect(watcherSource).toContain(
+    "../../application/hooks/runHooksOutsideRepl.js",
+  )
+  expect(watcherSource).not.toContain("from '../hooks.js'")
 })

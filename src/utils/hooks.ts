@@ -62,6 +62,11 @@ export { executePreCompactHooks }
 import { executeSessionEndHooks } from '../bootstrap/sessionEndHooks.js'
 export { executeSessionEndHooks }
 import {
+  executeSessionStartHooks,
+  executeSetupHooks,
+} from '../bootstrap/sessionLifecycleHooks.js'
+export { executeSessionStartHooks, executeSetupHooks }
+import {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
   hasWorktreeCreateHook,
@@ -109,8 +114,6 @@ import type {
   PostToolUseFailureHookInput,
   PermissionDeniedHookInput,
   PreToolUseHookInput,
-  SessionStartHookInput,
-  SetupHookInput,
   StopHookInput,
   SubagentStartHookInput,
   SubagentStopHookInput,
@@ -619,73 +622,6 @@ export async function* executeUserPromptSubmitHooks(
     timeoutMs: TOOL_HOOK_EXECUTION_TIMEOUT_MS,
     toolUseContext,
     requestPrompt,
-  })
-}
-
-/**
- * Execute session start hooks if configured
- * @param source The source of the session start (startup, resume, clear)
- * @param sessionId Optional The session id to use as hook input
- * @param agentType Optional The agent type (from --agent flag) running this session
- * @param model Optional The model being used for this session
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Async generator that yields progress messages and hook results
- */
-export async function* executeSessionStartHooks(
-  source: 'startup' | 'resume' | 'clear' | 'compact',
-  sessionId?: string,
-  agentType?: string,
-  model?: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  forceSyncExecution?: boolean,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: SessionStartHookInput = {
-    ...createBaseHookInput(undefined, sessionId),
-    hook_event_name: 'SessionStart',
-    source,
-    agent_type: agentType,
-    model,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    matchQuery: source,
-    signal,
-    timeoutMs,
-    forceSyncExecution,
-  })
-}
-
-/**
- * Execute setup hooks if configured
- * @param trigger The trigger type ('init' or 'maintenance')
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @param forceSyncExecution If true, async hooks will not be backgrounded
- * @returns Async generator that yields progress messages and hook results
- */
-export async function* executeSetupHooks(
-  trigger: 'init' | 'maintenance',
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  forceSyncExecution?: boolean,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: SetupHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'Setup',
-    trigger,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    matchQuery: trigger,
-    signal,
-    timeoutMs,
-    forceSyncExecution,
   })
 }
 

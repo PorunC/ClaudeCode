@@ -6,8 +6,8 @@ import { errorMessage } from '../errors.js'
 import {
   executeCwdChangedHooks,
   executeFileChangedHooks,
-  type HookOutsideReplResult,
-} from '../hooks.js'
+} from '../../bootstrap/environmentHooks.js'
+import type { HookOutsideReplResult } from '../../application/hooks/runHooksOutsideRepl.js'
 import { clearCwdEnvFiles } from '../sessionEnvironment.js'
 import { getHooksConfigFromSnapshot } from './hooksConfigSnapshot.js'
 

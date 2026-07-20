@@ -1,3 +1,8 @@
+import { randomUUID } from 'crypto'
+import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
+import type { BaseHookInput } from '../application/hooks/createBaseHookInput.js'
+import { createSessionLifecycleHookExecutors } from '../application/hooks/executeSessionLifecycleHooks.js'
+import { DEFAULT_HOOK_EXECUTION_TIMEOUT_MS } from '../application/hooks/prepareHookCommandExecution.js'
 import {
   createInitialUserMessageMailbox,
   runSessionStartHooks,
@@ -7,6 +12,8 @@ import {
   type SessionStartSource,
   type SetupHookTrigger,
 } from '../application/hooks/sessionLifecycle.js'
+import type { AgentHookQuery } from '../application/ports/agentHook.js'
+import type { ToolUseContext } from '../Tool.js'
 import type { HookResultMessage } from '../types/message.js'
 import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
 import { logForDebugging } from '../utils/debug.js'
@@ -15,14 +22,42 @@ import { isBareMode } from '../utils/envUtils.js'
 import { updateWatchPaths } from '../utils/hooks/fileChangedWatcher.js'
 import { shouldAllowManagedHooksOnly } from '../utils/hooks/hooksConfigSnapshot.js'
 import {
-  executeSessionStartHooks,
-  executeSetupHooks,
-} from '../utils/hooks.js'
+  createProductionAgentHookExecutor,
+  type AgentHookModuleLoader,
+  type QueryModuleLoader,
+} from './agentHookExecutor.js'
+import { createBaseHookInput } from './baseHookInput.js'
+import { executeHooksInRepl } from './hooksInRepl.js'
 import { logError } from '../utils/log.js'
 import { loadPluginHooks } from '../utils/plugins/loadPluginHooks.js'
 import { getMainThreadAgentType } from './state.js'
 
 const initialUserMessageMailbox = createInitialUserMessageMailbox()
+
+const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
+  const module = await import('../query.js')
+  return {
+    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
+  }
+}
+const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {
+  const module = await import('../utils/hooks/execAgentHook.js')
+  return { createAgentHookExecutor: module.createAgentHookExecutor }
+}
+const agentHookExecutor = createProductionAgentHookExecutor(
+  loadAgentHookQuery,
+  loadAgentHookExecutor,
+)
+
+export const { executeSessionStartHooks, executeSetupHooks } =
+  createSessionLifecycleHookExecutors<BaseHookInput, AggregatedHookResult>({
+    createBaseHookInput: sessionId =>
+      createBaseHookInput(undefined, sessionId),
+    createToolUseId: randomUUID,
+    executeHooks: input =>
+      executeHooksInRepl({ ...input, agentHookExecutor }),
+    defaultTimeoutMs: DEFAULT_HOOK_EXECUTION_TIMEOUT_MS,
+  })
 
 const dependencies: SessionLifecycleDependencies<HookResultMessage> = {
   isBareMode,

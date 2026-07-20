@@ -258,12 +258,27 @@ async function main(): Promise<void> {
     } = await import('../utils/worktreeModeEnabled.js');
     if (isWorktreeModeEnabled()) {
       const {
-        execIntoTmuxWorktree
-      } = await import('../utils/worktree.js');
+        composeTmuxWorktreeFastPath
+      } = await import('../bootstrap/tmuxWorktreeFastPath.js');
+      const {
+        parseTmuxWorktreeArguments
+      } = await import('../presentation/worktree/tmuxWorktreeArguments.js');
+      const {
+        showHookWorktreeMessage,
+        showCreatedWorktreeMessage,
+        showITerm2TmuxTip,
+      } = await import('../presentation/worktree/tmuxWorktreeOutput.js');
       const {
         worktreeHookRuntime
       } = await import('../utils/hooks.js');
-      const result = await execIntoTmuxWorktree(args, worktreeHookRuntime);
+      const result = await composeTmuxWorktreeFastPath(
+        () => worktreeHookRuntime,
+        {
+          reportHookWorktree: showHookWorktreeMessage,
+          reportCreatedWorktree: showCreatedWorktreeMessage,
+          reportITerm2Tip: showITerm2TmuxTip,
+        },
+      ).execute(parseTmuxWorktreeArguments(args));
       if (result.handled) {
         return;
       }

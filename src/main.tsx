@@ -222,7 +222,7 @@ import { checkOutTeleportedSessionBranch, configureTeleportMessageDeserializer, 
 import { shouldEnableThinkingByDefault, type ThinkingConfig } from './utils/thinking.js';
 import { resetUserCache } from './utils/user.js';
 import { getTmuxInstallInstructions, isTmuxAvailable } from './infrastructure/session/tmuxClient.js';
-import { parsePRReference } from './utils/worktree.js';
+import { parsePRReference } from './domain/worktree/worktreeReference.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 profileCheckpoint('main_tsx_imports_loaded');

@@ -4,8 +4,9 @@
  * in Claude Code's lifecycle.
  */
 export type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
-import type { HookOutsideReplResult } from '../application/hooks/runHooksOutsideRepl.js'
 export type { HookOutsideReplResult } from '../application/hooks/runHooksOutsideRepl.js'
+import { hasBlockingResult } from '../application/hooks/hasBlockingResult.js'
+export { hasBlockingResult }
 export type {
   InstructionsLoadReason,
   InstructionsMemoryType,
@@ -133,7 +134,3 @@ export const {
 export const executeUserPromptSubmitHooks =
   createUserPromptSubmitHookRuntime(agentHookExecutor)
 export const executeStopHooks = createStopHookRuntime(agentHookExecutor)
-
-export function hasBlockingResult(results: HookOutsideReplResult[]): boolean {
-  return results.some(r => r.blocked)
-}

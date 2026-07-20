@@ -5,7 +5,9 @@ import { microcompactMessages } from '../services/compact/microCompact.js'
 import { mcpElicitationHookRuntime } from '../services/mcp/elicitationHandler.js'
 import { findToolByName, type Tool } from '../Tool.js'
 import { getAllBaseTools } from '../tools.js'
+import { runForkedAgent } from '../utils/forkedAgent.js'
 import type {
+  AutoCompactCall,
   QueryDeps,
   StopHookCall,
 } from '../application/ports/queryDeps.js'
@@ -28,11 +30,14 @@ const productionStopHookHandler = createLazyStopHookHandler(() =>
   import('./stopHooks.js'),
 )
 
+const productionAutoCompact: AutoCompactCall = (...args) =>
+  autoCompactIfNeeded(...args, runForkedAgent)
+
 export function productionDeps(): QueryDeps<Tool> {
   return {
     callModel: queryModelWithStreaming,
     microcompact: microcompactMessages,
-    autocompact: autoCompactIfNeeded,
+    autocompact: productionAutoCompact,
     handleStopHooks: productionStopHookHandler,
     mcpElicitationHooks: mcpElicitationHookRuntime,
     resolveFallbackTool: toolName =>

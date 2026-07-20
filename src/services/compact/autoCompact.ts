@@ -17,6 +17,7 @@ import { getMaxOutputTokensForModel } from '../api/claude.js'
 import { notifyCompaction } from '../../bootstrap/promptCacheBreakDetection.js'
 import { setLastSummarizedMessageId } from '../SessionMemory/sessionMemoryUtils.js'
 import {
+  type CompactForkRunner,
   type CompactionResult,
   compactConversation,
   ERROR_MESSAGE_USER_ABORT,
@@ -245,6 +246,7 @@ export async function autoCompactIfNeeded(
   querySource?: QuerySource,
   tracking?: AutoCompactTrackingState,
   snipTokensFreed?: number,
+  runCompactFork?: CompactForkRunner,
 ): Promise<{
   wasCompacted: boolean
   compactionResult?: CompactionResult
@@ -318,6 +320,7 @@ export async function autoCompactIfNeeded(
       undefined, // No custom instructions for autocompact
       true, // isAutoCompact
       recompactionInfo,
+      runCompactFork,
     )
 
     // Reset lastSummarizedMessageId since legacy compaction replaces all messages

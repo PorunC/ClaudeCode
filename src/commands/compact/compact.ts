@@ -26,6 +26,7 @@ import type { LocalCommandCall } from '../../types/command.js'
 import type { Message } from '../../types/message.js'
 import { getMessagesAfterCompactBoundary } from '../../bootstrap/compactBoundary.js'
 import { hasExactErrorMessage } from '../../utils/errors.js'
+import { runForkedAgent } from '../../utils/forkedAgent.js'
 import { executePreCompactHooks } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import { getUpgradeMessage } from '../../utils/model/contextWindowUpgradeCheck.js'
@@ -108,6 +109,8 @@ export const call: LocalCommandCall = async (args, context) => {
       false,
       customInstructions,
       false,
+      undefined,
+      runForkedAgent,
     )
 
     // Reset lastSummarizedMessageId since legacy compaction replaces all messages

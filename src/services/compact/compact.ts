@@ -47,9 +47,10 @@ import {
 import { logForDebugging } from '../../utils/debug.js'
 import { hasExactErrorMessage } from '../../utils/errors.js'
 import { cacheToObject } from '../../utils/fileStateCache.js'
-import {
-  type CacheSafeParams,
-  runForkedAgent,
+import type {
+  CacheSafeParams,
+  ForkedAgentParams,
+  ForkedAgentResult,
 } from '../../utils/forkedAgent.js'
 import {
   executePostCompactHooks,
@@ -323,6 +324,27 @@ export type RecompactionInfo = {
   querySource?: QuerySource
 }
 
+export type CompactForkRunner = (
+  params: Pick<
+    ForkedAgentParams,
+    | 'promptMessages'
+    | 'cacheSafeParams'
+    | 'canUseTool'
+    | 'querySource'
+    | 'forkLabel'
+    | 'overrides'
+    | 'maxTurns'
+    | 'skipCacheWrite'
+  >,
+) => Promise<ForkedAgentResult>
+
+// Preserve the exported compact function signatures for callers that have not
+// moved to composition-root injection yet.
+const compatibilityCompactForkRunner: CompactForkRunner = async params => {
+  const { runForkedAgent } = await import('../../utils/forkedAgent.js')
+  return runForkedAgent(params)
+}
+
 /**
  * Build the base post-compact messages array from a CompactionResult.
  * This ensures consistent ordering across all compaction paths.
@@ -393,6 +415,7 @@ export async function compactConversation(
   customInstructions?: string,
   isAutoCompact: boolean = false,
   recompactionInfo?: RecompactionInfo,
+  runCompactFork: CompactForkRunner = compatibilityCompactForkRunner,
 ): Promise<CompactionResult> {
   try {
     if (messages.length === 0) {
@@ -456,6 +479,7 @@ export async function compactConversation(
         context,
         preCompactTokenCount,
         cacheSafeParams: retryCacheSafeParams,
+        runCompactFork,
       })
       summary = getAssistantMessageText(summaryResponse)
       if (!summary?.startsWith(PROMPT_TOO_LONG_ERROR_MESSAGE)) break
@@ -777,6 +801,7 @@ export async function partialCompactConversation(
   cacheSafeParams: CacheSafeParams,
   userFeedback?: string,
   direction: PartialCompactDirection = 'from',
+  runCompactFork: CompactForkRunner = compatibilityCompactForkRunner,
 ): Promise<CompactionResult> {
   try {
     const messagesToSummarize =
@@ -868,6 +893,7 @@ export async function partialCompactConversation(
         context,
         preCompactTokenCount,
         cacheSafeParams: retryCacheSafeParams,
+        runCompactFork,
       })
       summary = getAssistantMessageText(summaryResponse)
       if (!summary?.startsWith(PROMPT_TOO_LONG_ERROR_MESSAGE)) break
@@ -1141,6 +1167,7 @@ async function streamCompactSummary({
   context,
   preCompactTokenCount,
   cacheSafeParams,
+  runCompactFork,
 }: {
   messages: Message[]
   summaryRequest: UserMessage
@@ -1148,6 +1175,7 @@ async function streamCompactSummary({
   context: ToolUseContext
   preCompactTokenCount: number
   cacheSafeParams: CacheSafeParams
+  runCompactFork: CompactForkRunner
 }): Promise<AssistantMessage> {
   // When prompt cache sharing is enabled, use forked agent to reuse the
   // main conversation's cached prefix (system prompt, tools, context messages).
@@ -1186,7 +1214,7 @@ async function streamCompactSummary({
         // creating a thinking config mismatch that invalidates the cache.
         // The streaming fallback path (below) can safely set maxOutputTokensOverride
         // since it doesn't share cache with the main thread.
-        const result = await runForkedAgent({
+        const result = await runCompactFork({
           promptMessages: [summaryRequest],
           cacheSafeParams,
           canUseTool: createCompactCanUseTool(),

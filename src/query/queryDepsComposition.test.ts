@@ -150,4 +150,63 @@ describe('query dependency composition', () => {
       ),
     ).toBe(false)
   })
+
+  test('injects fork execution at composition instead of compact orchestration', () => {
+    const compactSource = readFileSync(
+      new URL('../services/compact/compact.ts', import.meta.url),
+      'utf8',
+    )
+    const compactImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      compactSource,
+    )
+
+    expect(
+      compactImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === '../../utils/forkedAgent.js',
+      ),
+    ).toBe(false)
+    expect(
+      compactImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === '../../utils/forkedAgent.js',
+      ),
+    ).toBe(true)
+
+    const depsSource = readFileSync(new URL('./deps.ts', import.meta.url), 'utf8')
+    const depsImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      depsSource,
+    )
+    expect(
+      depsImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === '../utils/forkedAgent.js',
+      ),
+    ).toBe(true)
+
+    for (const [relativePath, forkImport] of [
+      ['../commands/compact/compact.ts', '../../utils/forkedAgent.js'],
+      ['../screens/REPL.tsx', '../utils/forkedAgent.js'],
+      ['../utils/swarm/inProcessRunner.ts', '../forkedAgent.js'],
+    ] as const) {
+      const callerSource = readFileSync(
+        new URL(relativePath, import.meta.url),
+        'utf8',
+      )
+      const callerImports = new Bun.Transpiler({
+        loader: relativePath.endsWith('.tsx') ? 'tsx' : 'ts',
+      }).scanImports(callerSource)
+
+      expect(
+        callerImports.some(
+          imported =>
+            imported.kind === 'import-statement' &&
+            imported.path === forkImport,
+        ),
+      ).toBe(true)
+    }
+  })
 })

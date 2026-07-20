@@ -71,6 +71,7 @@ import { type AgentContext, runWithAgentContext } from '../agentContext.js'
 import { count } from '../array.js'
 import { logForDebugging } from '../debug.js'
 import { cloneFileStateCache } from '../fileStateCache.js'
+import { runForkedAgent } from '../forkedAgent.js'
 import type { ModelAlias } from '../model/aliases.js'
 import {
   applyPermissionUpdates,
@@ -1098,6 +1099,8 @@ export async function runInProcessTeammate(
           true, // suppressFollowUpQuestions
           undefined, // customInstructions
           true, // isAutoCompact
+          undefined, // recompactionInfo
+          runForkedAgent,
         )
         contextMessages = buildPostCompactMessages(compactedSummary)
         // Reset microcompact state since full compact replaces all

@@ -22,12 +22,14 @@ import { logForDebugging } from '../utils/debug.js'
 import { errorMessage } from '../utils/errors.js'
 import type { REPLHookContext } from '../utils/hooks/postSamplingHooks.js'
 import {
-  executeStopHooks,
-  executeTaskCompletedHooks,
-  executeTeammateIdleHooks,
   getStopHookMessage,
   getTaskCompletedHookMessage,
   getTeammateIdleHookMessage,
+} from '../domain/hooks/blockingFeedback.js'
+import {
+  executeStopHooks,
+  executeTaskCompletedHooks,
+  executeTeammateIdleHooks,
 } from '../utils/hooks.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import { createUserInterruptionMessage } from '../infrastructure/messages/userInputMessages.js'

@@ -1,9 +1,7 @@
 import { z } from 'zod/v4'
 import { buildTool, type ToolDef } from '../../Tool.js'
-import {
-  executeTaskCreatedHooks,
-  getTaskCreatedHookMessage,
-} from '../../utils/hooks.js'
+import { getTaskCreatedHookMessage } from '../../domain/hooks/blockingFeedback.js'
+import { executeTaskCreatedHooks } from '../../utils/hooks.js'
 import { lazySchema } from '../../utils/lazySchema.js'
 import {
   createTask,

@@ -14,12 +14,12 @@ import type {
 } from '../../types/message.js'
 import type { PermissionDecision } from '../../types/permissions.js'
 import { createAttachmentMessage } from '../messages/createAttachmentMessage.js'
+import { getPreToolHookBlockingMessage } from '../../domain/hooks/blockingFeedback.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
   executePostToolHooks,
   executePostToolUseFailureHooks,
   executePreToolHooks,
-  getPreToolHookBlockingMessage,
 } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import {

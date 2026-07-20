@@ -38,10 +38,8 @@ import { createAttachmentMessage } from '../../infrastructure/messages/createAtt
 import type { PastedContent } from '../config.js'
 import type { EffortValue } from '../effort.js'
 import { toArray } from '../generators.js'
-import {
-  executeUserPromptSubmitHooks,
-  getUserPromptSubmitHookBlockingMessage,
-} from '../hooks.js'
+import { executeUserPromptSubmitHooks } from '../hooks.js'
+import { getUserPromptSubmitHookBlockingMessage } from '../../domain/hooks/blockingFeedback.js'
 import {
   createImageMetadataText,
   maybeResizeAndDownsampleImageBlock,

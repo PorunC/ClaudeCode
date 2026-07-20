@@ -1,5 +1,10 @@
 import { feature } from 'bun:bundle'
-import type { StopHookResult } from '../application/ports/queryDeps.js'
+import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
+import type {
+  StopHookCall,
+  StopHookResult,
+} from '../application/ports/queryDeps.js'
+import type { StopFlowHookRuntime } from '../application/ports/stopFlowHooks.js'
 import { getShortcutDisplay } from '../keybindings/shortcutFormat.js'
 import { isExtractModeActive } from '../memdir/paths.js'
 import {
@@ -7,6 +12,7 @@ import {
   logEvent,
 } from '../services/analytics/index.js'
 import type { ToolUseContext } from '../Tool.js'
+import type { AgentId } from '../types/ids.js'
 import type { HookProgress } from '../types/hooks.js'
 import type {
   AssistantMessage,
@@ -26,11 +32,6 @@ import {
   getTaskCompletedHookMessage,
   getTeammateIdleHookMessage,
 } from '../domain/hooks/blockingFeedback.js'
-import {
-  executeStopHooks,
-  executeTaskCompletedHooks,
-  executeTeammateIdleHooks,
-} from '../utils/hooks.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import { createUserInterruptionMessage } from '../infrastructure/messages/userInputMessages.js'
 import {
@@ -60,7 +61,58 @@ import {
   saveCacheSafeParams,
 } from '../utils/forkedAgent.js'
 
-export async function* handleStopHooks(
+type StopFlowEvent =
+  | StreamEvent
+  | RequestStartEvent
+  | Message
+  | TombstoneMessage
+  | ToolUseSummaryMessage
+
+type StopFlowRuntime = StopFlowHookRuntime<
+  ToolUseContext,
+  AgentId,
+  Message,
+  AggregatedHookResult
+>
+
+type StopHookHandler = StopHookCall<
+  Message,
+  AssistantMessage,
+  SystemPrompt,
+  ToolUseContext,
+  QuerySource,
+  StopFlowEvent
+>
+
+/** Bind turn-end orchestration to explicitly composed Hook executors. */
+export function createStopHookHandler(
+  hookRuntime: StopFlowRuntime,
+): StopHookHandler {
+  return function handleStopHooks(
+    messagesForQuery,
+    assistantMessages,
+    systemPrompt,
+    userContext,
+    systemContext,
+    toolUseContext,
+    querySource,
+    stopHookActive,
+  ) {
+    return runStopHookFlow(
+      messagesForQuery,
+      assistantMessages,
+      systemPrompt,
+      userContext,
+      systemContext,
+      toolUseContext,
+      querySource,
+      hookRuntime,
+      stopHookActive,
+    )
+  }
+}
+
+async function* runStopHookFlow(
   messagesForQuery: Message[],
   assistantMessages: AssistantMessage[],
   systemPrompt: SystemPrompt,
@@ -68,15 +120,9 @@ export async function* handleStopHooks(
   systemContext: { [k: string]: string },
   toolUseContext: ToolUseContext,
   querySource: QuerySource,
+  hookRuntime: StopFlowRuntime,
   stopHookActive?: boolean,
-): AsyncGenerator<
-  | StreamEvent
-  | RequestStartEvent
-  | Message
-  | TombstoneMessage
-  | ToolUseSummaryMessage,
-  StopHookResult<Message>
-> {
+): AsyncGenerator<StopFlowEvent, StopHookResult<Message>> {
   const hookStartTime = Date.now()
 
   const stopHookContext: REPLHookContext = {
@@ -175,16 +221,15 @@ export async function* handleStopHooks(
     const appState = toolUseContext.getAppState()
     const permissionMode = appState.toolPermissionContext.mode
 
-    const generator = executeStopHooks(
+    const generator = hookRuntime.executeStopHooks({
       permissionMode,
-      toolUseContext.abortController.signal,
-      undefined,
-      stopHookActive ?? false,
-      toolUseContext.agentId,
+      signal: toolUseContext.abortController.signal,
+      stopHookActive: stopHookActive ?? false,
+      subagentId: toolUseContext.agentId,
       toolUseContext,
-      [...messagesForQuery, ...assistantMessages],
-      toolUseContext.agentType,
-    )
+      messages: [...messagesForQuery, ...assistantMessages],
+      agentType: toolUseContext.agentType,
+    })
 
     // Consume all progress messages and get blocking errors
     let stopHookToolUseID = ''
@@ -348,17 +393,17 @@ export async function* handleStopHooks(
       )
 
       for (const task of inProgressTasks) {
-        const taskCompletedGenerator = executeTaskCompletedHooks(
-          task.id,
-          task.subject,
-          task.description,
-          teammateName,
-          teamName,
-          permissionMode,
-          toolUseContext.abortController.signal,
-          undefined,
-          toolUseContext,
-        )
+        const taskCompletedGenerator =
+          hookRuntime.executeTaskCompletedHooks({
+            taskId: task.id,
+            taskSubject: task.subject,
+            taskDescription: task.description,
+            teammateName,
+            teamName,
+            permissionMode,
+            signal: toolUseContext.abortController.signal,
+            toolUseContext,
+          })
 
         for await (const result of taskCompletedGenerator) {
           if (result.message) {
@@ -398,12 +443,13 @@ export async function* handleStopHooks(
       }
 
       // Run TeammateIdle hooks
-      const teammateIdleGenerator = executeTeammateIdleHooks(
-        teammateName,
-        teamName,
-        permissionMode,
-        toolUseContext.abortController.signal,
-      )
+      const teammateIdleGenerator =
+        hookRuntime.executeTeammateIdleHooks({
+          teammateName,
+          teamName,
+          permissionMode,
+          signal: toolUseContext.abortController.signal,
+        })
 
       for await (const result of teammateIdleGenerator) {
         if (result.message) {

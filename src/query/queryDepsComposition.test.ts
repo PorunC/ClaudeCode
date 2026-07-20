@@ -9,8 +9,17 @@ import {
   createLazyStopHookHandler,
   productionDeps,
 } from './deps.js'
+import {
+  createLazyStopHookHandler as createLazyStopHookHandlerOwner,
+  productionDeps as productionDepsOwner,
+} from '../bootstrap/queryDeps.js'
 
 describe('query dependency composition', () => {
+  test('preserves the query dependency compatibility facade', () => {
+    expect(createLazyStopHookHandler).toBe(createLazyStopHookHandlerOwner)
+    expect(productionDeps).toBe(productionDepsOwner)
+  })
+
   test('uses injected dependencies without loading production composition', () => {
     const injected = {} as QueryDeps
     let productionLoads = 0
@@ -109,18 +118,21 @@ describe('query dependency composition', () => {
       queryImports.some(
         imported =>
           imported.kind === 'import-statement' &&
-          imported.path === './query/deps.js',
+          imported.path === './bootstrap/queryDeps.js',
       ),
     ).toBe(false)
     expect(
       queryImports.some(
         imported =>
           imported.kind === 'require-call' &&
-          imported.path === './query/deps.js',
+          imported.path === './bootstrap/queryDeps.js',
       ),
     ).toBe(true)
 
-    const depsSource = readFileSync(new URL('./deps.ts', import.meta.url), 'utf8')
+    const depsSource = readFileSync(
+      new URL('../bootstrap/queryDeps.ts', import.meta.url),
+      'utf8',
+    )
     const depsImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
       depsSource,
     )
@@ -128,7 +140,7 @@ describe('query dependency composition', () => {
       depsImports.some(
         imported =>
           imported.kind === 'dynamic-import' &&
-          imported.path === './stopHooks.js',
+          imported.path === '../query/stopHooks.js',
       ),
     ).toBe(true)
   })
@@ -175,7 +187,10 @@ describe('query dependency composition', () => {
       ),
     ).toBe(true)
 
-    const depsSource = readFileSync(new URL('./deps.ts', import.meta.url), 'utf8')
+    const depsSource = readFileSync(
+      new URL('../bootstrap/queryDeps.ts', import.meta.url),
+      'utf8',
+    )
     const depsImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
       depsSource,
     )

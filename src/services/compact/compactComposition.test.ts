@@ -74,7 +74,7 @@ describe('compact attachment composition', () => {
     ).toBe(true)
 
     for (const [relativePath, attachmentImport] of [
-      ['../../query/deps.ts', '../utils/attachments.js'],
+      ['../../bootstrap/queryDeps.ts', '../utils/attachments.js'],
       ['../../commands/compact/compact.ts', '../../utils/attachments.js'],
       ['../../screens/REPL.tsx', '../utils/attachments.js'],
       ['../../utils/swarm/inProcessRunner.ts', '../attachments.js'],

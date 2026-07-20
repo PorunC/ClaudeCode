@@ -1,11 +1,21 @@
 import { describe, expect, test } from 'bun:test'
-import { createStopHookRuntime } from './stopHooks.js'
+import {
+  createStopFlowHookRuntime,
+  createStopHookRuntime,
+} from './stopHooks.js'
 
 describe('Stop Hook composition', () => {
   test('preserves the historical facade signature', async () => {
     const facade = await import('../utils/hooks.js')
+    const agentHookExecutor = (() => {
+      throw new Error('unexpected Hook execution')
+    }) as Parameters<typeof createStopFlowHookRuntime>[0]
 
     expect(createStopHookRuntime.length).toBe(1)
+    expect(createStopFlowHookRuntime.length).toBe(1)
+    expect(
+      Object.isFrozen(createStopFlowHookRuntime(agentHookExecutor)),
+    ).toBe(true)
     expect(facade.executeStopHooks.length).toBe(2)
   })
 
@@ -33,6 +43,13 @@ describe('Stop Hook composition', () => {
     expect(bootstrapSource).toContain("'./hooksInRepl.js'")
     expect(bootstrapSource).toContain("'../utils/sessionStorage.js'")
     expect(bootstrapSource).toContain('getSessionId')
+    expect(bootstrapSource).toContain(
+      '/application/ports/stopFlowHooks.js',
+    )
+    expect(bootstrapSource).toContain(
+      "from './collaborationLifecycleHooks.js'",
+    )
+    expect(bootstrapSource).toContain('Object.freeze({')
     expect(bootstrapSource).not.toContain("import('../query.js')")
     expect(bootstrapSource).not.toContain('/hooks/execAgentHook.js')
 

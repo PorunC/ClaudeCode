@@ -135,7 +135,7 @@ type ProductionQueryDepsModule = {
 
 function loadProductionQueryDeps(): QueryDeps {
   return (
-    require('./query/deps.js') as ProductionQueryDepsModule
+    require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule
   ).productionDeps()
 }
 /* eslint-enable @typescript-eslint/no-require-imports */

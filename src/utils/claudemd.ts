@@ -83,17 +83,22 @@ const teamMemPaths = feature('TEAMMEM')
   : null
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-const compatibilityInstructionsLoadedHookRuntimeLoader: InstructionsLoadedHookRuntimeLoader =
-  () => import('./hooks.js')
-
-let loadInstructionsLoadedHookRuntime: InstructionsLoadedHookRuntimeLoader =
-  compatibilityInstructionsLoadedHookRuntimeLoader
+let loadInstructionsLoadedHookRuntime:
+  | InstructionsLoadedHookRuntimeLoader
+  | undefined
 
 /** Compose instruction auditing without coupling memory discovery to hooks. */
 export function configureInstructionsLoadedHookRuntime(
   loader: InstructionsLoadedHookRuntimeLoader,
 ): void {
   loadInstructionsLoadedHookRuntime = loader
+}
+
+async function loadConfiguredInstructionsLoadedHookRuntime() {
+  if (!loadInstructionsLoadedHookRuntime) {
+    throw new Error('InstructionsLoaded hook runtime was not configured')
+  }
+  return loadInstructionsLoadedHookRuntime()
 }
 
 let hasLoggedInitialLoad = false
@@ -1069,7 +1074,7 @@ export const getMemoryFiles = memoize(
         await dispatchEagerInstructionsLoadedHooks(
           result,
           eagerLoadReason,
-          loadInstructionsLoadedHookRuntime,
+          loadConfiguredInstructionsLoadedHookRuntime,
         )
       }
     }

@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { isHookEqual } from './identity.js'
+import {
+  deduplicateHooksByIdentity,
+  isHookEqual,
+  type HookWithIdentityContext,
+} from './identity.js'
 
 describe('hook identity domain rules', () => {
   test('compares command identity using the established default shell', () => {
@@ -46,5 +50,107 @@ describe('hook identity domain rules', () => {
       ),
     ).toBe(false)
     expect(isHookEqual({ type: 'function' }, { type: 'function' })).toBe(false)
+    expect(isHookEqual({ type: 'callback' }, { type: 'callback' })).toBe(false)
+  })
+
+  test('keeps the last stable definition within each source identity', () => {
+    type Entry = HookWithIdentityContext & { id: string }
+    const entries: Entry[] = [
+      { id: 'command-old', hook: { type: 'command', command: 'echo ok' } },
+      {
+        id: 'command-last',
+        hook: { type: 'command', command: 'echo ok', shell: 'bash' },
+      },
+      {
+        id: 'command-if',
+        hook: { type: 'command', command: 'echo ok', if: 'Bash(git *)' },
+      },
+      {
+        id: 'command-powershell',
+        hook: {
+          type: 'command',
+          command: 'echo ok',
+          shell: 'powershell',
+        },
+      },
+      {
+        id: 'plugin-one',
+        pluginRoot: '/plugins/one',
+        hook: { type: 'command', command: '${CLAUDE_PLUGIN_ROOT}/hook.sh' },
+      },
+      {
+        id: 'plugin-one-last',
+        pluginRoot: '/plugins/one',
+        hook: { type: 'command', command: '${CLAUDE_PLUGIN_ROOT}/hook.sh' },
+      },
+      {
+        id: 'plugin-two',
+        pluginRoot: '/plugins/two',
+        hook: { type: 'command', command: '${CLAUDE_PLUGIN_ROOT}/hook.sh' },
+      },
+      { id: 'prompt-old', hook: { type: 'prompt', prompt: 'review' } },
+      { id: 'prompt-last', hook: { type: 'prompt', prompt: 'review' } },
+      { id: 'agent', hook: { type: 'agent', prompt: 'review' } },
+      { id: 'http', hook: { type: 'http', url: 'https://example.test' } },
+      { id: 'callback', hook: { type: 'callback' } },
+      { id: 'function', hook: { type: 'function' } },
+    ]
+
+    expect(deduplicateHooksByIdentity(entries).map(entry => entry.id)).toEqual([
+      'command-last',
+      'command-if',
+      'command-powershell',
+      'plugin-one-last',
+      'plugin-two',
+      'prompt-last',
+      'agent',
+      'http',
+      'callback',
+      'function',
+    ])
+  })
+
+  test('uses the supplied default shell as part of command identity', () => {
+    const entries = [
+      { id: 'implicit', hook: { type: 'command' as const, command: 'echo' } },
+      {
+        id: 'bash',
+        hook: { type: 'command' as const, command: 'echo', shell: 'bash' },
+      },
+    ]
+
+    expect(
+      deduplicateHooksByIdentity(entries, 'powershell').map(entry => entry.id),
+    ).toEqual(['implicit', 'bash'])
+  })
+
+  test('returns the original all-runtime array without regrouping', () => {
+    const entries = [
+      { id: 'function', hook: { type: 'function' as const } },
+      { id: 'callback', hook: { type: 'callback' as const } },
+    ]
+
+    expect(deduplicateHooksByIdentity(entries)).toBe(entries)
+    expect(deduplicateHooksByIdentity(entries).map(entry => entry.id)).toEqual([
+      'function',
+      'callback',
+    ])
+  })
+
+  test('keeps the legacy hook facade free of identity map logic', async () => {
+    const source = await Bun.file(
+      new URL('../../utils/hooks.ts', import.meta.url),
+    ).text()
+
+    expect(source).toContain('/domain/hooks/identity.js')
+    expect(source).toContain('deduplicateHooksByIdentity(')
+    expect(source).toContain(
+      'if (uniqueHooks === matchedHooks) return matchedHooks',
+    )
+    expect(source).not.toContain('function hookDedupKey')
+    expect(source).not.toContain('const uniqueCommandHooks')
+    expect(source).not.toContain('const uniquePromptHooks')
+    expect(source).not.toContain('const uniqueAgentHooks')
+    expect(source).not.toContain('const uniqueHttpHooks')
   })
 })

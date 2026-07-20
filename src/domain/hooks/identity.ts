@@ -16,12 +16,19 @@ export type ComparableHook =
       if?: string
     }
   | {
-      type: 'function'
+      type: 'callback' | 'function'
     }
+
+export type HookWithIdentityContext = {
+  hook: ComparableHook
+  pluginRoot?: string
+  skillRoot?: string
+}
 
 /**
  * Compare the stable identity fields used to add, remove, and find hooks.
- * Runtime-only function hooks deliberately have no stable identity.
+ * Runtime-only callback and function hooks deliberately have no stable
+ * identity.
  */
 export function isHookEqual(
   a: ComparableHook,
@@ -47,7 +54,74 @@ export function isHookEqual(
       return b.type === 'agent' && a.prompt === b.prompt && sameIf(a, b)
     case 'http':
       return b.type === 'http' && a.url === b.url && sameIf(a, b)
+    case 'callback':
     case 'function':
       return false
   }
+}
+
+function hookIdentityPayload(
+  hook: ComparableHook,
+  defaultShell: string,
+): string {
+  const ifCondition = 'if' in hook ? (hook.if ?? '') : ''
+
+  switch (hook.type) {
+    case 'command':
+      return `${hook.shell ?? defaultShell}\0${hook.command}\0${ifCondition}`
+    case 'prompt':
+    case 'agent':
+      return `${hook.prompt}\0${ifCondition}`
+    case 'http':
+      return `${hook.url}\0${ifCondition}`
+    case 'callback':
+    case 'function':
+      return ''
+  }
+}
+
+function hookIdentityKey(
+  entry: HookWithIdentityContext,
+  defaultShell: string,
+): string {
+  const source = entry.pluginRoot ?? entry.skillRoot ?? ''
+  return `${source}\0${hookIdentityPayload(entry.hook, defaultShell)}`
+}
+
+/**
+ * Deduplicate persisted hooks within their source namespace.
+ *
+ * The last definition wins while retaining the first key position, matching
+ * JavaScript Map construction. Runtime callback and function hooks remain
+ * unique and preserve their original references.
+ */
+export function deduplicateHooksByIdentity<
+  Entry extends HookWithIdentityContext,
+>(entries: Entry[], defaultShell = 'bash'): Entry[] {
+  if (
+    entries.every(
+      entry =>
+        entry.hook.type === 'callback' || entry.hook.type === 'function',
+    )
+  ) {
+    return entries
+  }
+
+  const unique = (type: 'command' | 'prompt' | 'agent' | 'http') =>
+    Array.from(
+      new Map(
+        entries
+          .filter(entry => entry.hook.type === type)
+          .map(entry => [hookIdentityKey(entry, defaultShell), entry]),
+      ).values(),
+    )
+
+  return [
+    ...unique('command'),
+    ...unique('prompt'),
+    ...unique('agent'),
+    ...unique('http'),
+    ...entries.filter(entry => entry.hook.type === 'callback'),
+    ...entries.filter(entry => entry.hook.type === 'function'),
+  ]
 }

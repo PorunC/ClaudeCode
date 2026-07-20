@@ -2,14 +2,18 @@ import type { Command, LocalJSXCommandModule } from '../../types/command.js'
 
 export type ExitCommandLoader = () => Promise<LocalJSXCommandModule>
 
-const compatibilityExitCommandLoader: ExitCommandLoader = () =>
-  import('./exit.js')
-
-let loadExitCommand: ExitCommandLoader = compatibilityExitCommandLoader
+let loadExitCommand: ExitCommandLoader | undefined
 
 /** Compose the lazy exit flow without coupling the registry to its UI. */
 export function configureExitCommandLoader(loader: ExitCommandLoader): void {
   loadExitCommand = loader
+}
+
+async function loadConfiguredExitCommand(): Promise<LocalJSXCommandModule> {
+  if (!loadExitCommand) {
+    throw new Error('Exit command runtime was not configured')
+  }
+  return loadExitCommand()
 }
 
 const exit = {
@@ -18,7 +22,7 @@ const exit = {
   aliases: ['quit'],
   description: 'Exit the REPL',
   immediate: true,
-  load: () => loadExitCommand(),
+  load: loadConfiguredExitCommand,
 } satisfies Command
 
 export default exit

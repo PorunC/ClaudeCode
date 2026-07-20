@@ -3,16 +3,16 @@ import { readFileSync } from 'fs'
 import exitCommand from './index.js'
 
 describe('exit command composition', () => {
-  test('preserves CLI metadata and the restored lazy loader', async () => {
+  test('preserves CLI metadata and requires the loader to be composed', async () => {
     expect(exitCommand).toMatchObject({
       type: 'local-jsx',
       name: 'exit',
       aliases: ['quit'],
       immediate: true,
     })
-    await expect(exitCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+    await expect(exitCommand.load()).rejects.toThrow(
+      'Exit command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -30,7 +30,7 @@ describe('exit command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './exit.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

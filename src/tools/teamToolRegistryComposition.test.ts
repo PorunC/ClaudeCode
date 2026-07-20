@@ -5,37 +5,34 @@ import { getAllBaseTools } from '../tools.js'
 import { TeamCreateTool } from './TeamCreateTool/TeamCreateTool.js'
 import { TeamDeleteTool } from './TeamDeleteTool/TeamDeleteTool.js'
 
-test('agent-team registry composition preserves tool identity and order', () => {
+test('agent-team tools require composition only when their gate is enabled', () => {
   const previousUserType = process.env.USER_TYPE
-  process.env.USER_TYPE = 'ant'
+  const previousOptIn = process.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
 
   try {
-    const tools = getAllBaseTools()
-    const createIndex = tools.indexOf(TeamCreateTool)
-    const deleteIndex = tools.indexOf(TeamDeleteTool)
+    process.env.USER_TYPE = 'external'
+    delete process.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
+    expect(() => getAllBaseTools()).not.toThrow()
 
-    expect(createIndex).toBeGreaterThan(-1)
-    expect(deleteIndex).toBe(createIndex + 1)
-  } finally {
-    if (previousUserType === undefined) delete process.env.USER_TYPE
-    else process.env.USER_TYPE = previousUserType
-  }
-})
+    process.env.USER_TYPE = 'ant'
+    expect(() => getAllBaseTools()).toThrow(
+      'Agent team tool runtime was not configured',
+    )
 
-test('bootstrap composition preserves tool identity and order', () => {
-  configureAgentTeamTools()
-  const previousUserType = process.env.USER_TYPE
-  process.env.USER_TYPE = 'ant'
-
-  try {
+    configureAgentTeamTools()
     const tools = getAllBaseTools()
     const createIndex = tools.indexOf(TeamCreateTool)
 
-    expect(createIndex).toBeGreaterThan(-1)
+    expect(tools[createIndex]).toBe(TeamCreateTool)
     expect(tools[createIndex + 1]).toBe(TeamDeleteTool)
   } finally {
     if (previousUserType === undefined) delete process.env.USER_TYPE
     else process.env.USER_TYPE = previousUserType
+    if (previousOptIn === undefined) {
+      delete process.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
+    } else {
+      process.env.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = previousOptIn
+    }
   }
 })
 
@@ -54,7 +51,7 @@ test('bootstrap owns the production provider for every tool entrypoint', () => {
         imported.kind === 'require-call' &&
         imported.path === './tools/TeamCreateTool/TeamCreateTool.js',
     ),
-  ).toBe(true)
+  ).toBe(false)
 
   const compositionSource = readFileSync(
     new URL('../bootstrap/agentTeamTools.ts', import.meta.url),

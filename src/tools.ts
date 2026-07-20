@@ -69,21 +69,20 @@ const getSkillTool = () =>
     .SkillTool as typeof import('./tools/SkillTool/SkillTool.js').SkillTool
 export type AgentTeamToolProvider = () => readonly [Tool, Tool]
 
-const compatibilityAgentTeamToolProvider: AgentTeamToolProvider = () => [
-  require('./tools/TeamCreateTool/TeamCreateTool.js')
-    .TeamCreateTool as typeof import('./tools/TeamCreateTool/TeamCreateTool.js').TeamCreateTool,
-  require('./tools/TeamDeleteTool/TeamDeleteTool.js')
-    .TeamDeleteTool as typeof import('./tools/TeamDeleteTool/TeamDeleteTool.js').TeamDeleteTool,
-]
-
-let provideAgentTeamTools: AgentTeamToolProvider =
-  compatibilityAgentTeamToolProvider
+let provideAgentTeamTools: AgentTeamToolProvider | undefined
 
 /** Compose the paired agent-team tools without changing their registry order. */
 export function configureAgentTeamToolProvider(
   provider: AgentTeamToolProvider,
 ): void {
   provideAgentTeamTools = provider
+}
+
+function getConfiguredAgentTeamTools(): readonly [Tool, Tool] {
+  if (!provideAgentTeamTools) {
+    throw new Error('Agent team tool runtime was not configured')
+  }
+  return provideAgentTeamTools()
 }
 
 const getSendMessageTool = () =>
@@ -245,7 +244,7 @@ export function getAllBaseTools(): Tools {
     ...(isWorktreeModeEnabled() ? [EnterWorktreeTool, ExitWorktreeTool] : []),
     getSendMessageTool(),
     ...(ListPeersTool ? [ListPeersTool] : []),
-    ...(isAgentSwarmsEnabled() ? provideAgentTeamTools() : []),
+    ...(isAgentSwarmsEnabled() ? getConfiguredAgentTeamTools() : []),
     ...(VerifyPlanExecutionTool ? [VerifyPlanExecutionTool] : []),
     ...(process.env.USER_TYPE === 'ant' && REPLTool ? [REPLTool] : []),
     ...(WorkflowTool ? [WorkflowTool] : []),

@@ -34,7 +34,7 @@ import { isBuiltInCommandName } from '../application/ports/builtInCommandNames.j
 import {
   isSessionShuttingDown,
   requestGracefulShutdown,
-} from '../application/ports/sessionShutdown.js'
+} from '../bootstrap/sessionShutdown.js'
 import {
   persistAgentColor,
   persistAgentName,

@@ -1,27 +1,32 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  isSessionShuttingDown,
-  requestGracefulShutdown,
-  resetSessionShutdownPort,
-  setSessionShutdownPort,
-} from './sessionShutdown.js'
+import { createSessionShutdownRegistry } from './sessionShutdown.js'
 
 describe('session shutdown port', () => {
-  test('delegates shutdown operations to the composed provider', () => {
+  test('isolates the registry and restores its caller-owned fallback', () => {
     const calls: Array<[number | undefined, string | undefined]> = []
-    setSessionShutdownPort({
+    const fallbackCalls: Array<[number | undefined, string | undefined]> = []
+    const registry = createSessionShutdownRegistry({
+      requestGracefulShutdown: (exitCode, reason) => {
+        fallbackCalls.push([exitCode, reason])
+      },
+      isShuttingDown: () => false,
+    })
+
+    registry.setSessionShutdownPort({
       requestGracefulShutdown: (exitCode, reason) => {
         calls.push([exitCode, reason])
       },
       isShuttingDown: () => true,
     })
 
-    requestGracefulShutdown(1, 'other')
+    registry.requestGracefulShutdown(1, 'other')
 
     expect(calls).toEqual([[1, 'other']])
-    expect(isSessionShuttingDown()).toBe(true)
+    expect(registry.isSessionShuttingDown()).toBe(true)
 
-    resetSessionShutdownPort()
-    expect(isSessionShuttingDown()).toBe(false)
+    registry.resetSessionShutdownPort()
+    registry.requestGracefulShutdown(undefined, 'fallback')
+    expect(fallbackCalls).toEqual([[undefined, 'fallback']])
+    expect(registry.isSessionShuttingDown()).toBe(false)
   })
 })

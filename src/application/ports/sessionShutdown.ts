@@ -4,33 +4,34 @@ export type SessionShutdownPort = {
   isShuttingDown(): boolean
 }
 
-const defaultPort: SessionShutdownPort = {
-  requestGracefulShutdown: (exitCode = 0) => {
-    // Preserve the synchronous exit-code contract when composition has not
-    // installed the full shutdown coordinator yet.
-    process.exitCode = exitCode
-  },
-  isShuttingDown: () => false,
+export type SessionShutdownRegistry = {
+  setSessionShutdownPort(nextPort: SessionShutdownPort): void
+  requestGracefulShutdown(exitCode?: number, reason?: string): void
+  isSessionShuttingDown(): boolean
+  resetSessionShutdownPort(): void
 }
 
-let port: SessionShutdownPort = defaultPort
+/** Create an isolated shutdown-port registry around a caller-owned fallback. */
+export function createSessionShutdownRegistry(
+  defaultPort: SessionShutdownPort,
+): SessionShutdownRegistry {
+  let port = defaultPort
 
-/** Install the process-level shutdown implementation during Bootstrap. */
-export function setSessionShutdownPort(nextPort: SessionShutdownPort): void {
-  port = nextPort
-}
+  return {
+    setSessionShutdownPort(nextPort) {
+      port = nextPort
+    },
 
-export function requestGracefulShutdown(
-  exitCode?: number,
-  reason?: string,
-): void {
-  port.requestGracefulShutdown(exitCode, reason)
-}
+    requestGracefulShutdown(exitCode, reason) {
+      port.requestGracefulShutdown(exitCode, reason)
+    },
 
-export function isSessionShuttingDown(): boolean {
-  return port.isShuttingDown()
-}
+    isSessionShuttingDown() {
+      return port.isShuttingDown()
+    },
 
-export function resetSessionShutdownPort(): void {
-  port = defaultPort
+    resetSessionShutdownPort() {
+      port = defaultPort
+    },
+  }
 }

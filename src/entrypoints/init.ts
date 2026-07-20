@@ -12,7 +12,7 @@ import { configureRemoteControlStartupPolicy } from '../bootstrap/remoteControlS
 import { sessionIdExists } from '../bootstrap/sessionFileExistence.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
-import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
+import { setSessionShutdownPort } from '../bootstrap/sessionShutdown.js'
 import { shutdownLspServerManager } from '../services/lsp/manager.js'
 import { populateOAuthAccountInfoIfNeeded } from '../services/oauth/client.js'
 import {

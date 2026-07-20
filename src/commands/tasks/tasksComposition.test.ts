@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import tasksCommand from './index.js'
 
 describe('tasks command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(tasksCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(tasksCommand.load()).rejects.toThrow(
+      'Tasks command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -24,7 +24,7 @@ describe('tasks command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './tasks.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

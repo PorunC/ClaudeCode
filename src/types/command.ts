@@ -96,6 +96,8 @@ export type LocalJSXCommandContext = ToolUseContext & {
     theme: ThemeName
   }
   onChangeAPIKey: () => void
+  /** Refresh auth-scoped managed settings after a successful login. */
+  refreshRemoteManagedSettings: () => Promise<void>
   onChangeDynamicMcpConfig?: (
     config: Record<string, ScopedMcpServerConfig>,
   ) => void

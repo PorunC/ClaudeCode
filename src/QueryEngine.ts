@@ -7,6 +7,7 @@ import {
   isSessionPersistenceDisabled,
 } from 'src/bootstrap/state.js'
 import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
+import { refreshRemoteManagedSettings } from './bootstrap/remoteManagedSettings.js'
 import { spawnTeammate } from './bootstrap/teammateSpawning.js'
 import { stopTask } from './bootstrap/taskStopping.js'
 import { userPromptSubmitHookRuntime } from './bootstrap/userPromptSubmitHooks.js'
@@ -370,6 +371,7 @@ export class QueryEngine {
         this.mutableMessages = fn(this.mutableMessages)
       },
       onChangeAPIKey: () => {},
+      refreshRemoteManagedSettings,
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,
@@ -529,6 +531,7 @@ export class QueryEngine {
       messages,
       setMessages: () => {},
       onChangeAPIKey: () => {},
+      refreshRemoteManagedSettings,
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,

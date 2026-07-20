@@ -172,6 +172,7 @@ import type { MCPServerConnection } from '../services/mcp/types.js';
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js';
 import { randomUUID, type UUID } from 'crypto';
 import { processSessionStartHooks } from '../bootstrap/sessionLifecycleHooks.js';
+import { refreshRemoteManagedSettings } from '../bootstrap/remoteManagedSettings.js';
 import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js';
 import { executeSessionEndHooks, getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHooks.js';
 import { type IDESelection, useIdeSelection } from '../hooks/useIdeSelection.js';
@@ -2514,6 +2515,7 @@ export function REPL({
         }
       },
       onChangeAPIKey: reverify,
+      refreshRemoteManagedSettings,
       readFileState: readFileState.current,
       toolExecutionMetrics,
       setToolJSX,

@@ -11,7 +11,6 @@ import { useMainLoopModel } from '../../hooks/useMainLoopModel.js';
 import { Text } from '../../ink.js';
 import { refreshGrowthBookAfterAuthChange } from '../../services/analytics/growthbook.js';
 import { refreshPolicyLimits } from '../../services/policyLimits/index.js';
-import { refreshRemoteManagedSettings } from '../../bootstrap/remoteManagedSettings.js';
 import type { LocalJSXCommandOnDone } from '../../types/command.js';
 import { stripSignatureBlocks } from '../../bootstrap/signatureBlocks.js';
 import { checkAndDisableAutoModeIfNeeded, checkAndDisableBypassPermissionsIfNeeded, resetAutoModeGateCheck, resetBypassPermissionsCheck } from '../../utils/permissions/bypassPermissionsKillswitch.js';
@@ -27,7 +26,7 @@ export async function call(onDone: LocalJSXCommandOnDone, context: LocalJSXComma
       // Reset cost state when switching accounts
       resetCostState();
       // Refresh remotely managed settings after login (non-blocking)
-      void refreshRemoteManagedSettings();
+      void context.refreshRemoteManagedSettings();
       // Refresh policy limits after login (non-blocking)
       void refreshPolicyLimits();
       // Clear user data cache BEFORE GrowthBook refresh so it picks up fresh credentials

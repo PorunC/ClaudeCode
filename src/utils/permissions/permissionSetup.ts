@@ -41,7 +41,7 @@ import {
   type PermissionMode,
   permissionModeFromString,
 } from './PermissionMode.js'
-import { applyPermissionRulesToPermissionContext } from './permissions.js'
+import { applyPermissionRulesToPermissionContext } from './permissionRuntime.js'
 import { loadAllPermissionRulesFromDisk } from './permissionsLoader.js'
 
 /* eslint-disable @typescript-eslint/no-require-imports */

@@ -27,7 +27,7 @@ import type {
 } from 'src/types/message.js'
 import { logForDebugging } from 'src/utils/debug.js'
 import type { PermissionDecision } from 'src/utils/permissions/PermissionResult.js'
-import { getRuleByContentsForTool } from 'src/utils/permissions/permissions.js'
+import { getRuleByContentsForTool } from 'src/utils/permissions/permissionRuntime.js'
 import {
   isOfficialMarketplaceName,
   parsePluginIdentifier,

@@ -6,7 +6,7 @@ import {
   getAskRules,
   getDenyRules,
   permissionRuleSourceDisplayString,
-} from './permissions.js'
+} from './permissionRuntime.js'
 
 /**
  * Type of shadowing that makes a rule unreachable

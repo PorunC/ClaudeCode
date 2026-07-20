@@ -4,7 +4,7 @@ import type { AppState } from '../../state/AppStateStore.js'
 import type { AssistantMessage } from '../../types/message.js'
 import type { PermissionUpdate } from '../../types/permissions.js'
 import type { Tool, ToolUseContext } from '../../Tool.js'
-import { createHasPermissionsToUseTool } from './permissions.js'
+import { createHasPermissionsToUseTool } from './permissionRuntime.js'
 
 function createContext(
   alwaysAllowRules: Record<string, string[]> = {},
@@ -33,6 +33,48 @@ function createContext(
 const assistantMessage = {
   message: { id: 'assistant-1' },
 } as AssistantMessage
+
+test('permission compatibility facade preserves runtime and checker identities', async () => {
+  const [facade, runtime, bootstrap, facadeSource, runtimeSource] =
+    await Promise.all([
+      import('./permissions.js'),
+      import('./permissionRuntime.js'),
+      import('../../bootstrap/permissionRequestHooks.js'),
+      Bun.file(new URL('./permissions.ts', import.meta.url)).text(),
+      Bun.file(new URL('./permissionRuntime.ts', import.meta.url)).text(),
+    ])
+  const runtimeExports = [
+    'applyPermissionRulesToPermissionContext',
+    'checkRuleBasedPermissions',
+    'createHasPermissionsToUseTool',
+    'deletePermissionRule',
+    'filterDeniedAgents',
+    'getAllowRules',
+    'getAskRuleForTool',
+    'getAskRules',
+    'getDenyRuleForAgent',
+    'getDenyRuleForTool',
+    'getDenyRules',
+    'getRuleByContentsForTool',
+    'permissionRuleSourceDisplayString',
+    'syncPermissionRulesFromDisk',
+    'toolAlwaysAllowedRule',
+  ] as const
+
+  for (const name of runtimeExports) {
+    expect(facade[name]).toBe(runtime[name])
+  }
+  expect(facade.hasPermissionsToUseTool).toBe(
+    bootstrap.hasPermissionsToUseTool,
+  )
+  expect(facadeSource).toContain("export * from './permissionRuntime.js'")
+  expect(facadeSource).toContain(
+    "from '../../bootstrap/permissionRequestHooks.js'",
+  )
+  expect(runtimeSource).not.toContain(
+    "import('../../bootstrap/permissionRequestHooks.js')",
+  )
+})
 
 test('permission checker loads the headless runtime only for a headless ask', async () => {
   const tool = {

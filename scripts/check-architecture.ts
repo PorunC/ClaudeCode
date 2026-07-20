@@ -750,14 +750,47 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
 ])
 const PERMISSIONS_FACADE_EXPORT_OWNERS = new Map([
   [
+    'applyPermissionRulesToPermissionContext',
+    'utils/permissions/permissionRuntime.ts',
+  ],
+  [
+    'checkRuleBasedPermissions',
+    'utils/permissions/permissionRuntime.ts',
+  ],
+  [
+    'createHasPermissionsToUseTool',
+    'utils/permissions/permissionRuntime.ts',
+  ],
+  [
     'createPermissionRequestMessage',
     'bootstrap/permissionRequestMessage.ts',
+  ],
+  ['deletePermissionRule', 'utils/permissions/permissionRuntime.ts'],
+  ['filterDeniedAgents', 'utils/permissions/permissionRuntime.ts'],
+  ['getAllowRules', 'utils/permissions/permissionRuntime.ts'],
+  ['getAskRuleForTool', 'utils/permissions/permissionRuntime.ts'],
+  ['getAskRules', 'utils/permissions/permissionRuntime.ts'],
+  ['getDenyRuleForAgent', 'utils/permissions/permissionRuntime.ts'],
+  ['getDenyRuleForTool', 'utils/permissions/permissionRuntime.ts'],
+  ['getDenyRules', 'utils/permissions/permissionRuntime.ts'],
+  [
+    'getRuleByContentsForTool',
+    'utils/permissions/permissionRuntime.ts',
   ],
   [
     'getRuleByContentsForToolName',
     'bootstrap/permissionRuleSelection.ts',
   ],
   ['hasPermissionsToUseTool', 'bootstrap/permissionRequestHooks.ts'],
+  [
+    'permissionRuleSourceDisplayString',
+    'utils/permissions/permissionRuntime.ts',
+  ],
+  [
+    'syncPermissionRulesFromDisk',
+    'utils/permissions/permissionRuntime.ts',
+  ],
+  ['toolAlwaysAllowedRule', 'utils/permissions/permissionRuntime.ts'],
 ])
 const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['addMcpConfig', 'bootstrap/mcpConfigMutations.ts'],

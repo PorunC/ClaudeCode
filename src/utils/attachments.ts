@@ -119,7 +119,7 @@ import {
   formatAgentLine,
   shouldInjectAgentListInMessages,
 } from '../tools/AgentTool/prompt.js'
-import { filterDeniedAgents } from './permissions/permissions.js'
+import { filterDeniedAgents } from './permissions/permissionRuntime.js'
 import { getSubscriptionType } from './auth.js'
 import { mcpInfoFromString } from '../services/mcp/mcpStringUtils.js'
 import { pathInAllowedWorkingPath } from './permissions/filesystem.js'

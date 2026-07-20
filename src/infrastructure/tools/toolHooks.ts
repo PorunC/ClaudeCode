@@ -23,7 +23,7 @@ import {
   type PermissionDecisionReason,
   type PermissionResult,
 } from '../../utils/permissions/PermissionResult.js'
-import { checkRuleBasedPermissions } from '../../utils/permissions/permissions.js'
+import { checkRuleBasedPermissions } from '../../utils/permissions/permissionRuntime.js'
 import { formatError } from '../../utils/toolErrors.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import type { McpServerType, MessageUpdateLazy } from './toolExecution.js'

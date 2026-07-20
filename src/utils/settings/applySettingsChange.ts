@@ -10,7 +10,7 @@ import {
   createDisabledBypassPermissionsContext,
   isBypassPermissionsModeDisabled,
 } from '../permissions/permissionSetup.js'
-import { syncPermissionRulesFromDisk } from '../permissions/permissions.js'
+import { syncPermissionRulesFromDisk } from '../permissions/permissionRuntime.js'
 import { loadAllPermissionRulesFromDisk } from '../permissions/permissionsLoader.js'
 import type { SettingSource } from './constants.js'
 import { getInitialSettings } from './settings.js'

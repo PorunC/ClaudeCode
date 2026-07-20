@@ -10,7 +10,7 @@ import {
   applyPermissionUpdates,
   persistPermissionUpdates,
 } from '../utils/permissions/PermissionUpdate.js'
-import { createHasPermissionsToUseTool } from '../utils/permissions/permissions.js'
+import { createHasPermissionsToUseTool } from '../utils/permissions/permissionRuntime.js'
 import {
   createProductionAgentHookExecutor,
   type AgentHookModuleLoader,

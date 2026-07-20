@@ -119,7 +119,7 @@ test('headless permission checking is composed by the PermissionRequest owner', 
   const [coreSource, resolverSource, bootstrapSource, ...consumerSources] =
     await Promise.all([
       Bun.file(
-        new URL('../utils/permissions/permissions.ts', import.meta.url),
+        new URL('../utils/permissions/permissionRuntime.ts', import.meta.url),
       ).text(),
       Bun.file(
         new URL(
@@ -140,7 +140,7 @@ test('headless permission checking is composed by the PermissionRequest owner', 
     coreImports.some(imported => imported.path === '../hooks.js'),
   ).toBe(false)
   expect(coreSource).toContain('loadHeadlessPermissionRequestRuntime')
-  expect(coreSource).toContain(
+  expect(coreSource).not.toContain(
     "'../../bootstrap/permissionRequestHooks.js'",
   )
   expect(resolverSource).not.toContain('/bootstrap/')

@@ -82,6 +82,7 @@ import {
 } from '../domain/session/sessionMetadataState.js'
 import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
+import { extractSessionMetadataTailPatch } from '../infrastructure/session/sessionMetadataTail.js'
 import { extractTag } from '../shared/text/extractTag.js'
 import type { QueueOperationMessage } from '../types/messageQueueTypes.js'
 import { uniq } from './array.js'
@@ -739,38 +740,13 @@ class Project {
     // failure → extract returns null → cache is the only source of truth.
     const tail = readFileTailSync(this.sessionFile)
 
-    // Absorb any fresher SDK-written title/tag into our cache. If the SDK
-    // wrote while we had the session open, our cache is stale — the tail
-    // value is authoritative. If the tail has nothing (evicted or never
-    // written externally), the cache stands.
-    //
-    // Filter with startsWith to match only top-level JSONL entries (col 0)
-    // and not "type":"tag" appearing inside a nested tool_use input that
-    // happens to be JSON-serialized into a message.
-    const tailLines = tail.split('\n')
-    if (!skipTitleRefresh) {
-      const titleLine = tailLines.findLast(l =>
-        l.startsWith('{"type":"custom-title"'),
-      )
-      if (titleLine) {
-        const tailTitle = extractLastJsonStringField(titleLine, 'customTitle')
-        // `!== undefined` distinguishes no-match from empty-string match.
-        // renameSession rejects empty titles, but the CLI is defensive: an
-        // external writer with customTitle:"" should clear the cache so the
-        // re-append below skips it (instead of resurrecting a stale title).
-        if (tailTitle !== undefined) {
-          this.updateSessionMetadata({ customTitle: tailTitle || undefined })
-        }
-      }
-    }
-    const tagLine = tailLines.findLast(l => l.startsWith('{"type":"tag"'))
-    if (tagLine) {
-      const tailTag = extractLastJsonStringField(tagLine, 'tag')
-      // Same: tagSession(id, null) writes `tag:""` to clear.
-      if (tailTag !== undefined) {
-        this.updateSessionMetadata({ tag: tailTag || undefined })
-      }
-    }
+    // Absorb fresher SDK-written title/tag values before re-appending the
+    // authoritative cache. Empty values are explicit clears.
+    this.updateSessionMetadata(
+      extractSessionMetadataTailPatch(tail, skipTitleRefresh, {
+        extractStringField: extractLastJsonStringField,
+      }),
+    )
 
     const entries = projectSessionMetadataEntries(
       sessionId,

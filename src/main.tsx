@@ -152,6 +152,7 @@ import { configureDoctorCommandLoader } from 'src/commands/doctor/index.js';
 import { configureHelpCommandLoader } from 'src/commands/help/index.js';
 import { configureReloadPluginsCommandLoader } from 'src/commands/reload-plugins/index.js';
 import { configureResumeCommandLoader } from 'src/commands/resume/index.js';
+import { configureInstructionsLoadedHookRuntime } from 'src/utils/claudemd.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
 import { clearServerCache } from 'src/services/mcp/client.js';
@@ -522,6 +523,7 @@ const _pendingSSH: PendingSSH | undefined = feature('SSH_REMOTE') ? {
 export async function main() {
   profileCheckpoint('main_function_start');
   configureSessionEndHookRuntime(() => import('./utils/hooks.js'));
+  configureInstructionsLoadedHookRuntime(() => import('./utils/hooks.js'));
   configureAgentsCommandLoader(async () => {
     const { createAgentsCommandCall } = await import('./commands/agents/agents.js');
     return { call: createAgentsCommandCall(getTools) };

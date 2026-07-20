@@ -42,6 +42,11 @@ import {
 import picomatch from 'picomatch'
 import { logEvent } from 'src/services/analytics/index.js'
 import {
+  dispatchEagerInstructionsLoadedHooks,
+  type InstructionsLoadedHookRuntimeLoader,
+  type InstructionsLoadReason,
+} from '../application/hooks/instructionsLoaded.js'
+import {
   getAdditionalDirectoriesForClaudeMd,
   getOriginalCwd,
 } from '../bootstrap/state.js'
@@ -66,12 +71,6 @@ import {
 } from './frontmatterParser.js'
 import { getFsImplementation, safeResolvePath } from './fsOperations.js'
 import { findCanonicalGitRoot, findGitRoot } from './git.js'
-import {
-  executeInstructionsLoadedHooks,
-  hasInstructionsLoadedHook,
-  type InstructionsLoadReason,
-  type InstructionsMemoryType,
-} from './hooks.js'
 import type { MemoryType } from './memory/types.js'
 import { expandPath } from './path.js'
 import { pathInWorkingPath } from './permissions/filesystem.js'
@@ -83,6 +82,19 @@ const teamMemPaths = feature('TEAMMEM')
   ? (require('../memdir/teamMemPaths.js') as typeof import('../memdir/teamMemPaths.js'))
   : null
 /* eslint-enable @typescript-eslint/no-require-imports */
+
+const compatibilityInstructionsLoadedHookRuntimeLoader: InstructionsLoadedHookRuntimeLoader =
+  () => import('./hooks.js')
+
+let loadInstructionsLoadedHookRuntime: InstructionsLoadedHookRuntimeLoader =
+  compatibilityInstructionsLoadedHookRuntimeLoader
+
+/** Compose instruction auditing without coupling memory discovery to hooks. */
+export function configureInstructionsLoadedHookRuntime(
+  loader: InstructionsLoadedHookRuntimeLoader,
+): void {
+  loadInstructionsLoadedHookRuntime = loader
+}
 
 let hasLoggedInitialLoad = false
 
@@ -1053,37 +1065,18 @@ export const getMemoryFiles = memoize(
     // 'session_start' reason.
     if (!forceIncludeExternal) {
       const eagerLoadReason = consumeNextEagerLoadReason()
-      if (eagerLoadReason !== undefined && hasInstructionsLoadedHook()) {
-        for (const file of result) {
-          if (!isInstructionsMemoryType(file.type)) continue
-          const loadReason = file.parent ? 'include' : eagerLoadReason
-          void executeInstructionsLoadedHooks(
-            file.path,
-            file.type,
-            loadReason,
-            {
-              globs: file.globs,
-              parentFilePath: file.parent,
-            },
-          )
-        }
+      if (eagerLoadReason !== undefined) {
+        await dispatchEagerInstructionsLoadedHooks(
+          result,
+          eagerLoadReason,
+          loadInstructionsLoadedHookRuntime,
+        )
       }
     }
 
     return result
   },
 )
-
-function isInstructionsMemoryType(
-  type: MemoryType,
-): type is InstructionsMemoryType {
-  return (
-    type === 'User' ||
-    type === 'Project' ||
-    type === 'Local' ||
-    type === 'Managed'
-  )
-}
 
 // Load reason to report for top-level (non-included) files on the next eager
 // getMemoryFiles() pass. Set to 'compact' by resetGetMemoryFilesCache when

@@ -5,6 +5,14 @@
  */
 import { basename } from 'path'
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
+import type {
+  InstructionsLoadReason,
+  InstructionsMemoryType,
+} from '../application/hooks/instructionsLoaded.js'
+export type {
+  InstructionsLoadReason,
+  InstructionsMemoryType,
+} from '../application/hooks/instructionsLoaded.js'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import { pathExists } from './file.js'
 import { wrapSpawn } from './ShellCommand.js'
@@ -4287,15 +4295,6 @@ export function executeFileChangedHooks(
   }
   return executeEnvHooks(hookInput, timeoutMs)
 }
-
-export type InstructionsLoadReason =
-  | 'session_start'
-  | 'nested_traversal'
-  | 'path_glob_match'
-  | 'include'
-  | 'compact'
-
-export type InstructionsMemoryType = 'User' | 'Project' | 'Local' | 'Managed'
 
 /**
  * Check if InstructionsLoaded hooks are configured (without executing them).

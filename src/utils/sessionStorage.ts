@@ -75,6 +75,11 @@ import {
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
 import { projectSessionMetadataEntries } from '../domain/session/sessionMetadataEntries.js'
+import {
+  mergeRestoredSessionMetadata,
+  type RestoredSessionMetadata,
+  type SessionMetadataState,
+} from '../domain/session/sessionMetadataState.js'
 import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractTag } from '../shared/text/extractTag.js'
@@ -528,20 +533,7 @@ const REMOTE_FLUSH_INTERVAL_MS = 10
 
 class Project {
   // Minimal cache for current session only (not all sessions)
-  currentSessionTag: string | undefined
-  currentSessionTitle: string | undefined
-  currentSessionAgentName: string | undefined
-  currentSessionAgentColor: string | undefined
-  currentSessionLastPrompt: string | undefined
-  currentSessionAgentSetting: string | undefined
-  currentSessionMode: 'coordinator' | 'normal' | undefined
-  // Tri-state: undefined = never touched (don't write), null = exited worktree,
-  // object = currently in worktree. reAppendSessionMetadata writes null so
-  // --resume knows the session exited (vs. crashed while inside).
-  currentSessionWorktree: PersistedWorktreeSession | null | undefined
-  currentSessionPrNumber: number | undefined
-  currentSessionPrUrl: string | undefined
-  currentSessionPrRepository: string | undefined
+  private currentSessionMetadata: SessionMetadataState = {}
 
   sessionFile: string | null = null
   // Entries buffered while sessionFile is null. Flushed by materializeSessionFile
@@ -565,6 +557,28 @@ class Project {
   private readonly MAX_CHUNK_BYTES = 100 * 1024 * 1024
 
   constructor() {}
+
+  getSessionMetadata(): Readonly<SessionMetadataState> {
+    return this.currentSessionMetadata
+  }
+
+  updateSessionMetadata(metadata: Partial<SessionMetadataState>): void {
+    this.currentSessionMetadata = {
+      ...this.currentSessionMetadata,
+      ...metadata,
+    }
+  }
+
+  restoreSessionMetadata(metadata: RestoredSessionMetadata): void {
+    this.currentSessionMetadata = mergeRestoredSessionMetadata(
+      this.currentSessionMetadata,
+      metadata,
+    )
+  }
+
+  clearSessionMetadata(): void {
+    this.currentSessionMetadata = {}
+  }
 
   /** @internal Reset flush/queue state for testing. */
   _resetFlushState(): void {
@@ -745,7 +759,7 @@ class Project {
         // external writer with customTitle:"" should clear the cache so the
         // re-append below skips it (instead of resurrecting a stale title).
         if (tailTitle !== undefined) {
-          this.currentSessionTitle = tailTitle || undefined
+          this.updateSessionMetadata({ customTitle: tailTitle || undefined })
         }
       }
     }
@@ -754,23 +768,14 @@ class Project {
       const tailTag = extractLastJsonStringField(tagLine, 'tag')
       // Same: tagSession(id, null) writes `tag:""` to clear.
       if (tailTag !== undefined) {
-        this.currentSessionTag = tailTag || undefined
+        this.updateSessionMetadata({ tag: tailTag || undefined })
       }
     }
 
-    const entries = projectSessionMetadataEntries(sessionId, {
-      lastPrompt: this.currentSessionLastPrompt,
-      customTitle: this.currentSessionTitle,
-      tag: this.currentSessionTag,
-      agentName: this.currentSessionAgentName,
-      agentColor: this.currentSessionAgentColor,
-      agentSetting: this.currentSessionAgentSetting,
-      mode: this.currentSessionMode,
-      worktreeSession: this.currentSessionWorktree,
-      prNumber: this.currentSessionPrNumber,
-      prUrl: this.currentSessionPrUrl,
-      prRepository: this.currentSessionPrRepository,
-    })
+    const entries = projectSessionMetadataEntries(
+      sessionId,
+      this.currentSessionMetadata,
+    )
     for (const entry of entries) {
       appendEntryToFile(
         this.sessionFile,
@@ -1018,8 +1023,10 @@ class Project {
         const text = getFirstMeaningfulUserMessageTextContent(messages)
         if (text) {
           const flat = text.replace(/\n/g, ' ').trim()
-          this.currentSessionLastPrompt =
-            flat.length > 200 ? flat.slice(0, 200).trim() + '…' : flat
+          this.updateSessionMetadata({
+            lastPrompt:
+              flat.length > 200 ? flat.slice(0, 200).trim() + '…' : flat,
+          })
         }
       }
     })
@@ -2418,7 +2425,7 @@ export async function saveCustomTitle(
   })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
-    getProject().currentSessionTitle = customTitle
+    getProject().updateSessionMetadata({ customTitle })
   }
   logEvent('tengu_session_renamed', {
     source:
@@ -2482,7 +2489,7 @@ export async function saveTag(sessionId: UUID, tag: string, fullPath?: string) {
   appendEntryToFile(resolvedPath, { type: 'tag', tag, sessionId })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
-    getProject().currentSessionTag = tag
+    getProject().updateSessionMetadata({ tag })
   }
   logEvent('tengu_session_tagged', {})
 }
@@ -2509,10 +2516,7 @@ export async function linkSessionToPR(
   })
   // Cache for current session so reAppendSessionMetadata can re-write after compaction
   if (sessionId === getSessionId()) {
-    const project = getProject()
-    project.currentSessionPrNumber = prNumber
-    project.currentSessionPrUrl = prUrl
-    project.currentSessionPrRepository = prRepository
+    getProject().updateSessionMetadata({ prNumber, prUrl, prRepository })
   }
   logEvent('tengu_session_linked_to_pr', { prNumber })
 }
@@ -2520,7 +2524,7 @@ export async function linkSessionToPR(
 export function getCurrentSessionTag(sessionId: UUID): string | undefined {
   // Only returns tag for current session (the only one we cache)
   if (sessionId === getSessionId()) {
-    return getProject().currentSessionTag
+    return getProject().getSessionMetadata().tag
   }
   return undefined
 }
@@ -2530,13 +2534,13 @@ export function getCurrentSessionTitle(
 ): string | undefined {
   // Only returns title for current session (the only one we cache)
   if (sessionId === getSessionId()) {
-    return getProject().currentSessionTitle
+    return getProject().getSessionMetadata().customTitle
   }
   return undefined
 }
 
 export function getCurrentSessionAgentColor(): string | undefined {
-  return getProject().currentSessionAgentColor
+  return getProject().getSessionMetadata().agentColor
 }
 
 /**
@@ -2544,33 +2548,10 @@ export function getCurrentSessionAgentColor(): string | undefined {
  * Populates the cache so metadata is available for display (e.g. the
  * agent banner) and re-appended on session exit via reAppendSessionMetadata.
  */
-export function restoreSessionMetadata(meta: {
-  customTitle?: string
-  tag?: string
-  agentName?: string
-  agentColor?: string
-  agentSetting?: string
-  mode?: 'coordinator' | 'normal'
-  worktreeSession?: PersistedWorktreeSession | null
-  prNumber?: number
-  prUrl?: string
-  prRepository?: string
-}): void {
-  const project = getProject()
-  // ??= so --name (cacheSessionTitle) wins over the resumed
-  // session's title. REPL.tsx clears before calling, so /resume is unaffected.
-  if (meta.customTitle) project.currentSessionTitle ??= meta.customTitle
-  if (meta.tag !== undefined) project.currentSessionTag = meta.tag || undefined
-  if (meta.agentName) project.currentSessionAgentName = meta.agentName
-  if (meta.agentColor) project.currentSessionAgentColor = meta.agentColor
-  if (meta.agentSetting) project.currentSessionAgentSetting = meta.agentSetting
-  if (meta.mode) project.currentSessionMode = meta.mode
-  if (meta.worktreeSession !== undefined)
-    project.currentSessionWorktree = meta.worktreeSession
-  if (meta.prNumber !== undefined)
-    project.currentSessionPrNumber = meta.prNumber
-  if (meta.prUrl) project.currentSessionPrUrl = meta.prUrl
-  if (meta.prRepository) project.currentSessionPrRepository = meta.prRepository
+export function restoreSessionMetadata(meta: RestoredSessionMetadata): void {
+  // Startup --name keeps precedence. Interactive /resume clears first, so its
+  // restored title remains unaffected.
+  getProject().restoreSessionMetadata(meta)
 }
 
 /**
@@ -2579,18 +2560,7 @@ export function restoreSessionMetadata(meta: {
  * from the previous session does not leak into the new one.
  */
 export function clearSessionMetadata(): void {
-  const project = getProject()
-  project.currentSessionTitle = undefined
-  project.currentSessionTag = undefined
-  project.currentSessionAgentName = undefined
-  project.currentSessionAgentColor = undefined
-  project.currentSessionLastPrompt = undefined
-  project.currentSessionAgentSetting = undefined
-  project.currentSessionMode = undefined
-  project.currentSessionWorktree = undefined
-  project.currentSessionPrNumber = undefined
-  project.currentSessionPrUrl = undefined
-  project.currentSessionPrRepository = undefined
+  getProject().clearSessionMetadata()
 }
 
 /**
@@ -2615,7 +2585,7 @@ export async function saveAgentName(
   appendEntryToFile(resolvedPath, { type: 'agent-name', agentName, sessionId })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
-    getProject().currentSessionAgentName = agentName
+    getProject().updateSessionMetadata({ agentName })
     void updateSessionName(agentName)
   }
   logEvent('tengu_agent_name_set', {
@@ -2637,7 +2607,7 @@ export async function saveAgentColor(
   })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
-    getProject().currentSessionAgentColor = agentColor
+    getProject().updateSessionMetadata({ agentColor })
   }
   logEvent('tengu_agent_color_set', {})
 }
@@ -2648,7 +2618,7 @@ export async function saveAgentColor(
  * Cache-only here to avoid creating metadata-only session files at startup.
  */
 export function saveAgentSetting(agentSetting: string): void {
-  getProject().currentSessionAgentSetting = agentSetting
+  getProject().updateSessionMetadata({ agentSetting })
 }
 
 /**
@@ -2657,7 +2627,7 @@ export function saveAgentSetting(agentSetting: string): void {
  * orphan metadata-only file is created before the session ID is finalized.
  */
 export function cacheSessionTitle(customTitle: string): void {
-  getProject().currentSessionTitle = customTitle
+  getProject().updateSessionMetadata({ customTitle })
 }
 
 /**
@@ -2666,7 +2636,7 @@ export function cacheSessionTitle(customTitle: string): void {
  * Cache-only here to avoid creating metadata-only session files at startup.
  */
 export function saveMode(mode: 'coordinator' | 'normal'): void {
-  getProject().currentSessionMode = mode
+  getProject().updateSessionMetadata({ mode })
 }
 
 /**
@@ -2695,7 +2665,7 @@ export function saveWorktreeState(
       }
     : null
   const project = getProject()
-  project.currentSessionWorktree = stripped
+  project.updateSessionMetadata({ worktreeSession: stripped })
   // Write eagerly when the file already exists (mid-session enter/exit).
   // For --worktree startup, sessionFile is null — materializeSessionFile
   // will write it on the first message via reAppendSessionMetadata.

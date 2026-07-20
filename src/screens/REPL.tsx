@@ -1928,7 +1928,7 @@ export function REPL({
         });
       } else {
         // Fork: same re-persist as /clear (conversation.ts). The clear
-        // above wiped currentSessionWorktree, forkLog doesn't carry it,
+        // above wiped the cached worktree state, forkLog doesn't carry it,
         // and the process is still in the same worktree.
         const ws = getCurrentWorktreeSession();
         if (ws) saveWorktreeState(ws);

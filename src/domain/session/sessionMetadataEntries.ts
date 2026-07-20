@@ -1,19 +1,6 @@
 import type { UUID } from 'crypto'
-import type { Entry, PersistedWorktreeSession } from '../../types/logs.js'
-
-export type SessionMetadataSnapshot = {
-  lastPrompt?: string
-  customTitle?: string
-  tag?: string
-  agentName?: string
-  agentColor?: string
-  agentSetting?: string
-  mode?: 'coordinator' | 'normal'
-  worktreeSession?: PersistedWorktreeSession | null
-  prNumber?: number
-  prUrl?: string
-  prRepository?: string
-}
+import type { Entry } from '../../types/logs.js'
+import type { SessionMetadataState } from './sessionMetadataState.js'
 
 type ReappendableMetadataEntry = Extract<
   Entry,
@@ -42,7 +29,7 @@ export type SessionMetadataEntryDraft =
  */
 export function projectSessionMetadataEntries(
   sessionId: UUID,
-  metadata: Readonly<SessionMetadataSnapshot>,
+  metadata: Readonly<SessionMetadataState>,
 ): SessionMetadataEntryDraft[] {
   const entries: SessionMetadataEntryDraft[] = []
 

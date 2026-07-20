@@ -324,7 +324,7 @@ type ResumeLoadResult = {
  *
  * When --worktree already created a fresh worktree, that takes precedence
  * over the resumed session's state. restoreSessionMetadata just overwrote
- * project.currentSessionWorktree with the stale transcript value, so
+ * the cached worktree state with the stale transcript value, so
  * re-assert the fresh worktree here before adoptResumedSessionFile writes
  * it back to disk.
  */

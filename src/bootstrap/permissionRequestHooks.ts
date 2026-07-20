@@ -23,8 +23,11 @@ const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
 }
 
 const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../utils/hooks/execAgentHook.js')
-  return { createAgentHookExecutor: module.createAgentHookExecutor }
+  const module = await import('../utils/hooks/execAgentHookCore.js')
+  return {
+    createAgentHookExecutor: query =>
+      module.createAgentHookExecutor(query, hasPermissionsToUseTool),
+  }
 }
 
 const toolLifecycleHooks = createToolLifecycleHookRuntime(

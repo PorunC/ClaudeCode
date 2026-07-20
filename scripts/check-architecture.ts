@@ -39,6 +39,7 @@ const IMAGE_VALIDATION_FACADE = 'src/utils/imageValidation.ts'
 const MESSAGE_PREDICATES_FACADE = 'src/utils/messagePredicates.ts'
 const ATTACHMENTS_FACADE = 'src/utils/attachments.ts'
 const HOOKS_FACADE = 'src/utils/hooks.ts'
+const AGENT_HOOK_FACADE = 'src/utils/hooks/execAgentHook.ts'
 const TOOL_SEARCH_PROMPT_FACADE = 'src/tools/ToolSearchTool/prompt.ts'
 const SKILL_PROMPT_FACADE = 'src/tools/SkillTool/prompt.ts'
 const TOKEN_ESTIMATION_FACADE = 'src/services/tokenEstimation.ts'
@@ -425,6 +426,9 @@ const HOOKS_FACADE_EXPORT_OWNERS = new Map([
   ['hasBlockingResult', 'application/hooks/hasBlockingResult.ts'],
   ['hasInstructionsLoadedHook', 'bootstrap/instructionsLoadedHooks.ts'],
   ['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts'],
+])
+const AGENT_HOOK_FACADE_EXPORT_OWNERS = new Map([
+  ['createAgentHookExecutor', 'execAgentHookCore.ts'],
 ])
 const ADVISOR_FACADE_EXPORT_OWNERS = new Map([
   ['AdvisorBlock', 'domain/conversation/advisorBlocks.ts'],
@@ -943,6 +947,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [MESSAGE_PREDICATES_FACADE, MESSAGE_PREDICATES_FACADE_EXPORT_OWNERS],
   [ATTACHMENTS_FACADE, ATTACHMENTS_FACADE_EXPORT_OWNERS],
   [HOOKS_FACADE, HOOKS_FACADE_EXPORT_OWNERS],
+  [AGENT_HOOK_FACADE, AGENT_HOOK_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_PROMPT_FACADE, TOOL_SEARCH_PROMPT_FACADE_EXPORT_OWNERS],
   [SKILL_PROMPT_FACADE, SKILL_PROMPT_FACADE_EXPORT_OWNERS],
   [TOKEN_ESTIMATION_FACADE, TOKEN_ESTIMATION_FACADE_EXPORT_OWNERS],

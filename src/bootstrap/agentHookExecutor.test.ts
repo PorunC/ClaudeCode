@@ -4,6 +4,9 @@ import type {
   AgentHookExecutor,
   AgentHookQuery,
 } from '../application/ports/agentHook.js'
+import type { ToolUseContext } from '../Tool.js'
+import * as agentHookFacade from '../utils/hooks/execAgentHook.js'
+import { createAgentHookExecutor as createAgentHookExecutorCore } from '../utils/hooks/execAgentHookCore.js'
 import { createProductionAgentHookExecutor } from './agentHookExecutor.js'
 
 describe('agent hook executor composition', () => {
@@ -62,13 +65,55 @@ describe('agent hook executor composition', () => {
     expect(implementationLoads).toBe(1)
   })
 
+  test('injects tool permission handling into the agent-hook core', async () => {
+    const canUseTool = async () => ({ behavior: 'deny' as const })
+    let receivedCanUseTool: unknown
+    const query: AgentHookQuery<ToolUseContext> = async function* (params) {
+      receivedCanUseTool = params.canUseTool
+    }
+    let appState = {
+      sessionHooks: new Map(),
+    }
+    const context = {
+      abortController: new AbortController(),
+      options: { tools: [] },
+      setAppState(updater: (state: typeof appState) => typeof appState) {
+        appState = updater(appState)
+      },
+      setResponseLength() {},
+    } as unknown as ToolUseContext
+    const executor = createAgentHookExecutorCore(query, canUseTool)
+
+    const result = await executor(
+      { type: 'agent', prompt: 'verify' },
+      'Stop',
+      'Stop',
+      '{}',
+      new AbortController().signal,
+      context,
+      undefined,
+      [],
+      undefined,
+    )
+
+    expect(receivedCanUseTool).toBe(canUseTool)
+    expect(result.outcome).toBe('cancelled')
+    expect(createAgentHookExecutorCore.length).toBe(2)
+    expect(agentHookFacade.createAgentHookExecutor.length).toBe(1)
+    expect(agentHookFacade.execAgentHook.length).toBe(9)
+  })
+
   test('keeps the hook facade free of a static executor-to-query edge', () => {
     const hooksSource = readFileSync(
       new URL('../utils/hooks.ts', import.meta.url),
       'utf8',
     )
-    const executorSource = readFileSync(
+    const executorFacadeSource = readFileSync(
       new URL('../utils/hooks/execAgentHook.ts', import.meta.url),
+      'utf8',
+    )
+    const executorCoreSource = readFileSync(
+      new URL('../utils/hooks/execAgentHookCore.ts', import.meta.url),
       'utf8',
     )
     const compositionSource = readFileSync(
@@ -78,9 +123,12 @@ describe('agent hook executor composition', () => {
     const hooksImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
       hooksSource,
     )
-    const executorImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
-      executorSource,
-    )
+    const executorFacadeImports = new Bun.Transpiler({
+      loader: 'ts',
+    }).scanImports(executorFacadeSource)
+    const executorCoreImports = new Bun.Transpiler({
+      loader: 'ts',
+    }).scanImports(executorCoreSource)
     const compositionImports = new Bun.Transpiler({
       loader: 'ts',
     }).scanImports(compositionSource)
@@ -93,27 +141,31 @@ describe('agent hook executor composition', () => {
       ),
     ).toBe(false)
     expect(
-      executorImports.some(
-        imported =>
-          imported.kind === 'import-statement' &&
-          imported.path === '../../query.js',
-      ),
-    ).toBe(false)
-    expect(
-      executorImports.some(
+      executorFacadeImports.some(
         imported =>
           imported.kind === 'dynamic-import' &&
           imported.path === '../../query/agentHookQuery.js',
       ),
     ).toBe(true)
     expect(
-      executorImports.some(imported => imported.path === '../../query.js'),
+      executorFacadeImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === '../../bootstrap/permissionRequestHooks.js',
+      ),
+    ).toBe(true)
+    expect(
+      executorCoreImports.some(
+        imported =>
+          imported.path === '../../query/agentHookQuery.js' ||
+          imported.path === '../../bootstrap/permissionRequestHooks.js',
+      ),
     ).toBe(false)
     expect(
-      executorImports.some(imported => imported.path === '../../tools.js'),
+      executorCoreImports.some(imported => imported.path === '../../tools.js'),
     ).toBe(false)
     expect(
-      executorImports.some(
+      executorCoreImports.some(
         imported =>
           imported.kind === 'import-statement' &&
           imported.path === '../../constants/tools.js',

@@ -11,7 +11,6 @@ const permissionCheckerConsumers = [
   '../entrypoints/mcp.ts',
   '../hooks/toolPermission/handlers/interactiveHandler.ts',
   '../hooks/useCanUseTool.tsx',
-  '../utils/hooks/execAgentHook.ts',
   '../utils/processUserInput/processSlashCommand.tsx',
   '../utils/promptShellExecution.ts',
   '../utils/swarm/inProcessRunner.ts',
@@ -31,6 +30,8 @@ test('interactive PermissionRequest Hook runtime preserves its layer boundaries'
     useCanUseToolSource,
     launcherSource,
     dialogLaunchersSource,
+    agentHookCoreSource,
+    agentHookFacadeSource,
   ] = await Promise.all([
     Bun.file(
       new URL(
@@ -54,6 +55,10 @@ test('interactive PermissionRequest Hook runtime preserves its layer boundaries'
     Bun.file(new URL('../hooks/useCanUseTool.tsx', import.meta.url)).text(),
     Bun.file(new URL('../replLauncher.tsx', import.meta.url)).text(),
     Bun.file(new URL('../dialogLaunchers.tsx', import.meta.url)).text(),
+    Bun.file(
+      new URL('../utils/hooks/execAgentHookCore.ts', import.meta.url),
+    ).text(),
+    Bun.file(new URL('../utils/hooks/execAgentHook.ts', import.meta.url)).text(),
   ])
 
   expect(portSource).not.toContain('/bootstrap/')
@@ -69,11 +74,21 @@ test('interactive PermissionRequest Hook runtime preserves its layer boundaries'
   )
   expect(bootstrapSource).not.toContain("import('../query.js')")
   expect(bootstrapSource).toContain(
+    "import('../utils/hooks/execAgentHookCore.js')",
+  )
+  expect(bootstrapSource).not.toContain(
     "import('../utils/hooks/execAgentHook.js')",
   )
   expect(bootstrapSource).toContain('createProductionAgentHookExecutor(')
+  expect(bootstrapSource).toContain(
+    'module.createAgentHookExecutor(query, hasPermissionsToUseTool)',
+  )
   expect(bootstrapSource).toContain('Object.freeze({')
   expect(bootstrapSource).not.toContain("from '../utils/hooks.js'")
+  expect(agentHookCoreSource).not.toContain('permissionRequestHooks.js')
+  expect(agentHookFacadeSource).toContain(
+    "'../../bootstrap/permissionRequestHooks.js'",
+  )
 
   expect(presentationSource).toContain(
     '/application/ports/permissionRequestHooks.js',

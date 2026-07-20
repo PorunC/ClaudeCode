@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import doctorCommand from './index.js'
 
 describe('doctor command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(doctorCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(doctorCommand.load()).rejects.toThrow(
+      'Doctor command runtime was not configured',
+    )
   })
 
   test('preserves the live disable environment gate', () => {
@@ -45,7 +45,7 @@ describe('doctor command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './doctor.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

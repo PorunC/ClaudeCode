@@ -149,7 +149,7 @@ import {
 } from 'src/utils/permissions/PermissionPromptToolResultSchema.js'
 import { createAbortController } from 'src/utils/abortController.js'
 import { createCombinedAbortSignal } from 'src/utils/combinedAbortSignal.js'
-import { generateSessionTitle } from 'src/utils/sessionTitle.js'
+import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/session/generateAndPersistSessionTitle.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -214,7 +214,6 @@ import {
   recordAttributionSnapshot,
   saveAgentSetting,
   saveMode,
-  saveAiGeneratedTitle,
   restoreSessionMetadata,
 } from 'src/utils/sessionStorage.js'
 import { incrementPromptCount } from 'src/utils/commitAttribution.js'
@@ -503,6 +502,7 @@ export async function runHeadless(
     setupTrigger?: 'init' | 'maintenance' | undefined
     sessionStartHooksPromise?: ReturnType<typeof processSessionStartHooks>
     setSDKStatus?: (status: SDKStatus) => void
+    generateSessionTitle: GenerateAndPersistSessionTitleUseCase
   },
 ): Promise<void> {
   if (
@@ -3809,20 +3809,16 @@ function runHeadlessStreaming(
           ).signal
           void (async () => {
             try {
-              const title = await generateSessionTitle(description, titleSignal)
-              if (title && persist) {
-                try {
-                  saveAiGeneratedTitle(getSessionId() as UUID, title)
-                } catch (e) {
-                  logError(e)
-                }
-              }
+              const title = await options.generateSessionTitle({
+                description,
+                persist,
+                signal: titleSignal,
+              })
               sendControlResponseSuccess(message, { title })
             } catch (e) {
-              // Unreachable in practice — generateSessionTitle wraps its
-              // own body and returns null, saveAiGeneratedTitle is wrapped
-              // above. Propagate (not swallow) so unexpected failures are
-              // visible to the SDK caller (hostComms.ts catches and logs).
+              // Unreachable in practice — title generation wraps its own body
+              // and persistence failures are reported inside the use case.
+              // Propagate unexpected failures to the SDK caller.
               sendControlResponseError(message, errorMessage(e))
             }
           })()

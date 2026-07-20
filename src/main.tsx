@@ -2721,6 +2721,9 @@ async function run(): Promise<CommanderCommand> {
       const {
         runHeadless
       } = await import('src/cli/print.js');
+      const {
+        generateSdkSessionTitle
+      } = await import('src/bootstrap/sdkSessionTitle.js');
       profileCheckpoint('after_print_import');
       void runHeadless(inputPrompt, () => headlessStore.getState(), headlessStore.setState, commandsHeadless, tools, sdkMcpConfigs, agentDefinitions.activeAgents, {
         continue: options.continue,
@@ -2751,7 +2754,8 @@ async function run(): Promise<CommanderCommand> {
         agent: agentCli,
         workload: options.workload,
         setupTrigger: setupTrigger ?? undefined,
-        sessionStartHooksPromise
+        sessionStartHooksPromise,
+        generateSessionTitle: generateSdkSessionTitle
       });
       return;
     }

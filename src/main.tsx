@@ -155,6 +155,7 @@ import { configureReloadPluginsCommandLoader } from 'src/commands/reload-plugins
 import { configureResumeCommandLoader } from 'src/commands/resume/index.js';
 import { configureExtraUsageCommandLoader } from 'src/commands/extra-usage/index.js';
 import { configureExportCommandLoader } from 'src/commands/export/index.js';
+import { configureExitCommandLoader } from 'src/commands/exit/index.js';
 import { configureInstructionsLoadedHookRuntime } from 'src/utils/claudemd.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
@@ -543,6 +544,7 @@ export async function main() {
   configureReloadPluginsCommandLoader(() => import('./commands/reload-plugins/reload-plugins.js'));
   configureResumeCommandLoader(() => import('./commands/resume/resume.js'));
   configureExportCommandLoader(() => import('./commands/export/export.js'));
+  configureExitCommandLoader(() => import('./commands/exit/exit.js'));
   configureExtraUsageCommandLoader(async () => {
     const [command, core, login] = await Promise.all([
       import('./commands/extra-usage/extra-usage.js'),

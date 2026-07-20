@@ -532,7 +532,7 @@ export async function main() {
   configureAgentTeamTools();
   configureTeleportMessageDeserializer(deserializeMessages);
   configureSessionEndHookRuntime(() => import('./bootstrap/sessionEndHooks.js'));
-  configureInstructionsLoadedHookRuntime(() => import('./utils/hooks.js'));
+  configureInstructionsLoadedHookRuntime(() => import('./bootstrap/instructionsLoadedHooks.js'));
   configureAgentsCommandLoader(async () => {
     const { createAgentsCommandCall } = await import('./commands/agents/agents.js');
     return { call: createAgentsCommandCall(getTools) };

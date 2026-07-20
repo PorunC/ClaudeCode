@@ -36,7 +36,27 @@ describe('CLAUDE.md instruction hook composition', () => {
       new URL('../main.tsx', import.meta.url),
       'utf8',
     )
+    const mainImports = new Bun.Transpiler({ loader: 'tsx' }).scanImports(
+      mainSource,
+    )
     expect(mainSource).toContain(
+      "configureInstructionsLoadedHookRuntime(() => import('./bootstrap/instructionsLoadedHooks.js'))",
+    )
+    expect(
+      mainImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === './bootstrap/instructionsLoadedHooks.js',
+      ),
+    ).toBe(true)
+    expect(
+      mainImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === './utils/hooks.js',
+      ),
+    ).toBe(false)
+    expect(mainSource).not.toContain(
       "configureInstructionsLoadedHookRuntime(() => import('./utils/hooks.js'))",
     )
   })

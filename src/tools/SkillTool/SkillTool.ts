@@ -54,6 +54,7 @@ import {
 } from '../../utils/forkedAgent.js'
 import { parseFrontmatter } from '../../utils/frontmatterParser.js'
 import { lazySchema } from '../../utils/lazySchema.js'
+import { promptCommandExecutionDependencies } from '../../utils/promptShellExecution.js'
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js'
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js'
 import type { ModelAlias } from '../../utils/model/aliases.js'
@@ -204,7 +205,12 @@ async function executeForkedSkill(
   })
 
   const { modifiedGetAppState, baseAgent, promptMessages, skillContent } =
-    await prepareForkedCommandContext(command, args || '', context)
+    await prepareForkedCommandContext(
+      command,
+      args || '',
+      context,
+      promptCommandExecutionDependencies,
+    )
 
   // Merge skill's effort into the agent definition so runAgent applies it
   const agentDefinition =

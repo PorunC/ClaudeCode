@@ -26,6 +26,7 @@ import type { ToolUseContext } from '../Tool.js'
 import type { AgentDefinition } from '../tools/AgentTool/loadAgentsDir.js'
 import type { AgentId } from '../types/ids.js'
 import type { Message } from '../types/message.js'
+import type { PromptCommandExecutionDependencies } from '../types/command.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { parseToolList } from '../domain/permissions/toolList.js'
 import { createChildAbortController } from './abortController.js'
@@ -34,7 +35,6 @@ import { cloneFileStateCache } from './fileStateCache.js'
 import type { REPLHookContext } from './hooks/postSamplingHooks.js'
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js'
 import { createDenialTrackingState } from './permissions/denialTracking.js'
-import { promptCommandExecutionDependencies } from './promptShellExecution.js'
 import { recordSidechainTranscript } from './sessionStorage.js'
 import type { SystemPrompt } from './systemPromptType.js'
 import {
@@ -192,12 +192,20 @@ export async function prepareForkedCommandContext(
   command: PromptCommand,
   args: string,
   context: ToolUseContext,
+  dependencies?: PromptCommandExecutionDependencies,
 ): Promise<PreparedForkedContext> {
+  // Compatibility for callers using the historical three-argument API.
+  // Production boundaries pass this explicitly and avoid loading shell tools here.
+  const executionDependencies =
+    dependencies ??
+    (await import('./promptShellExecution.js'))
+      .promptCommandExecutionDependencies
+
   // Get skill content with $ARGUMENTS replaced
   const skillPrompt = await command.getPromptForCommand(
     args,
     context,
-    promptCommandExecutionDependencies,
+    executionDependencies,
   )
   const skillContent = skillPrompt
     .map(block => (block.type === 'text' ? block.text : ''))

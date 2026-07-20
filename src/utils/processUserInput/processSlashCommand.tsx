@@ -85,7 +85,7 @@ async function executeForkedSlashCommand(command: CommandBase & PromptCommand, a
     modifiedGetAppState,
     baseAgent,
     promptMessages
-  } = await prepareForkedCommandContext(command, args, context);
+  } = await prepareForkedCommandContext(command, args, context, promptCommandExecutionDependencies);
 
   // Merge skill's effort into the agent definition so runAgent applies it
   const agentDefinition = command.effort !== undefined ? {

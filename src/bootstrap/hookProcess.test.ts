@@ -9,6 +9,7 @@ test('hook process composition preserves its boundary and call site', async () =
     infrastructureSource,
     bootstrapSource,
     compositionSource,
+    helperCommandsSource,
     hooksSource,
   ] = await Promise.all([
       Bun.file(
@@ -19,6 +20,7 @@ test('hook process composition preserves its boundary and call site', async () =
       ).text(),
       Bun.file(new URL('./hookProcess.ts', import.meta.url)).text(),
       Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hookHelperCommands.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -36,7 +38,9 @@ test('hook process composition preserves its boundary and call site', async () =
   expect(bootstrapSource).toContain('/application/hooks/launchHookProcess.js')
   expect(bootstrapSource).toContain('/infrastructure/hooks/spawnHookProcess.js')
   expect(compositionSource).toContain("from './hookProcess.js'")
-  expect(hooksSource).toContain(
+  expect(helperCommandsSource).toContain("from './executeCommandHook.js'")
+  expect(hooksSource).toContain("from '../bootstrap/hookHelperCommands.js'")
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/executeCommandHook.js'",
   )
   expect(hooksSource).not.toContain("from '../bootstrap/hookProcess.js'")

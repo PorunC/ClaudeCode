@@ -9,19 +9,21 @@ test('command Hook execution is composed outside its compatibility caller', asyn
     bootstrapSource,
     outsideReplSource,
     replExecutionSource,
+    helperCommandsSource,
     hooksSource,
   ] = await Promise.all([
-      Bun.file(
-        new URL(
-          '../application/hooks/executeCommandHook.ts',
-          import.meta.url,
-        ),
-      ).text(),
-      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
-      Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
-      Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
-      Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
-    ])
+    Bun.file(
+      new URL(
+        '../application/hooks/executeCommandHook.ts',
+        import.meta.url,
+      ),
+    ).text(),
+    Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
+    Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
+    Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
+    Bun.file(new URL('./hookHelperCommands.ts', import.meta.url)).text(),
+    Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+  ])
 
   expect(applicationSource).toContain("from './hookProcessIO.js'")
   expect(applicationSource).toContain("from './launchHookProcess.js'")
@@ -55,8 +57,10 @@ test('command Hook execution is composed outside its compatibility caller', asyn
   expect(outsideReplSource.match(/executeCommandHook\(/g)).toHaveLength(1)
   expect(replExecutionSource).toContain("from './executeCommandHook.js'")
   expect(replExecutionSource.match(/executeCommandHook\(/g)).toHaveLength(1)
+  expect(helperCommandsSource).toContain("from './executeCommandHook.js'")
+  expect(helperCommandsSource.match(/executeCommandHook\(/g)).toHaveLength(1)
 
-  expect(hooksSource).toContain(
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/executeCommandHook.js'",
   )
   expect(hooksSource).not.toContain("from '../bootstrap/hookProcess.js'")
@@ -73,5 +77,5 @@ test('command Hook execution is composed outside its compatibility caller', asyn
     "from '../bootstrap/hookCommandPreparation.js'",
   )
   expect(hooksSource).not.toContain('async_hook_')
-  expect(hooksSource.match(/execCommandHook\(/g)).toHaveLength(2)
+  expect(hooksSource).not.toContain('execCommandHook')
 })

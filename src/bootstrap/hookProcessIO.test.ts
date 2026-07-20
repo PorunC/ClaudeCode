@@ -44,6 +44,7 @@ test('hook process I/O composition preserves layer boundaries', async () => {
     infrastructureSource,
     bootstrapSource,
     compositionSource,
+    helperCommandsSource,
     hooksSource,
   ] = await Promise.all([
       Bun.file(
@@ -54,6 +55,7 @@ test('hook process I/O composition preserves layer boundaries', async () => {
       ).text(),
       Bun.file(new URL('./hookProcessIO.ts', import.meta.url)).text(),
       Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hookHelperCommands.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -69,7 +71,9 @@ test('hook process I/O composition preserves layer boundaries', async () => {
   expect(bootstrapSource).toContain('/application/hooks/hookProcessIO.js')
   expect(bootstrapSource).toContain('/infrastructure/hooks/hookProcessIO.js')
   expect(compositionSource).toContain("from './hookProcessIO.js'")
-  expect(hooksSource).toContain(
+  expect(helperCommandsSource).toContain("from './executeCommandHook.js'")
+  expect(hooksSource).toContain("from '../bootstrap/hookHelperCommands.js'")
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/executeCommandHook.js'",
   )
   expect(hooksSource).not.toContain(

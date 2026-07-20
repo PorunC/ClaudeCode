@@ -23,8 +23,13 @@ test('composed hook command preparation resolves production runtime values', asy
 test('hook command preparation composition preserves layer boundaries', async () => {
   expect(prepareHookCommandExecution.length).toBe(1)
 
-  const [applicationSource, bootstrapSource, compositionSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    bootstrapSource,
+    compositionSource,
+    helperCommandsSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL(
           '../application/hooks/prepareHookCommandExecution.ts',
@@ -33,6 +38,7 @@ test('hook command preparation composition preserves layer boundaries', async ()
       ).text(),
       Bun.file(new URL('./hookCommandPreparation.ts', import.meta.url)).text(),
       Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hookHelperCommands.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -49,7 +55,9 @@ test('hook command preparation composition preserves layer boundaries', async ()
   expect(compositionSource).toContain(
     "from './hookCommandPreparation.js'",
   )
-  expect(hooksSource).toContain(
+  expect(helperCommandsSource).toContain("from './executeCommandHook.js'")
+  expect(hooksSource).toContain("from '../bootstrap/hookHelperCommands.js'")
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/executeCommandHook.js'",
   )
   expect(hooksSource).not.toContain(

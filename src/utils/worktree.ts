@@ -13,6 +13,7 @@ import {
 import ignore from 'ignore'
 import { basename, dirname, join } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
+import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
 import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
@@ -41,6 +42,8 @@ import {
 import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
 
+export { validateWorktreeSlug }
+
 type WorktreeHookModule = {
   worktreeHookRuntime: WorktreeHookRuntime
 }
@@ -53,47 +56,6 @@ function resolveWorktreeHookRuntime(
   if (runtime) return runtime
   /* eslint-disable-next-line @typescript-eslint/no-require-imports */
   return (require('./hooks.js') as WorktreeHookModule).worktreeHookRuntime
-}
-
-const VALID_WORKTREE_SLUG_SEGMENT = /^[a-zA-Z0-9._-]+$/
-const MAX_WORKTREE_SLUG_LENGTH = 64
-
-/**
- * Validates a worktree slug to prevent path traversal and directory escape.
- *
- * The slug is joined into `.claude/worktrees/<slug>` via path.join, which
- * normalizes `..` segments — so `../../../target` would escape the worktrees
- * directory. Similarly, an absolute path (leading `/` or `C:\`) would discard
- * the prefix entirely.
- *
- * Forward slashes are allowed for nesting (e.g. `asm/feature-foo`); each
- * segment is validated independently against the allowlist, so `.` / `..`
- * segments and drive-spec characters are still rejected.
- *
- * Throws synchronously — callers rely on this running before any side effects
- * (git commands, hook execution, chdir).
- */
-export function validateWorktreeSlug(slug: string): void {
-  if (slug.length > MAX_WORKTREE_SLUG_LENGTH) {
-    throw new Error(
-      `Invalid worktree name: must be ${MAX_WORKTREE_SLUG_LENGTH} characters or fewer (got ${slug.length})`,
-    )
-  }
-  // Leading or trailing `/` would make path.join produce an absolute path
-  // or a dangling segment. Splitting and validating each segment rejects
-  // both (empty segments fail the regex) while allowing `user/feature`.
-  for (const segment of slug.split('/')) {
-    if (segment === '.' || segment === '..') {
-      throw new Error(
-        `Invalid worktree name "${slug}": must not contain "." or ".." path segments`,
-      )
-    }
-    if (!VALID_WORKTREE_SLUG_SEGMENT.test(segment)) {
-      throw new Error(
-        `Invalid worktree name "${slug}": each "/"-separated segment must be non-empty and contain only letters, digits, dots, underscores, and dashes`,
-      )
-    }
-  }
 }
 
 // Helper function to create directories recursively

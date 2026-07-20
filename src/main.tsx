@@ -152,6 +152,7 @@ import { configureDoctorCommandLoader } from 'src/commands/doctor/index.js';
 import { configureHelpCommandLoader } from 'src/commands/help/index.js';
 import { configureReloadPluginsCommandLoader } from 'src/commands/reload-plugins/index.js';
 import { configureResumeCommandLoader } from 'src/commands/resume/index.js';
+import { configureExtraUsageCommandLoader } from 'src/commands/extra-usage/index.js';
 import { configureInstructionsLoadedHookRuntime } from 'src/utils/claudemd.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
@@ -537,6 +538,19 @@ export async function main() {
   configureHelpCommandLoader(() => import('./commands/help/help.js'));
   configureReloadPluginsCommandLoader(() => import('./commands/reload-plugins/reload-plugins.js'));
   configureResumeCommandLoader(() => import('./commands/resume/resume.js'));
+  configureExtraUsageCommandLoader(async () => {
+    const [command, core, login] = await Promise.all([
+      import('./commands/extra-usage/extra-usage.js'),
+      import('./commands/extra-usage/extra-usage-core.js'),
+      import('./commands/login/login.js'),
+    ]);
+    return {
+      call: command.createExtraUsageCommandCall({
+        runExtraUsage: core.runExtraUsage,
+        renderLogin: props => React.createElement(login.Login, props),
+      }),
+    };
+  });
 
   // Preserve the restored debug alias without registering an invalid
   // multi-character short flag in Commander.

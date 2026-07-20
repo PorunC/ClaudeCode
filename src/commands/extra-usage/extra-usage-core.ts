@@ -14,7 +14,7 @@ import { openBrowser } from '../../utils/browser.js'
 import { getGlobalConfig, saveGlobalConfig } from '../../utils/config.js'
 import { logError } from '../../utils/log.js'
 
-type ExtraUsageResult =
+export type ExtraUsageResult =
   | { type: 'message'; value: string }
   | { type: 'browser-opened'; url: string; opened: boolean }
 

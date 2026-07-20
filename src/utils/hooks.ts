@@ -83,6 +83,7 @@ export { getMatchingHooks }
 import { hasHookForEvent } from '../bootstrap/hookAvailability.js'
 import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
 export { executeStopFailureHooks }
+import { createCollaborationLifecycleHookRuntime } from '../bootstrap/collaborationLifecycleHooks.js'
 import { createToolLifecycleHookRuntime } from '../bootstrap/toolLifecycleHooks.js'
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
@@ -112,11 +113,7 @@ import type {
   HookEvent,
   HookInput,
   StopHookInput,
-  SubagentStartHookInput,
   SubagentStopHookInput,
-  TeammateIdleHookInput,
-  TaskCreatedHookInput,
-  TaskCompletedHookInput,
   UserPromptSubmitHookInput,
 } from 'src/entrypoints/agentSdkTypes.js'
 import { logForDebugging } from './debug.js'
@@ -147,6 +144,12 @@ export const {
   executePostToolUseFailureHooks,
   executePreToolHooks,
 } = createToolLifecycleHookRuntime(agentHookExecutor)
+export const {
+  executeSubagentStartHooks,
+  executeTaskCompletedHooks,
+  executeTaskCreatedHooks,
+  executeTeammateIdleHooks,
+} = createCollaborationLifecycleHookRuntime(agentHookExecutor)
 
 /**
  * Lightweight existence check for hooks on a given event. Mirrors the sources
@@ -289,126 +292,6 @@ export async function* executeStopHooks(
 }
 
 /**
- * Execute TeammateIdle hooks when a teammate is about to go idle.
- * If a hook blocks (exit code 2), the teammate should continue working instead of going idle.
- * @param teammateName The name of the teammate going idle
- * @param teamName The team this teammate belongs to
- * @param permissionMode Optional permission mode
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Async generator that yields progress messages and blocking errors
- */
-export async function* executeTeammateIdleHooks(
-  teammateName: string,
-  teamName: string,
-  permissionMode?: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: TeammateIdleHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'TeammateIdle',
-    teammate_name: teammateName,
-    team_name: teamName,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    signal,
-    timeoutMs,
-  })
-}
-
-/**
- * Execute TaskCreated hooks when a task is being created.
- * If a hook blocks (exit code 2), the task creation should be prevented and feedback returned.
- * @param taskId The ID of the task being created
- * @param taskSubject The subject/title of the task
- * @param taskDescription Optional description of the task
- * @param teammateName Optional name of the teammate creating the task
- * @param teamName Optional team name
- * @param permissionMode Optional permission mode
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @param toolUseContext Optional ToolUseContext for resolving appState and sessionId
- * @returns Async generator that yields progress messages and blocking errors
- */
-export async function* executeTaskCreatedHooks(
-  taskId: string,
-  taskSubject: string,
-  taskDescription?: string,
-  teammateName?: string,
-  teamName?: string,
-  permissionMode?: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  toolUseContext?: ToolUseContext,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: TaskCreatedHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'TaskCreated',
-    task_id: taskId,
-    task_subject: taskSubject,
-    task_description: taskDescription,
-    teammate_name: teammateName,
-    team_name: teamName,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    signal,
-    timeoutMs,
-    toolUseContext,
-  })
-}
-
-/**
- * Execute TaskCompleted hooks when a task is being marked as completed.
- * If a hook blocks (exit code 2), the task completion should be prevented and feedback returned.
- * @param taskId The ID of the task being completed
- * @param taskSubject The subject/title of the task
- * @param taskDescription Optional description of the task
- * @param teammateName Optional name of the teammate completing the task
- * @param teamName Optional team name
- * @param permissionMode Optional permission mode
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @param toolUseContext Optional ToolUseContext for resolving appState and sessionId
- * @returns Async generator that yields progress messages and blocking errors
- */
-export async function* executeTaskCompletedHooks(
-  taskId: string,
-  taskSubject: string,
-  taskDescription?: string,
-  teammateName?: string,
-  teamName?: string,
-  permissionMode?: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  toolUseContext?: ToolUseContext,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: TaskCompletedHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'TaskCompleted',
-    task_id: taskId,
-    task_subject: taskSubject,
-    task_description: taskDescription,
-    teammate_name: teammateName,
-    team_name: teamName,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    signal,
-    timeoutMs,
-    toolUseContext,
-  })
-}
-
-/**
  * Execute start hooks if configured
  * @param prompt The user prompt that will be passed to the tool
  * @param permissionMode Permission mode from toolPermissionContext
@@ -443,35 +326,5 @@ export async function* executeUserPromptSubmitHooks(
     timeoutMs: TOOL_HOOK_EXECUTION_TIMEOUT_MS,
     toolUseContext,
     requestPrompt,
-  })
-}
-
-/**
- * Execute subagent start hooks if configured
- * @param agentId The unique identifier for the subagent
- * @param agentType The type/name of the subagent being started
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Async generator that yields progress messages and hook results
- */
-export async function* executeSubagentStartHooks(
-  agentId: string,
-  agentType: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookInput: SubagentStartHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'SubagentStart',
-    agent_id: agentId,
-    agent_type: agentType,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    matchQuery: agentType,
-    signal,
-    timeoutMs,
   })
 }

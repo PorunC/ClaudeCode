@@ -1,88 +1,51 @@
 import React, { useEffect, useState } from 'react';
-import type { CommandResultDisplay } from 'src/commands.js';
-import { shouldAutoRemoveWorktree } from '../domain/worktree/worktreeExitPolicy.js';
+import type { WorktreeExitUseCase } from '../application/worktree/exitWorktree.js';
+import type { WorktreeChangeSummary } from '../domain/worktree/worktreeExitPolicy.js';
 import {
   buildWorktreeExitViewModel,
-  formatKeptWorktreeMessage,
-  formatRemovedWorktreeMessage,
+  formatWorktreeExitExecutionResult,
+  formatWorktreeExitPreparationResult,
   resolveWorktreeExitSelection
 } from '../presentation/worktree/worktreeExitViewModel.js';
-import { logEvent } from 'src/services/analytics/index.js';
-import { logForDebugging } from 'src/utils/debug.js';
+import type { CommandResultDisplay } from '../types/command.js';
 import { Box, Text } from '../ink.js';
-import { execFileNoThrow } from '../utils/execFileNoThrow.js';
-import { worktreeHookRuntime } from '../utils/hooks.js';
-import { getPlansDirectory } from '../utils/plans.js';
-import { setCwd } from '../utils/cwd.js';
-import { cleanupWorktree, getCurrentWorktreeSession, keepWorktree, killTmuxSession } from '../utils/worktree.js';
 import { Select } from './CustomSelect/select.js';
 import { Dialog } from './design-system/Dialog.js';
 import { Spinner } from './Spinner.js';
 
-// Keep persistence lazy until worktree exit I/O moves behind application ports.
-function recordWorktreeExit(): void {
-  /* eslint-disable @typescript-eslint/no-require-imports */
-  ;
-  (require('../utils/sessionStorage.js') as typeof import('../utils/sessionStorage.js')).saveWorktreeState(null);
-  /* eslint-enable @typescript-eslint/no-require-imports */
-}
 type Props = {
+  worktreeExit: WorktreeExitUseCase;
   onDone: (result?: string, options?: {
     display?: CommandResultDisplay;
   }) => void;
   onCancel?: () => void;
 };
 export function WorktreeExitDialog({
+  worktreeExit,
   onDone,
   onCancel
 }: Props): React.ReactNode {
   const [status, setStatus] = useState<'loading' | 'asking' | 'keeping' | 'removing' | 'done'>('loading');
-  const [changes, setChanges] = useState<string[]>([]);
-  const [commitCount, setCommitCount] = useState<number>(0);
+  const [summary, setSummary] = useState<WorktreeChangeSummary>({
+    changedFileCount: 0,
+    commitCount: 0
+  });
   const [resultMessage, setResultMessage] = useState<string | undefined>();
-  const worktreeSession = getCurrentWorktreeSession();
+  const worktreeSession = worktreeExit.getCurrentSession();
   useEffect(() => {
     async function loadChanges() {
-      let changeLines: string[] = [];
-      const gitStatus = await execFileNoThrow('git', ['status', '--porcelain']);
-      if (gitStatus.stdout) {
-        changeLines = gitStatus.stdout.split('\n').filter(_ => _.trim() !== '');
-        setChanges(changeLines);
-      }
-
-      // Check for commits to eject
       if (worktreeSession) {
-        // Get commits in worktree that are not in original branch
-        const {
-          stdout: commitsStr
-        } = await execFileNoThrow('git', ['rev-list', '--count', `${worktreeSession.originalHeadCommit}..HEAD`]);
-        const count = parseInt(commitsStr.trim()) || 0;
-        setCommitCount(count);
-
-        // If no changes and no commits, clean up silently
-        if (shouldAutoRemoveWorktree({
-          changedFileCount: changeLines.length,
-          commitCount: count
-        })) {
-          setStatus('removing');
-          void cleanupWorktree(worktreeHookRuntime).then(() => {
-            process.chdir(worktreeSession.originalCwd);
-            setCwd(worktreeSession.originalCwd);
-            recordWorktreeExit();
-            getPlansDirectory.cache.clear?.();
-            setResultMessage('Worktree removed (no changes)');
-          }).catch(error => {
-            logForDebugging(`Failed to clean up worktree: ${error}`, {
-              level: 'error'
-            });
-            setResultMessage('Worktree cleanup failed, exiting anyway');
-          }).then(() => {
-            setStatus('done');
-          });
-          return;
-        } else {
+        const result = await worktreeExit.prepare({
+          session: worktreeSession,
+          onAutoRemoveStarted: () => setStatus('removing')
+        });
+        if (result.kind === 'confirmation-required') {
+          setSummary(result.summary);
           setStatus('asking');
+          return;
         }
+        setResultMessage(formatWorktreeExitPreparationResult(result));
+        setStatus('done');
       }
     }
     void loadChanges();
@@ -107,51 +70,13 @@ export function WorktreeExitDialog({
     if (!worktreeSession) return;
     const decision = resolveWorktreeExitSelection(value);
     if (!decision) return;
-    const summary = {
-      changedFileCount: changes.length,
-      commitCount
-    };
-    if (decision.kind === 'keep') {
-      setStatus('keeping');
-      logEvent('tengu_worktree_kept', {
-        commits: commitCount,
-        changed_files: changes.length
-      });
-      if (decision.terminateTmux && worktreeSession.tmuxSessionName) {
-        await killTmuxSession(worktreeSession.tmuxSessionName);
-      }
-      await keepWorktree();
-      process.chdir(worktreeSession.originalCwd);
-      setCwd(worktreeSession.originalCwd);
-      recordWorktreeExit();
-      getPlansDirectory.cache.clear?.();
-      setResultMessage(formatKeptWorktreeMessage(worktreeSession, decision.terminateTmux));
-      setStatus('done');
-      return;
-    }
-    setStatus('removing');
-    logEvent('tengu_worktree_removed', {
-      commits: commitCount,
-      changed_files: changes.length
+    setStatus(decision.kind === 'keep' ? 'keeping' : 'removing');
+    const result = await worktreeExit.execute({
+      session: worktreeSession,
+      summary,
+      decision
     });
-    if (decision.terminateTmux && worktreeSession.tmuxSessionName) {
-      await killTmuxSession(worktreeSession.tmuxSessionName);
-    }
-    try {
-      await cleanupWorktree(worktreeHookRuntime);
-      process.chdir(worktreeSession.originalCwd);
-      setCwd(worktreeSession.originalCwd);
-      recordWorktreeExit();
-      getPlansDirectory.cache.clear?.();
-    } catch (error) {
-      logForDebugging(`Failed to clean up worktree: ${error}`, {
-        level: 'error'
-      });
-      setResultMessage('Worktree cleanup failed, exiting anyway');
-      setStatus('done');
-      return;
-    }
-    setResultMessage(formatRemovedWorktreeMessage(worktreeSession, summary));
+    setResultMessage(formatWorktreeExitExecutionResult(worktreeSession, summary, result));
     setStatus('done');
   }
   if (status === 'keeping') {
@@ -166,10 +91,7 @@ export function WorktreeExitDialog({
         <Text>Removing worktree…</Text>
       </Box>;
   }
-  const viewModel = buildWorktreeExitViewModel(worktreeSession, {
-    changedFileCount: changes.length,
-    commitCount
-  });
+  const viewModel = buildWorktreeExitViewModel(worktreeSession, summary);
   function handleCancel() {
     if (onCancel) {
       // Abort exit and return to the session

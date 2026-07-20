@@ -5,14 +5,26 @@ import type {
   ExitSessionInput,
   ExitSessionUseCase,
 } from '../../application/session/exitSession.js'
+import type { WorktreeExitUseCase } from '../../application/worktree/exitWorktree.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import { ExitFlow } from './ExitFlow.js'
 import { getRandomGoodbyeMessage, runExitCommand } from './exit.js'
 
 type ExitFlowElementProps = {
+  worktreeExit: WorktreeExitUseCase
   showWorktree: boolean
   onExit: CompleteSessionExit
   onCancel?: () => void
+}
+
+const worktreeExit: WorktreeExitUseCase = {
+  getCurrentSession: () => null,
+  prepare: async () => {
+    throw new Error('not used by command presentation')
+  },
+  execute: async () => {
+    throw new Error('not used by command presentation')
+  },
 }
 
 describe('exit command presentation', () => {
@@ -39,7 +51,9 @@ describe('exit command presentation', () => {
       return { kind: 'completed' }
     }
 
-    await expect(runExitCommand(exitSession, onDone)).resolves.toBeNull()
+    await expect(
+      runExitCommand(exitSession, onDone, worktreeExit),
+    ).resolves.toBeNull()
     expect(received?.completeCommand).toBe(onDone)
   })
 
@@ -56,7 +70,7 @@ describe('exit command presentation', () => {
       events.push(`done:${message}`)
     }
 
-    const result = await runExitCommand(exitSession, onDone)
+    const result = await runExitCommand(exitSession, onDone, worktreeExit)
 
     expect(isValidElement<ExitFlowElementProps>(result)).toBe(true)
     if (!isValidElement<ExitFlowElementProps>(result)) {
@@ -64,6 +78,7 @@ describe('exit command presentation', () => {
     }
     expect(result.type).toBe(ExitFlow)
     expect(result.props).toMatchObject({
+      worktreeExit,
       showWorktree: true,
       onExit: completeExit,
     })

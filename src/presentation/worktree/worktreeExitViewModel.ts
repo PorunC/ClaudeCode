@@ -1,3 +1,8 @@
+import type {
+  ExecuteWorktreeExitResult,
+  PrepareWorktreeExitResult,
+  WorktreeExitDecision,
+} from '../../application/worktree/exitWorktree.js'
 import {
   classifyWorktreeChanges,
   type WorktreeChangeSummary,
@@ -9,10 +14,6 @@ export type WorktreeExitSelection =
   | 'keep-kill-tmux'
   | 'remove'
   | 'remove-with-tmux'
-
-export type WorktreeExitDecision =
-  | { kind: 'keep'; terminateTmux: boolean }
-  | { kind: 'remove'; terminateTmux: true }
 
 export type WorktreeExitPresentationSession = {
   worktreePath: string
@@ -146,5 +147,33 @@ export function formatRemovedWorktreeMessage(
       return `Worktree removed. Uncommitted changes were discarded.${tmuxNote}`
     case 'clean':
       return `Worktree removed.${tmuxNote}`
+  }
+}
+
+type CompletedWorktreeExitPreparation = Exclude<
+  PrepareWorktreeExitResult,
+  { kind: 'confirmation-required' }
+>
+
+export function formatWorktreeExitPreparationResult(
+  result: CompletedWorktreeExitPreparation,
+): string {
+  return result.kind === 'removed-clean'
+    ? 'Worktree removed (no changes)'
+    : 'Worktree cleanup failed, exiting anyway'
+}
+
+export function formatWorktreeExitExecutionResult(
+  session: WorktreeExitPresentationSession,
+  summary: WorktreeChangeSummary,
+  result: ExecuteWorktreeExitResult,
+): string {
+  switch (result.kind) {
+    case 'kept':
+      return formatKeptWorktreeMessage(session, result.terminateTmux)
+    case 'removed':
+      return formatRemovedWorktreeMessage(session, summary)
+    case 'cleanup-failed':
+      return 'Worktree cleanup failed, exiting anyway'
   }
 }

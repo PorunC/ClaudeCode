@@ -3,6 +3,8 @@ import {
   buildWorktreeExitViewModel,
   formatKeptWorktreeMessage,
   formatRemovedWorktreeMessage,
+  formatWorktreeExitExecutionResult,
+  formatWorktreeExitPreparationResult,
   resolveWorktreeExitSelection,
 } from './worktreeExitViewModel.js'
 
@@ -163,5 +165,40 @@ describe('worktree exit presentation', () => {
         { changedFileCount: 0, commitCount: 0 },
       ),
     ).toBe('Worktree removed. Tmux session terminated.')
+  })
+
+  test('formats Application completion results without changing output', () => {
+    expect(
+      formatWorktreeExitPreparationResult({ kind: 'removed-clean' }),
+    ).toBe('Worktree removed (no changes)')
+    expect(
+      formatWorktreeExitPreparationResult({ kind: 'cleanup-failed' }),
+    ).toBe('Worktree cleanup failed, exiting anyway')
+
+    expect(
+      formatWorktreeExitExecutionResult(
+        session,
+        { changedFileCount: 0, commitCount: 2 },
+        { kind: 'kept', terminateTmux: false },
+      ),
+    ).toBe(
+      'Worktree kept. Your work is saved at /repo/.claude/worktrees/task on branch worktree-task',
+    )
+    expect(
+      formatWorktreeExitExecutionResult(
+        session,
+        { changedFileCount: 0, commitCount: 2 },
+        { kind: 'removed' },
+      ),
+    ).toBe(
+      'Worktree removed. 2 commits on worktree-task were discarded.',
+    )
+    expect(
+      formatWorktreeExitExecutionResult(
+        session,
+        { changedFileCount: 0, commitCount: 0 },
+        { kind: 'cleanup-failed' },
+      ),
+    ).toBe('Worktree cleanup failed, exiting anyway')
   })
 })

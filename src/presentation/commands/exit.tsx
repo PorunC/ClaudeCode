@@ -1,6 +1,7 @@
 import sample from 'lodash-es/sample.js'
 import type { ReactNode } from 'react'
 import type { ExitSessionUseCase } from '../../application/session/exitSession.js'
+import type { WorktreeExitUseCase } from '../../application/worktree/exitWorktree.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import { ExitFlow } from './ExitFlow.js'
 
@@ -20,12 +21,14 @@ export function getRandomGoodbyeMessage(
 export async function runExitCommand(
   exitSession: ExitSessionUseCase,
   onDone: LocalJSXCommandOnDone,
+  worktreeExit: WorktreeExitUseCase,
 ): Promise<ReactNode> {
   const result = await exitSession({ completeCommand: onDone })
 
   if (result.kind === 'worktree-exit-required') {
     return (
       <ExitFlow
+        worktreeExit={worktreeExit}
         showWorktree={true}
         onExit={result.completeExit}
         onCancel={() => onDone()}

@@ -64,6 +64,7 @@ describe('exit command composition', () => {
     expect(bootstrapImports).toContain(
       '../infrastructure/session/tmuxClient.js',
     )
+    expect(bootstrapImports).toContain('./worktreeExit.js')
     expect(bootstrapImports).toContain(
       '../presentation/commands/exit.js',
     )
@@ -91,6 +92,21 @@ describe('exit command composition', () => {
 
     expect(flowImports).not.toContain('lodash-es/sample.js')
     expect(flowImports).not.toContain('../../utils/gracefulShutdown.js')
+
+    const dialogSource = readFileSync(
+      new URL('../../components/WorktreeExitDialog.tsx', import.meta.url),
+      'utf8',
+    )
+    const dialogImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(dialogSource)
+      .map(imported => imported.path)
+    expect(dialogSource).toContain(
+      '../application/worktree/exitWorktree.js',
+    )
+    expect(dialogImports).not.toContain('../utils/execFileNoThrow.js')
+    expect(dialogImports).not.toContain('../utils/worktree.js')
+    expect(dialogImports).not.toContain('../utils/sessionStorage.js')
+    expect(dialogImports).not.toContain('src/services/analytics/index.js')
 
     const compatibilitySource = readFileSync(
       new URL('../../components/ExitFlow.tsx', import.meta.url),

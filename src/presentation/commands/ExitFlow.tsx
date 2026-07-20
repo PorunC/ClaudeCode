@@ -1,27 +1,31 @@
 import { c as _c } from "react/compiler-runtime";
 import React from 'react';
+import type { WorktreeExitUseCase } from '../../application/worktree/exitWorktree.js';
 import { WorktreeExitDialog } from '../../components/WorktreeExitDialog.js';
 type Props = {
+  worktreeExit: WorktreeExitUseCase;
   onExit: (message?: string) => void | Promise<void>;
   onCancel?: () => void;
   showWorktree: boolean;
 };
 export function ExitFlow(t0: Props): React.ReactNode {
-  const $ = _c(3);
+  const $ = _c(4);
   const {
+    worktreeExit,
     showWorktree,
     onExit,
     onCancel
   } = t0;
   let t1;
   if (showWorktree) {
-    if ($[0] !== onCancel || $[1] !== onExit) {
-      t1 = <WorktreeExitDialog onDone={onExit} onCancel={onCancel} />;
+    if ($[0] !== onCancel || $[1] !== onExit || $[2] !== worktreeExit) {
+      t1 = <WorktreeExitDialog worktreeExit={worktreeExit} onDone={onExit} onCancel={onCancel} />;
       $[0] = onCancel;
       $[1] = onExit;
-      $[2] = t1;
+      $[2] = worktreeExit;
+      $[3] = t1;
     } else {
-      t1 = $[2];
+      t1 = $[3];
     }
     return t1;
   }

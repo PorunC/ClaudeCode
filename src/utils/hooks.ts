@@ -70,6 +70,8 @@ export {
 import { getMatchingHooks } from '../bootstrap/hookMatching.js'
 export { getMatchingHooks }
 import { hasHookForEvent } from '../bootstrap/hookAvailability.js'
+import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
+export { executeStopFailureHooks }
 import { executeHooksOutsideRepl as executeHooksOutsideREPL } from '../bootstrap/hooksOutsideRepl.js'
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type {
@@ -97,7 +99,6 @@ import type {
   SessionEndHookInput,
   SetupHookInput,
   StopHookInput,
-  StopFailureHookInput,
   SubagentStartHookInput,
   SubagentStopHookInput,
   TeammateIdleHookInput,
@@ -445,41 +446,6 @@ export async function* executePermissionDeniedHooks<ToolInput>(
     signal,
     timeoutMs,
     toolUseContext,
-  })
-}
-
-export async function executeStopFailureHooks(
-  lastMessage: AssistantMessage,
-  toolUseContext?: ToolUseContext,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<void> {
-  const appState = toolUseContext?.getAppState()
-  // executeHooksOutsideREPL hardcodes main sessionId (:2738). Agent frontmatter
-  // hooks (registerFrontmatterHooks) key by agentId; gating with agentId here
-  // would pass the gate but fail execution. Align gate with execution.
-  const sessionId = getSessionId()
-  if (!hasHookForEvent('StopFailure', appState, sessionId)) return
-
-  const lastAssistantText =
-    extractTextContent(lastMessage.message.content, '\n').trim() || undefined
-
-  // Some createAssistantAPIErrorMessage call sites omit `error` (e.g.
-  // image-size at errors.ts:431). Default to 'unknown' so the composed matcher
-  // filtering always applies.
-  const error = lastMessage.error ?? 'unknown'
-  const hookInput: StopFailureHookInput = {
-    ...createBaseHookInput(undefined, undefined, toolUseContext),
-    hook_event_name: 'StopFailure',
-    error,
-    error_details: lastMessage.errorDetails,
-    last_assistant_message: lastAssistantText,
-  }
-
-  await executeHooksOutsideREPL({
-    getAppState: toolUseContext?.getAppState,
-    hookInput,
-    timeoutMs,
-    matchQuery: error,
   })
 }
 

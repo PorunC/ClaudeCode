@@ -2,7 +2,7 @@ import type { AutoModeUnavailableReason } from '../../domain/permissions/permiss
 
 export function getAutoModeUnavailableNotification(
   reason: AutoModeUnavailableReason,
-  userType = process.env.USER_TYPE,
+  userType: string | undefined,
 ): string {
   let base: string
   switch (reason) {

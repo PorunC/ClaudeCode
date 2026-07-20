@@ -767,7 +767,7 @@ const PERMISSION_SETUP_FACADE_EXPORT_OWNERS = new Map([
   ['getAutoModeEnabledStateIfCached', 'bootstrap/autoModeGate.ts'],
   [
     'getAutoModeUnavailableNotification',
-    'presentation/permissions/autoModeGateNotification.ts',
+    'bootstrap/autoModeGateNotification.ts',
   ],
   ['isOverlyBroadBashAllowRule', 'bootstrap/dangerousPermissions.ts'],
   [

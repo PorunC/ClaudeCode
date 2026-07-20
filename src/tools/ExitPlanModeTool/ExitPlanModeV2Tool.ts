@@ -53,7 +53,7 @@ const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../utils/permissions/autoModeState.js') as typeof import('../../utils/permissions/autoModeState.js'))
   : null
 const autoModeGateNotificationModule = feature('TRANSCRIPT_CLASSIFIER')
-  ? (require('../../presentation/permissions/autoModeGateNotification.js') as typeof import('../../presentation/permissions/autoModeGateNotification.js'))
+  ? (require('../../bootstrap/autoModeGateNotification.js') as typeof import('../../bootstrap/autoModeGateNotification.js'))
   : null
 const dangerousPermissionsModule = feature('TRANSCRIPT_CLASSIFIER')
   ? (require('../../bootstrap/dangerousPermissions.js') as typeof import('../../bootstrap/dangerousPermissions.js'))

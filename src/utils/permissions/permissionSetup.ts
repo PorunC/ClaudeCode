@@ -3,6 +3,7 @@ import { getOriginalCwd } from '../../bootstrap/state.js'
 import {
   getAutoModeEnabledState as readAutoModeEnabledState,
   getAutoModeEnabledStateIfCached as readCachedAutoModeEnabledState,
+  getAutoModeUnavailableNotification as formatAutoModeUnavailableNotification,
   hasAutoModeOptInAnySource as checkAutoModeOptInAnySource,
   type AutoModeGateCheckResult as ComposedAutoModeGateCheckResult,
   verifyAutoModeGateAccess as verifyComposedAutoModeGateAccess,
@@ -33,7 +34,6 @@ import {
 } from '../../bootstrap/permissionModeTransitions.js'
 import type { AutoModeEnabledState as ComposedAutoModeEnabledState } from '../../domain/permissions/autoModeGate.js'
 import { parseToolList } from '../../domain/permissions/toolList.js'
-import { getAutoModeUnavailableNotification as formatAutoModeUnavailableNotification } from '../../presentation/permissions/autoModeGateNotification.js'
 import type { ToolPermissionContext } from '../../Tool.js'
 import { isEnvTruthy } from '../envUtils.js'
 import { getSettings_DEPRECATED } from '../settings/settings.js'

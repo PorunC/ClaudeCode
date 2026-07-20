@@ -180,7 +180,7 @@ import {
 import {
   isBypassPermissionsModeDisabled,
 } from 'src/utils/permissions/permissionSetup.js'
-import { getAutoModeUnavailableNotification } from 'src/presentation/permissions/autoModeGateNotification.js'
+import { getAutoModeUnavailableNotification } from 'src/bootstrap/autoModeGateNotification.js'
 import {
   getAutoModeUnavailableReason,
   isAutoModeGateEnabled,

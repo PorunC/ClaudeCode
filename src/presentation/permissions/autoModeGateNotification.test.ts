@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'fs'
 import { getAutoModeUnavailableNotification } from './autoModeGateNotification.js'
 
 describe('auto mode gate notification presentation', () => {
@@ -18,5 +19,15 @@ describe('auto mode gate notification presentation', () => {
     expect(getAutoModeUnavailableNotification('model', 'ant')).toBe(
       'auto mode unavailable for this model · #claude-code-feedback',
     )
+  })
+
+  test('depends only on the explicitly supplied user type', () => {
+    const source = readFileSync(
+      new URL('./autoModeGateNotification.ts', import.meta.url),
+      'utf8',
+    )
+
+    expect(getAutoModeUnavailableNotification.length).toBe(2)
+    expect(source).not.toContain('process.env')
   })
 })

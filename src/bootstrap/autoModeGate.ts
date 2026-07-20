@@ -10,7 +10,6 @@ import {
   readCachedAutoModeEnabledStateIfAvailable,
   readFreshAutoModeConfig,
 } from '../infrastructure/featureFlags/autoModeConfig.js'
-import { getAutoModeUnavailableNotification } from '../presentation/permissions/autoModeGateNotification.js'
 import type { ToolPermissionContext } from '../Tool.js'
 import { modelSupportsAutoMode } from '../utils/betas.js'
 import { logForDebugging } from '../utils/debug.js'
@@ -21,6 +20,7 @@ import {
   hasAutoModeOptIn,
 } from '../utils/settings/settings.js'
 import { restoreDangerousPermissions } from './dangerousPermissions.js'
+import { getAutoModeUnavailableNotification } from './autoModeGateNotification.js'
 import { isAutoModeDisabledBySettings } from './permissionModeTransitions.js'
 import { setNeedsAutoModeExitAttachment } from './state.js'
 

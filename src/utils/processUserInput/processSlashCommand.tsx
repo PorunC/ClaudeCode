@@ -35,7 +35,7 @@ import { enqueuePendingNotification } from '../messageQueueManager.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
 import { createCommandInputMessage, createSystemMessage } from '../../infrastructure/messages/createSystemMessage.js';
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
-import { formatCommandInputTags } from '../../domain/conversation/localCommand.js';
+import { formatCommandInputTags, formatSkillLoadingMetadata } from '../../domain/conversation/localCommand.js';
 import { isCompactBoundaryMessage, isSystemLocalCommandMessage } from '../../domain/conversation/messageRules.js';
 import { parseToolList } from '../../domain/permissions/toolList.js';
 import { createSyntheticUserCaveatMessage, createUserInterruptionMessage, prepareUserContent } from '../../infrastructure/messages/userInputMessages.js';
@@ -786,14 +786,7 @@ function formatCommandInput(command: CommandBase, args: string): string {
   return formatCommandInputTags(getCommandName(command), args);
 }
 
-/**
- * Formats the metadata for a skill loading message.
- * Used by the Skill tool and for subagent skill preloading.
- */
-export function formatSkillLoadingMetadata(skillName: string, _progressMessage: string = 'loading'): string {
-  // Use skill name only - UserCommandMessage renders as "Skill(name)"
-  return [`<${COMMAND_MESSAGE_TAG}>${skillName}</${COMMAND_MESSAGE_TAG}>`, `<${COMMAND_NAME_TAG}>${skillName}</${COMMAND_NAME_TAG}>`, `<skill-format>true</skill-format>`].join('\n');
-}
+export { formatSkillLoadingMetadata } from '../../domain/conversation/localCommand.js';
 
 /**
  * Formats the metadata for a slash command loading message.

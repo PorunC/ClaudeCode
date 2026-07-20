@@ -6,6 +6,7 @@ import { logForDebugging } from 'src/utils/debug.js'
 import { getProjectRoot, getSessionId } from '../../bootstrap/state.js'
 import { resolveAgentSkill } from '../../application/commands/agentSkillSelection.js'
 import type { CollaborationLifecycleHookRuntime } from '../../application/ports/collaborationLifecycleHooks.js'
+import { formatSkillLoadingMetadata } from '../../domain/conversation/localCommand.js'
 import { filterIncompleteToolCalls } from '../../domain/conversation/toolResultPairing.js'
 import {
   DEFAULT_AGENT_PROMPT,
@@ -646,9 +647,6 @@ export async function* runAgentWithHooks(
     }
 
     // Load all skill contents concurrently and add to initial messages
-    const { formatSkillLoadingMetadata } = await import(
-      '../../utils/processUserInput/processSlashCommand.js'
-    )
     const loaded = await Promise.all(
       validSkills.map(async ({ skillName, skill }) => ({
         skillName,

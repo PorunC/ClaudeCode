@@ -92,21 +92,39 @@ describe('exit command composition', () => {
 
     expect(flowImports).not.toContain('lodash-es/sample.js')
     expect(flowImports).not.toContain('../../utils/gracefulShutdown.js')
+    expect(flowImports).toContain('../worktree/WorktreeExitDialog.js')
+    expect(flowImports).not.toContain(
+      '../../components/WorktreeExitDialog.js',
+    )
 
     const dialogSource = readFileSync(
-      new URL('../../components/WorktreeExitDialog.tsx', import.meta.url),
+      new URL(
+        '../../presentation/worktree/WorktreeExitDialog.tsx',
+        import.meta.url,
+      ),
       'utf8',
     )
     const dialogImports = new Bun.Transpiler({ loader: 'tsx' })
       .scanImports(dialogSource)
       .map(imported => imported.path)
     expect(dialogSource).toContain(
-      '../application/worktree/exitWorktree.js',
+      '../../application/worktree/exitWorktree.js',
     )
-    expect(dialogImports).not.toContain('../utils/execFileNoThrow.js')
-    expect(dialogImports).not.toContain('../utils/worktree.js')
-    expect(dialogImports).not.toContain('../utils/sessionStorage.js')
+    expect(dialogImports).not.toContain('../../utils/execFileNoThrow.js')
+    expect(dialogImports).not.toContain('../../utils/worktree.js')
+    expect(dialogImports).not.toContain('../../utils/sessionStorage.js')
     expect(dialogImports).not.toContain('src/services/analytics/index.js')
+
+    const dialogCompatibilitySource = readFileSync(
+      new URL('../../components/WorktreeExitDialog.tsx', import.meta.url),
+      'utf8',
+    )
+    const dialogCompatibilityImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(dialogCompatibilitySource)
+      .map(imported => imported.path)
+    expect(dialogCompatibilityImports).toEqual([
+      '../presentation/worktree/WorktreeExitDialog.js',
+    ])
 
     const compatibilitySource = readFileSync(
       new URL('../../components/ExitFlow.tsx', import.meta.url),

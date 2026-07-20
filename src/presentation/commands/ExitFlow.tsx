@@ -1,7 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
 import React from 'react';
 import type { WorktreeExitUseCase } from '../../application/worktree/exitWorktree.js';
-import { WorktreeExitDialog } from '../../components/WorktreeExitDialog.js';
+import { WorktreeExitDialog } from '../worktree/WorktreeExitDialog.js';
 type Props = {
   worktreeExit: WorktreeExitUseCase;
   onExit: (message?: string) => void | Promise<void>;

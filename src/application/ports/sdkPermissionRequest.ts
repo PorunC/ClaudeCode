@@ -1,12 +1,7 @@
-export type SdkPermissionRequestInput<Context, PermissionSuggestion> = Readonly<{
-  toolName: string
-  toolUseID: string
-  input: Record<string, unknown>
-  toolUseContext: Context
-  permissionMode: string | undefined
-  suggestions: PermissionSuggestion[] | undefined
-  signal: AbortSignal
-}>
+import type { PermissionRequestHookInput } from './permissionRequestHooks.js'
+
+export type SdkPermissionRequestInput<Context, PermissionSuggestion> =
+  PermissionRequestHookInput<Context, PermissionSuggestion>
 
 export type SdkPermissionRequestDecision =
   | {

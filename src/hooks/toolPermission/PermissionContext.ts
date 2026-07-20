@@ -1,5 +1,7 @@
 import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs'
+import type { AggregatedHookResult } from '../../application/hooks/aggregateHookResults.js'
+import type { PermissionRequestHookRuntime } from '../../application/ports/permissionRequestHooks.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -28,7 +30,6 @@ import type {
 } from '../../types/permissions.js'
 import { setClassifierApproval } from '../../utils/classifierApprovals.js'
 import { logForDebugging } from '../../utils/debug.js'
-import { executePermissionRequestHooks } from '../../utils/hooks.js'
 import { withMemoryCorrectionHint } from '../../infrastructure/messages/memoryCorrectionHint.js'
 import type { PermissionDecision } from '../../utils/permissions/PermissionResult.js'
 import {
@@ -100,6 +101,11 @@ function createPermissionContext(
   assistantMessage: AssistantMessage,
   toolUseID: string,
   setToolPermissionContext: (context: ToolPermissionContext) => void,
+  permissionRequestHookRuntime: PermissionRequestHookRuntime<
+    ToolUseContext,
+    PermissionUpdate,
+    AggregatedHookResult
+  >,
   queueOps?: PermissionQueueOps,
 ) {
   const messageId = assistantMessage.message.id
@@ -219,15 +225,16 @@ function createPermissionContext(
       updatedInput?: Record<string, unknown>,
       permissionPromptStartTimeMs?: number,
     ): Promise<PermissionDecision | null> {
-      for await (const hookResult of executePermissionRequestHooks(
-        tool.name,
-        toolUseID,
-        input,
-        toolUseContext,
-        permissionMode,
-        suggestions,
-        toolUseContext.abortController.signal,
-      )) {
+      for await (const hookResult of
+        permissionRequestHookRuntime.executePermissionRequestHooks({
+          toolName: tool.name,
+          toolUseID,
+          input,
+          toolUseContext,
+          permissionMode,
+          suggestions,
+          signal: toolUseContext.abortController.signal,
+        })) {
         if (hookResult.permissionRequestResult) {
           const decision = hookResult.permissionRequestResult
           if (decision.behavior === 'allow') {

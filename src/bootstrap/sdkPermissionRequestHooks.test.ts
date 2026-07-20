@@ -9,6 +9,7 @@ test('SDK PermissionRequest Hook runtime preserves its layer boundaries', async 
     applicationSource,
     portSource,
     bootstrapSource,
+    permissionBootstrapSource,
     structuredIoSource,
     remoteIoSource,
     printSource,
@@ -27,6 +28,7 @@ test('SDK PermissionRequest Hook runtime preserves its layer boundaries', async 
       ),
     ).text(),
     Bun.file(new URL('./sdkPermissionRequestHooks.ts', import.meta.url)).text(),
+    Bun.file(new URL('./permissionRequestHooks.ts', import.meta.url)).text(),
     Bun.file(new URL('../cli/structuredIO.ts', import.meta.url)).text(),
     Bun.file(new URL('../cli/remoteIO.ts', import.meta.url)).text(),
     Bun.file(new URL('../cli/print.ts', import.meta.url)).text(),
@@ -45,11 +47,21 @@ test('SDK PermissionRequest Hook runtime preserves its layer boundaries', async 
   expect(bootstrapSource).toContain(
     '/application/hooks/resolveSdkPermissionRequest.js',
   )
-  expect(bootstrapSource).toContain("from './toolLifecycleHooks.js'")
-  expect(bootstrapSource).toContain("import('../query.js')")
-  expect(bootstrapSource).toContain("import('../utils/hooks/execAgentHook.js')")
+  expect(bootstrapSource).toContain("from './permissionRequestHooks.js'")
+  expect(bootstrapSource).not.toContain("from './toolLifecycleHooks.js'")
+  expect(bootstrapSource).not.toContain("import('../query.js')")
+  expect(bootstrapSource).not.toContain(
+    "import('../utils/hooks/execAgentHook.js')",
+  )
   expect(bootstrapSource).toContain('persistPermissionUpdates')
   expect(bootstrapSource).toContain('applyPermissionUpdates')
+  expect(permissionBootstrapSource).toContain(
+    "from './toolLifecycleHooks.js'",
+  )
+  expect(permissionBootstrapSource).toContain("import('../query.js')")
+  expect(permissionBootstrapSource).toContain(
+    "import('../utils/hooks/execAgentHook.js')",
+  )
 
   expect(structuredIoSource).toContain(
     '/application/ports/sdkPermissionRequest.js',

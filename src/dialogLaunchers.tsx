@@ -127,12 +127,18 @@ export async function launchResumeChooser(root: Root, appProps: {
     hookHelperCommandRuntime
   }, {
     HookHelperCommandRuntimeProvider
-  }] = await Promise.all([worktreePathsPromise, import('./screens/ResumeConversation.js'), import('./components/App.js'), import('./bootstrap/hookHelperCommands.js'), import('./presentation/hookHelperCommandRuntime.js')]);
+  }, {
+    permissionRequestHookRuntime
+  }, {
+    PermissionRequestHookRuntimeProvider
+  }] = await Promise.all([worktreePathsPromise, import('./screens/ResumeConversation.js'), import('./components/App.js'), import('./bootstrap/hookHelperCommands.js'), import('./presentation/hookHelperCommandRuntime.js'), import('./bootstrap/permissionRequestHooks.js'), import('./presentation/permissionRequestHookRuntime.js')]);
   await renderAndRun(root, <App getFpsMetrics={appProps.getFpsMetrics} stats={appProps.stats} initialState={appProps.initialState}>
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
-        <KeybindingSetup>
-          <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} />
-        </KeybindingSetup>
+        <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
+          <KeybindingSetup>
+            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} />
+          </KeybindingSetup>
+        </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>
     </App>);
 }

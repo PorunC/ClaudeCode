@@ -1,6 +1,5 @@
 import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 import { createSdkPermissionRequestResolver } from '../application/hooks/resolveSdkPermissionRequest.js'
-import type { AgentHookQuery } from '../application/ports/agentHook.js'
 import type { SdkPermissionRequestRuntime } from '../application/ports/sdkPermissionRequest.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { PermissionUpdate } from '../types/permissions.js'
@@ -8,28 +7,7 @@ import {
   applyPermissionUpdates,
   persistPermissionUpdates,
 } from '../utils/permissions/PermissionUpdate.js'
-import {
-  createProductionAgentHookExecutor,
-  type AgentHookModuleLoader,
-  type QueryModuleLoader,
-} from './agentHookExecutor.js'
-import { createToolLifecycleHookRuntime } from './toolLifecycleHooks.js'
-
-const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../query.js')
-  return {
-    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
-  }
-}
-
-const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../utils/hooks/execAgentHook.js')
-  return { createAgentHookExecutor: module.createAgentHookExecutor }
-}
-
-const toolLifecycleHooks = createToolLifecycleHookRuntime(
-  createProductionAgentHookExecutor(loadQuery, loadAgentHookExecutor),
-)
+import { permissionRequestHookRuntime } from './permissionRequestHooks.js'
 
 const resolvePermissionRequest = createSdkPermissionRequestResolver<
   ToolUseContext,
@@ -37,15 +15,7 @@ const resolvePermissionRequest = createSdkPermissionRequestResolver<
   PermissionUpdate
 >({
   executePermissionRequestHooks(input): AsyncIterable<AggregatedHookResult> {
-    return toolLifecycleHooks.executePermissionRequestHooks(
-      input.toolName,
-      input.toolUseID,
-      input.input,
-      input.toolUseContext,
-      input.permissionMode,
-      input.suggestions,
-      input.signal,
-    )
+    return permissionRequestHookRuntime.executePermissionRequestHooks(input)
   },
   persistPermissionUpdates,
   updatePermissionContext(context, updates) {

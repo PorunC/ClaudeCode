@@ -12,15 +12,21 @@ type AppWrapperProps = {
 export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: REPLProps, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
   const [{ App }, { REPL }, { hookHelperCommandRuntime }, {
     HookHelperCommandRuntimeProvider
+  }, { permissionRequestHookRuntime }, {
+    PermissionRequestHookRuntimeProvider
   }] = await Promise.all([
     import('./components/App.js'),
     import('./screens/REPL.js'),
     import('./bootstrap/hookHelperCommands.js'),
-    import('./presentation/hookHelperCommandRuntime.js')
+    import('./presentation/hookHelperCommandRuntime.js'),
+    import('./bootstrap/permissionRequestHooks.js'),
+    import('./presentation/permissionRequestHookRuntime.js')
   ]);
   await renderAndRun(root, <App {...appProps}>
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
-        <REPL {...replProps} />
+        <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
+          <REPL {...replProps} />
+        </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>
     </App>);
 }

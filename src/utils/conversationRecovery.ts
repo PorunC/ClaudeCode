@@ -49,6 +49,8 @@ import {
 } from './sessionStorage.js'
 import type { ContentReplacementRecord } from './toolResultStorage.js'
 
+export type { TeleportRemoteResponse } from '../application/teleport/resume.js'
+
 // Dead code elimination: ant-only tool names are conditionally required so
 // their strings don't leak into external builds. Static imports always bundle.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -129,11 +131,6 @@ function migrateLegacyAttachmentTypes(message: Message): Message {
   }
 
   return message
-}
-
-export type TeleportRemoteResponse = {
-  log: Message[]
-  branch?: string
 }
 
 export type TurnInterruptionState =

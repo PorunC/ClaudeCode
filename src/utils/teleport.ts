@@ -7,6 +7,7 @@ import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEve
 import { isPolicyAllowed } from 'src/services/policyLimits/index.js';
 import { z } from 'zod/v4';
 import type { EnsureTeleportPrerequisites, TeleportLocalErrorType } from '../application/teleport/prerequisites.js';
+import type { TeleportMessageDeserializer, TeleportRemoteResponse } from '../application/teleport/resume.js';
 import { getOauthConfig } from '../constants/oauth.js';
 import type { SDKMessage } from '../entrypoints/agentSdkTypes.js';
 import { queryHaiku } from '../services/api/claude.js';
@@ -16,7 +17,7 @@ import type { Message, SystemMessage } from '../types/message.js';
 import type { PermissionMode } from '../types/permissions.js';
 import { checkAndRefreshOAuthTokenIfNeeded, getClaudeAIOAuthTokens } from './auth.js';
 import { checkGithubAppInstalled } from './background/remote/preconditions.js';
-import { deserializeMessages, type TeleportRemoteResponse } from './conversationRecovery.js';
+import { deserializeMessages } from './conversationRecovery.js';
 import { getCwd } from './cwd.js';
 import { logForDebugging } from './debug.js';
 import { detectCurrentRepositoryWithHost, parseGitHubRepository, parseGitRemote } from './detectRepository.js';
@@ -37,6 +38,20 @@ import { asSystemPrompt } from './systemPromptType.js';
 import { fetchSession, type GitRepositoryOutcome, type GitSource, getBranchFromSession, getOAuthHeaders, type SessionResource } from './teleport/api.js';
 import { fetchEnvironments } from './teleport/environments.js';
 import { createAndUploadGitBundle } from './teleport/gitBundle.js';
+
+const compatibilityTeleportMessageDeserializer: TeleportMessageDeserializer =
+  deserializeMessages;
+
+let deserializeTeleportMessages: TeleportMessageDeserializer =
+  compatibilityTeleportMessageDeserializer;
+
+/** Compose teleport resume without coupling remote I/O to local recovery. */
+export function configureTeleportMessageDeserializer(
+  deserializer: TeleportMessageDeserializer,
+): void {
+  deserializeTeleportMessages = deserializer;
+}
+
 export type TeleportResult = {
   messages: Message[];
   branchName: string;
@@ -297,7 +312,7 @@ async function getCurrentBranch(): Promise<string> {
  */
 export function processMessagesForTeleportResume(messages: Message[], error: Error | null): Message[] {
   // Shared logic with resume for handling interruped session transcripts
-  const deserializedMessages = deserializeMessages(messages);
+  const deserializedMessages = deserializeTeleportMessages(messages);
 
   // Add user message about teleport resume (visible to model)
   const messagesWithTeleportNotice = [...deserializedMessages, createTeleportResumeUserMessage(), createTeleportResumeSystemMessage(error)];

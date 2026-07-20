@@ -42,6 +42,12 @@ import {
   type SessionMetadataPersistenceDependencies,
 } from '../application/session/persistSessionMetadata.js'
 import {
+  getActiveSessionTitle,
+  getCurrentSessionMetadata,
+  sessionMetadataStore,
+  type SessionMetadataStore,
+} from '../application/session/sessionMetadataStore.js'
+import {
   persistWorktreeState,
   type WorktreeStatePersistenceDependencies,
 } from '../application/worktree/persistWorktreeState.js'
@@ -85,10 +91,9 @@ import {
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
 import { projectSessionMetadataEntries } from '../domain/session/sessionMetadataEntries.js'
-import {
-  mergeRestoredSessionMetadata,
-  type RestoredSessionMetadata,
-  type SessionMetadataState,
+import type {
+  RestoredSessionMetadata,
+  SessionMetadataState,
 } from '../domain/session/sessionMetadataState.js'
 import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { getFsImplementation } from '../infrastructure/filesystem/fsProvider.js'
@@ -509,7 +514,7 @@ let cleanupRegistered = false
 
 function getProject(): Project {
   if (!project) {
-    project = new Project()
+    project = new Project(sessionMetadataStore)
 
     // Register flush as a cleanup handler (only once)
     if (!cleanupRegistered) {
@@ -548,6 +553,7 @@ export function resetProjectFlushStateForTesting(): void {
  */
 export function resetProjectForTesting(): void {
   project = null
+  sessionMetadataStore.clear()
 }
 
 export function setSessionFileForTesting(path: string): void {
@@ -597,9 +603,6 @@ export function setRemoteIngressUrlForTesting(url: string): void {
 const REMOTE_FLUSH_INTERVAL_MS = 10
 
 class Project {
-  // Minimal cache for current session only (not all sessions)
-  private currentSessionMetadata: SessionMetadataState = {}
-
   sessionFile: string | null = null
   // Entries buffered while sessionFile is null. Flushed by materializeSessionFile
   // on the first user/assistant message — prevents metadata-only session files.
@@ -621,28 +624,18 @@ class Project {
   private FLUSH_INTERVAL_MS = 100
   private readonly MAX_CHUNK_BYTES = 100 * 1024 * 1024
 
-  constructor() {}
-
-  getSessionMetadata(): Readonly<SessionMetadataState> {
-    return this.currentSessionMetadata
-  }
+  constructor(private readonly sessionMetadata: SessionMetadataStore) {}
 
   updateSessionMetadata(metadata: Partial<SessionMetadataState>): void {
-    this.currentSessionMetadata = {
-      ...this.currentSessionMetadata,
-      ...metadata,
-    }
+    this.sessionMetadata.update(metadata)
   }
 
   restoreSessionMetadata(metadata: RestoredSessionMetadata): void {
-    this.currentSessionMetadata = mergeRestoredSessionMetadata(
-      this.currentSessionMetadata,
-      metadata,
-    )
+    this.sessionMetadata.restore(metadata)
   }
 
   clearSessionMetadata(): void {
-    this.currentSessionMetadata = {}
+    this.sessionMetadata.clear()
   }
 
   /** @internal Reset flush/queue state for testing. */
@@ -814,7 +807,7 @@ class Project {
 
     const entries = projectSessionMetadataEntries(
       sessionId,
-      this.currentSessionMetadata,
+      this.sessionMetadata.getSnapshot(),
     )
     for (const entry of entries) {
       appendTranscriptEntrySync(
@@ -2494,7 +2487,7 @@ export async function linkSessionToPR(
 export function getCurrentSessionTag(sessionId: UUID): string | undefined {
   // Only returns tag for current session (the only one we cache)
   if (sessionId === getSessionId()) {
-    return getProject().getSessionMetadata().tag
+    return getCurrentSessionMetadata().tag
   }
   return undefined
 }
@@ -2504,13 +2497,13 @@ export function getCurrentSessionTitle(
 ): string | undefined {
   // Only returns title for current session (the only one we cache)
   if (sessionId === getSessionId()) {
-    return getProject().getSessionMetadata().customTitle
+    return getActiveSessionTitle()
   }
   return undefined
 }
 
 export function getCurrentSessionAgentColor(): string | undefined {
-  return getProject().getSessionMetadata().agentColor
+  return getCurrentSessionMetadata().agentColor
 }
 
 /**

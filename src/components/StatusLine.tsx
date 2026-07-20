@@ -12,6 +12,7 @@ import { useMainLoopModel } from '../hooks/useMainLoopModel.js';
 import { type ReadonlySettings, useSettings } from '../hooks/useSettings.js';
 import { Ansi, Box, Text } from '../ink.js';
 import { getRawUtilization } from '../application/rateLimits/state.js';
+import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js';
 import type { Message } from '../types/message.js';
 import type { StatusLineCommandInput } from '../types/statusLine.js';
 import type { VimMode } from '../types/textInputTypes.js';
@@ -23,7 +24,6 @@ import { isFullscreenEnvEnabled } from '../utils/fullscreen.js';
 import { createBaseHookInput, executeStatusLineCommand } from '../utils/hooks.js';
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js';
 import { getRuntimeMainLoopModel, type ModelName, renderModelName } from '../utils/model/model.js';
-import { getCurrentSessionTitle } from '../utils/sessionStorage.js';
 import { doesMostRecentAssistantMessageExceed200k, getCurrentUsage } from '../domain/conversation/tokenAccounting.js';
 import { getCurrentWorktreeSession } from '../application/worktree/worktreeSessionState.js';
 import { isVimModeEnabled } from './PromptInput/utils.js';
@@ -46,7 +46,7 @@ function buildStatusLineCommandInput(permissionMode: PermissionMode, exceeds200k
   const contextWindowSize = getContextWindowForModel(runtimeModel, getSdkBetas());
   const contextPercentages = calculateContextPercentages(currentUsage, contextWindowSize);
   const sessionId = getSessionId();
-  const sessionName = getCurrentSessionTitle(sessionId);
+  const sessionName = getActiveSessionTitle();
   const rawUtil = getRawUtilization();
   const rateLimits: StatusLineCommandInput['rate_limits'] = {
     ...(rawUtil.five_hour && {

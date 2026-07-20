@@ -3,13 +3,13 @@ import figures from 'figures';
 import * as React from 'react';
 import { Suspense, use } from 'react';
 import { getSessionId } from '../../bootstrap/state.js';
+import { getActiveSessionTitle } from '../../application/session/sessionMetadataStore.js';
 import type { LocalJSXCommandContext } from '../../commands.js';
 import { useIsInsideModal } from '../../context/modalContext.js';
 import { Box, Text, useTheme } from '../../ink.js';
 import type { AppState } from '../../state/AppStateStore.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { getCwd } from '../../utils/cwd.js';
-import { getCurrentSessionTitle } from '../../utils/sessionStorage.js';
 import { buildAccountProperties, buildAPIProviderProperties, buildIDEProperties, buildInstallationDiagnostics, buildInstallationHealthDiagnostics, buildMcpProperties, buildMemoryDiagnostics, buildSandboxProperties, buildSettingSourcesProperties, type Diagnostic, getModelDisplayLabel, type Property } from '../../utils/status.js';
 import type { ThemeName } from '../../utils/theme.js';
 import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js';
@@ -19,7 +19,7 @@ type Props = {
 };
 function buildPrimarySection(): Property[] {
   const sessionId = getSessionId();
-  const customTitle = getCurrentSessionTitle(sessionId);
+  const customTitle = getActiveSessionTitle();
   const nameValue = customTitle ?? <Text dimColor>/rename to add a name</Text>;
   return [{
     label: 'Version',

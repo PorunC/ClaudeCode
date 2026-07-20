@@ -48,12 +48,35 @@ export type SessionMetadataReader = {
   getCurrentSessionTitle(sessionId: string): string | undefined
 }
 
+export type SessionEndHookRuntime = Readonly<{
+  executeSessionEndHooks(
+    reason: ExitReason,
+    options?: {
+      getAppState?: () => AppState
+      setAppState?: (updater: (prev: AppState) => AppState) => void
+      signal?: AbortSignal
+      timeoutMs?: number
+    },
+  ): Promise<void>
+  getSessionEndHookTimeoutMs(): number
+}>
+
+export type SessionEndHookRuntimeLoader = () => Promise<SessionEndHookRuntime>
+
 const fallbackSessionMetadata: SessionMetadataReader = {
   sessionIdExists: () => false,
   getCurrentSessionTitle: () => undefined,
 }
 
 let sessionMetadataReader: SessionMetadataReader = fallbackSessionMetadata
+
+// Preserve setupGracefulShutdown() callers that have not supplied the
+// composition-owned hook loader yet.
+const compatibilitySessionEndHookRuntimeLoader: SessionEndHookRuntimeLoader =
+  () => import('./hooks.js')
+
+let loadSessionEndHookRuntime: SessionEndHookRuntimeLoader =
+  compatibilitySessionEndHookRuntimeLoader
 
 /**
  * Clean up terminal modes synchronously before process exit.
@@ -344,11 +367,14 @@ const initializeGracefulShutdown = memoize(() => {
   })
 })
 
-/** Compose session metadata access without importing the session storage service. */
+/** Compose shutdown metadata and hooks without importing their implementations. */
 export function setupGracefulShutdown(
   sessionMetadata: SessionMetadataReader = fallbackSessionMetadata,
+  sessionEndHookRuntimeLoader: SessionEndHookRuntimeLoader =
+    compatibilitySessionEndHookRuntimeLoader,
 ): void {
   sessionMetadataReader = sessionMetadata
+  loadSessionEndHookRuntime = sessionEndHookRuntimeLoader
   initializeGracefulShutdown()
 }
 
@@ -425,9 +451,8 @@ export async function gracefulShutdown(
   // Resolve the SessionEnd hook budget before arming the failsafe so the
   // failsafe can scale with it. Without this, a user-configured 10s hook
   // budget is silently truncated by the 5s failsafe (gh-32712 follow-up).
-  const { executeSessionEndHooks, getSessionEndHookTimeoutMs } = await import(
-    './hooks.js'
-  )
+  const { executeSessionEndHooks, getSessionEndHookTimeoutMs } =
+    await loadSessionEndHookRuntime()
   const sessionEndTimeoutMs = getSessionEndHookTimeoutMs()
 
   // Failsafe: guarantee process exits even if cleanup hangs (e.g., MCP connections).

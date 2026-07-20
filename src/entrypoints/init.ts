@@ -101,10 +101,13 @@ export const init = memoize(async (): Promise<void> => {
       requestGracefulShutdown: gracefulShutdownSync,
       isShuttingDown,
     })
-    setupGracefulShutdown({
-      getCurrentSessionTitle,
-      sessionIdExists,
-    })
+    setupGracefulShutdown(
+      {
+        getCurrentSessionTitle,
+        sessionIdExists,
+      },
+      () => import('../utils/hooks.js'),
+    )
     profileCheckpoint('init_after_graceful_shutdown')
 
     // Initialize 1P event logging (no security concerns, but deferred to avoid

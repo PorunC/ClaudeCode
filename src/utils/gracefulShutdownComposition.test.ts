@@ -1,0 +1,47 @@
+import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'fs'
+
+describe('graceful shutdown hook composition', () => {
+  test('injects hooks from initialization while preserving lazy compatibility', () => {
+    const shutdownSource = readFileSync(
+      new URL('./gracefulShutdown.ts', import.meta.url),
+      'utf8',
+    )
+    const shutdownImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      shutdownSource,
+    )
+
+    expect(
+      shutdownImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === './hooks.js',
+      ),
+    ).toBe(true)
+    expect(
+      shutdownImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === './hooks.js',
+      ),
+    ).toBe(false)
+
+    const initSource = readFileSync(
+      new URL('../entrypoints/init.ts', import.meta.url),
+      'utf8',
+    )
+    const initImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      initSource,
+    )
+    expect(
+      initImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === '../utils/hooks.js',
+      ),
+    ).toBe(true)
+    expect(initSource.replace(/\s+/g, ' ')).toContain(
+      "}, () => import('../utils/hooks.js'), )",
+    )
+  })
+})

@@ -11,6 +11,7 @@ import type { UUID } from 'crypto'
 import type { z } from 'zod/v4'
 import type { CollaborationLifecycleHookRuntime } from './application/ports/collaborationLifecycleHooks.js'
 import type { BtwSideQuestionRuntime } from './application/ports/btwSideQuestion.js'
+import type { HooksConfigCommandRuntime } from './application/ports/hooksConfigCommand.js'
 import type { SpawnTeammate } from './application/ports/teammateSpawn.js'
 import type { RequestIt2Setup } from './application/ports/teammateSetup.js'
 import type { StopTask } from './application/ports/taskStopping.js'
@@ -193,6 +194,8 @@ export type ToolUseContext = {
     queryDeps?: QueryDeps
     /** Presentation runtime for the interactive /btw command. */
     btwSideQuestionRuntime?: BtwSideQuestionRuntime<ToolUseContext>
+    /** Presentation runtime for the interactive /hooks command. */
+    hooksConfigCommandRuntime?: HooksConfigCommandRuntime<ToolPermissionContext>
   }
   abortController: AbortController
   readFileState: FileStateCache

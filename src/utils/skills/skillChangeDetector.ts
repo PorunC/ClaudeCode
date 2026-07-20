@@ -19,7 +19,7 @@ import { resetSentSkillNames } from '../attachments.js'
 import { registerCleanup } from '../cleanupRegistry.js'
 import { logForDebugging } from '../debug.js'
 import { getFsImplementation } from '../fsOperations.js'
-import { hasBlockingResult } from '../hooks.js'
+import { hasBlockingResult } from '../../application/hooks/hasBlockingResult.js'
 import { createSignal } from '../signal.js'
 
 /**

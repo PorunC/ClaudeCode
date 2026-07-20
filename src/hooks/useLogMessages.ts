@@ -1,11 +1,11 @@
 import type { UUID } from 'crypto'
 import { useEffect, useRef } from 'react'
+import { isChainParticipant } from '../domain/session/transcriptPolicy.js'
 import { useAppState } from '../state/appStateHooks.js'
 import type { Message } from '../types/message.js'
 import { isAgentSwarmsEnabled } from '../utils/agentSwarmsEnabled.js'
 import {
   cleanMessagesForLogging,
-  isChainParticipant,
   recordTranscript,
 } from '../utils/sessionStorage.js'
 

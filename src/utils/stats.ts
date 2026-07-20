@@ -4,11 +4,12 @@ import { basename, dirname, join, sep } from 'path'
 import type { ModelUsage } from 'src/entrypoints/agentSdkTypes.js'
 import type { Entry, TranscriptMessage } from '../types/logs.js'
 import { SYNTHETIC_MODEL } from '../domain/model/identity.js'
+import { isTranscriptMessage } from '../domain/session/transcriptPolicy.js'
 import { logForDebugging } from './debug.js'
 import { errorMessage, isENOENT } from './errors.js'
 import { getFsImplementation } from './fsOperations.js'
 import { readJSONLFile } from './json.js'
-import { getProjectsDir, isTranscriptMessage } from './sessionStorage.js'
+import { getProjectsDir } from './sessionStorage.js'
 import { SHELL_TOOL_NAMES } from './shell/shellToolUtils.js'
 import { jsonParse } from './slowOperations.js'
 import {
@@ -964,7 +965,7 @@ function extractShotCountFromMessages(
   return null
 }
 
-// Transcript message types — must match isTranscriptMessage() in sessionStorage.ts.
+// Transcript message types must match the Domain transcript policy.
 // The canonical dateKey (see processSessionFiles) reads mainMessages[0].timestamp,
 // where mainMessages = entries.filter(isTranscriptMessage).filter(!isSidechain).
 // This peek must extract the same value to be a safe skip optimization.

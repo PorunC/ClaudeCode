@@ -2,6 +2,7 @@ import { randomUUID, type UUID } from 'crypto'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { getOriginalCwd, getSessionId } from '../../bootstrap/state.js'
 import type { LocalJSXCommandContext } from '../../commands.js'
+import { isTranscriptMessage } from '../../domain/session/transcriptPolicy.js'
 import { logEvent } from '../../services/analytics/index.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import type {
@@ -16,7 +17,6 @@ import {
   getProjectDir,
   getTranscriptPath,
   getTranscriptPathForSession,
-  isTranscriptMessage,
   saveCustomTitle,
   searchSessionsByCustomTitle,
 } from '../../utils/sessionStorage.js'

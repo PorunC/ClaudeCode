@@ -37,6 +37,10 @@ function createSystem(
       events.push(['git', args, cwd])
       return { code: 0, stderr: '' }
     },
+    hasWorktreeChanges: async (path, headCommit) => {
+      events.push(['has-changes', path, headCommit])
+      return false
+    },
     report: (message, options) => events.push(['report', message, options]),
   }
 }
@@ -142,12 +146,14 @@ describe('agent worktree lifecycle infrastructure adapters', () => {
     await dependencies.prepareCreatedGitWorktree('/repo', '/worktree')
     await dependencies.touchGitWorktree('/worktree')
     await dependencies.deleteGitBranch('worktree-agent', '/repo')
+    await dependencies.hasWorktreeChanges('/worktree', 'abc123')
     dependencies.report('message', { level: 'warn' })
 
     expect(events).toEqual([
       ['prepare', '/repo', '/worktree'],
       ['touch', '/worktree'],
       ['git', ['branch', '-D', 'worktree-agent'], '/repo'],
+      ['has-changes', '/worktree', 'abc123'],
       ['report', 'message', { level: 'warn' }],
     ])
   })

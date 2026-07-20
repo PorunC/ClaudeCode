@@ -77,7 +77,6 @@ describe('agent worktree Bootstrap composition', () => {
     for (const expectedPath of [
       '../../bootstrap/agentWorktree.js',
       '../../utils/hooks.js',
-      '../../utils/worktree.js',
     ]) {
       expect(
         agentToolImports.some(
@@ -87,8 +86,16 @@ describe('agent worktree Bootstrap composition', () => {
         ),
       ).toBe(true)
     }
+    expect(
+      agentToolImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === '../../utils/worktree.js',
+      ),
+    ).toBe(false)
     expect(agentToolSource).toContain('agentWorktreeLifecycle.create(')
     expect(agentToolSource).toContain('agentWorktreeLifecycle.remove({')
+    expect(agentToolSource).toContain('agentWorktreeLifecycle.hasChanges(')
     expect(agentToolSource).not.toContain('createAgentWorktree(')
     expect(agentToolSource).not.toContain('removeAgentWorktree(')
 

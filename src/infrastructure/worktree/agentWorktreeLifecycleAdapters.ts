@@ -8,6 +8,7 @@ import { getCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { execFileNoThrowWithCwd } from '../../utils/execFileNoThrow.js'
 import { findCanonicalGitRoot, gitExe } from '../../utils/git.js'
+import { hasWorktreeChanges } from './agentWorktreeChangeDetector.js'
 import {
   createOrResumeGitWorktree,
   type GitWorktreeCreateResult,
@@ -38,6 +39,10 @@ export type AgentWorktreeLifecycleSystem = {
   ): Promise<void>
   touchWorktree(worktreePath: string): Promise<void>
   executeGit(args: string[], cwd: string): Promise<GitCommandResult>
+  hasWorktreeChanges(
+    worktreePath: string,
+    headCommit: string,
+  ): Promise<boolean>
   report(message: string, options?: ReportOptions): void
 }
 
@@ -53,6 +58,7 @@ const productionSystem: AgentWorktreeLifecycleSystem = {
   },
   executeGit: (args, cwd) =>
     execFileNoThrowWithCwd(gitExe(), args, { cwd }),
+  hasWorktreeChanges,
   report: logForDebugging,
 }
 
@@ -98,6 +104,7 @@ export function createAgentWorktreeLifecycleDependencies(
       ),
     deleteGitBranch: (worktreeBranch, gitRoot) =>
       system.executeGit(['branch', '-D', worktreeBranch], gitRoot),
+    hasWorktreeChanges: system.hasWorktreeChanges,
     report: system.report,
   }
 }

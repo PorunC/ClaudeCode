@@ -50,6 +50,10 @@ function createDependencies(
       events.push(['git-delete-branch', branch, root])
       return { code: 0, stderr: '' }
     },
+    hasWorktreeChanges: async (path, headCommit) => {
+      events.push(['has-changes', path, headCommit])
+      return false
+    },
     report: (message, options) => events.push(['report', message, options]),
     ...overrides,
   }
@@ -69,6 +73,9 @@ describe('agent worktree lifecycle application flow', () => {
       worktreePath: '/hook/agent-a0123def',
       hookBased: true,
     })
+    await expect(
+      lifecycle.hasChanges('/hook/agent-a0123def', 'abc123'),
+    ).resolves.toBe(false)
 
     expect(events).toEqual([
       ['hook-create', 'agent-a0123def'],
@@ -83,6 +90,7 @@ describe('agent worktree lifecycle application flow', () => {
         'Removed hook-based agent worktree at: /hook/agent-a0123def',
         undefined,
       ],
+      ['has-changes', '/hook/agent-a0123def', 'abc123'],
     ])
   })
 

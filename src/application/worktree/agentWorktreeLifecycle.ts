@@ -43,6 +43,10 @@ export type AgentWorktreeLifecycleDependencies = {
     worktreeBranch: string,
     gitRoot: string,
   ): Promise<GitCommandResult>
+  hasWorktreeChanges(
+    worktreePath: string,
+    headCommit: string,
+  ): Promise<boolean>
   report(message: string, options?: ReportOptions): void
 }
 
@@ -56,6 +60,7 @@ export type RemoveAgentWorktreeInput = {
 export type AgentWorktreeLifecycle = {
   create(slug: string): Promise<AgentWorktree>
   remove(input: RemoveAgentWorktreeInput): Promise<boolean>
+  hasChanges(worktreePath: string, headCommit: string): Promise<boolean>
 }
 
 /** Create or resume an isolated worktree without mutating session state. */
@@ -154,5 +159,6 @@ export function createAgentWorktreeLifecycle(
   return {
     create: slug => createAgentWorktree(dependencies, slug),
     remove: input => removeAgentWorktree(dependencies, input),
+    hasChanges: dependencies.hasWorktreeChanges,
   }
 }

@@ -53,6 +53,7 @@ export {
   isTmuxAvailable,
   killTmuxSession,
 } from '../infrastructure/session/tmuxClient.js'
+export { hasWorktreeChanges } from '../infrastructure/worktree/agentWorktreeChangeDetector.js'
 export { copyWorktreeIncludeFiles } from '../infrastructure/worktree/worktreePostCreation.js'
 export { worktreeBranchName } from '../infrastructure/worktree/worktreePaths.js'
 export { keepWorktree }
@@ -350,43 +351,6 @@ export async function cleanupStaleAgentWorktrees(
     )
   }
   return removed
-}
-
-/**
- * Check whether a worktree has uncommitted changes or new commits since creation.
- * Returns true if there are uncommitted changes (dirty working tree), if commits
- * were made on the worktree branch since `headCommit`, or if git commands fail
- * — callers use this to decide whether to remove a worktree, so fail-closed.
- */
-export async function hasWorktreeChanges(
-  worktreePath: string,
-  headCommit: string,
-): Promise<boolean> {
-  const { code: statusCode, stdout: statusOutput } =
-    await execFileNoThrowWithCwd(gitExe(), ['status', '--porcelain'], {
-      cwd: worktreePath,
-    })
-  if (statusCode !== 0) {
-    return true
-  }
-  if (statusOutput.trim().length > 0) {
-    return true
-  }
-
-  const { code: revListCode, stdout: revListOutput } =
-    await execFileNoThrowWithCwd(
-      gitExe(),
-      ['rev-list', '--count', `${headCommit}..HEAD`],
-      { cwd: worktreePath },
-    )
-  if (revListCode !== 0) {
-    return true
-  }
-  if (parseInt(revListOutput.trim(), 10) > 0) {
-    return true
-  }
-
-  return false
 }
 
 /**

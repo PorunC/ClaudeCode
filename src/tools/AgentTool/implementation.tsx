@@ -49,7 +49,6 @@ import { isInProcessTeammate } from '../../utils/teammateContext.js';
 import { teleportToRemote } from '../../utils/teleport.js';
 import { getAssistantMessageContentLength } from '../../bootstrap/conversationTokens.js';
 import { createAgentId } from '../../utils/uuid.js';
-import { hasWorktreeChanges } from '../../utils/worktree.js';
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
 import { BackgroundHint } from '../BashTool/UI.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
@@ -684,7 +683,7 @@ export function createAgentTool(
         };
       }
       if (headCommit) {
-        const changed = await hasWorktreeChanges(worktreePath, headCommit);
+        const changed = await agentWorktreeLifecycle.hasChanges(worktreePath, headCommit);
         if (!changed) {
           await agentWorktreeLifecycle.remove({
             worktreePath,

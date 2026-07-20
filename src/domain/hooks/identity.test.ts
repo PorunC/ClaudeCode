@@ -137,20 +137,25 @@ describe('hook identity domain rules', () => {
     ])
   })
 
-  test('keeps the legacy hook facade free of identity map logic', async () => {
-    const source = await Bun.file(
-      new URL('../../utils/hooks.ts', import.meta.url),
-    ).text()
+  test('keeps identity map logic behind the application matching flow', async () => {
+    const [applicationSource, facadeSource] = await Promise.all([
+      Bun.file(
+        new URL('../../application/hooks/matchHooks.ts', import.meta.url),
+      ).text(),
+      Bun.file(new URL('../../utils/hooks.ts', import.meta.url)).text(),
+    ])
 
-    expect(source).toContain('/domain/hooks/identity.js')
-    expect(source).toContain('deduplicateHooksByIdentity(')
-    expect(source).toContain(
+    expect(applicationSource).toContain('/domain/hooks/identity.js')
+    expect(applicationSource).toContain('deduplicateHooksByIdentity(')
+    expect(applicationSource).toContain(
       'if (uniqueHooks === matchedHooks) return matchedHooks',
     )
-    expect(source).not.toContain('function hookDedupKey')
-    expect(source).not.toContain('const uniqueCommandHooks')
-    expect(source).not.toContain('const uniquePromptHooks')
-    expect(source).not.toContain('const uniqueAgentHooks')
-    expect(source).not.toContain('const uniqueHttpHooks')
+    expect(facadeSource).toContain('/bootstrap/hookMatching.js')
+    expect(facadeSource).not.toContain('deduplicateHooksByIdentity')
+    expect(facadeSource).not.toContain('function hookDedupKey')
+    expect(facadeSource).not.toContain('const uniqueCommandHooks')
+    expect(facadeSource).not.toContain('const uniquePromptHooks')
+    expect(facadeSource).not.toContain('const uniqueAgentHooks')
+    expect(facadeSource).not.toContain('const uniqueHttpHooks')
   })
 })

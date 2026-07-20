@@ -3,7 +3,6 @@
  * Hooks are user-defined shell commands that can be executed at various points
  * in Claude Code's lifecycle.
  */
-import { basename } from 'path'
 import type {
   InstructionsLoadReason,
   InstructionsMemoryType,
@@ -18,7 +17,6 @@ export type {
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import { randomUUID } from 'crypto'
 import { invalidateSessionEnvCache } from './sessionEnvironment.js'
-import { DEFAULT_HOOK_SHELL } from './shell/shellProvider.js'
 import {
   createProductionAgentHookExecutor,
   type AgentHookModuleLoader,
@@ -37,6 +35,11 @@ import {
 import { processHookJSONOutput } from '../bootstrap/hookOutputProcessing.js'
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import { executeCommandHook as execCommandHook } from '../bootstrap/executeCommandHook.js'
+import {
+  getMatchingHooks,
+  type MatchedHook,
+} from '../bootstrap/hookMatching.js'
+export { getMatchingHooks }
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -76,7 +79,6 @@ import {
 } from './telemetry/sessionTracing.js'
 import {
   type HookCallback,
-  type HookCallbackMatcher,
   type PromptRequest,
   type PromptResponse,
   isAsyncHookJSONOutput,
@@ -119,41 +121,26 @@ import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
 import type { FileSuggestionCommandInput } from '../types/fileSuggestion.js'
 import type { HookResultMessage } from 'src/types/message.js'
 import chalk from 'chalk'
-import type {
-  HookMatcher,
-  HookCommand,
-  PluginHookMatcher,
-  SkillHookMatcher,
-} from './settings/types.js'
 import { getHookDisplayText } from './hooks/hooksSettings.js'
 import { logForDebugging } from './debug.js'
-import {
-  normalizeLegacyToolName,
-  getLegacyToolNames,
-  permissionRuleValueFromString,
-} from './permissions/permissionRuleParser.js'
 import { logError } from './log.js'
 import { createCombinedAbortSignal } from './combinedAbortSignal.js'
 import type { PermissionResult } from './permissions/PermissionResult.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
-import { deduplicateHooksByIdentity } from '../domain/hooks/identity.js'
 import {
   emitHookStarted,
   emitHookResponse,
 } from './hooks/hookEvents.js'
 import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
 import { all } from './generators.js'
-import { findToolByName, type Tools, type ToolUseContext } from '../Tool.js'
+import type { ToolUseContext } from '../Tool.js'
 import { execPromptHook } from './hooks/execPromptHook.js'
 import type { Message, AssistantMessage } from '../types/message.js'
 import { execHttpHook } from './hooks/execHttpHook.js'
 import {
-  getSessionHooks,
-  getSessionFunctionHooks,
   getSessionHookCallback,
   clearSessionHooks,
-  type SessionDerivedHookMatcher,
   type FunctionHook,
 } from './hooks/sessionHooks.js'
 import type { AppState } from '../state/AppStateStore.js'
@@ -200,109 +187,6 @@ export type AggregatedHookResult = {
   retry?: boolean
 }
 
-/**
- * Check if a match query matches a hook matcher pattern
- * @param matchQuery The query to match (e.g., 'Write', 'Edit', 'Bash')
- * @param matcher The matcher pattern - can be:
- *   - Simple string for exact match (e.g., 'Write')
- *   - Pipe-separated list for multiple exact matches (e.g., 'Write|Edit')
- *   - Regex pattern (e.g., '^Write.*', '.*', '^(Write|Edit)$')
- * @returns true if the query matches the pattern
- */
-function matchesPattern(matchQuery: string, matcher: string): boolean {
-  if (!matcher || matcher === '*') {
-    return true
-  }
-  // Check if it's a simple string or pipe-separated list (no regex special chars except |)
-  if (/^[a-zA-Z0-9_|]+$/.test(matcher)) {
-    // Handle pipe-separated exact matches
-    if (matcher.includes('|')) {
-      const patterns = matcher
-        .split('|')
-        .map(p => normalizeLegacyToolName(p.trim()))
-      return patterns.includes(matchQuery)
-    }
-    // Simple exact match
-    return matchQuery === normalizeLegacyToolName(matcher)
-  }
-
-  // Otherwise treat as regex
-  try {
-    const regex = new RegExp(matcher)
-    if (regex.test(matchQuery)) {
-      return true
-    }
-    // Also test against legacy names so patterns like "^Task$" still match
-    for (const legacyName of getLegacyToolNames(matchQuery)) {
-      if (regex.test(legacyName)) {
-        return true
-      }
-    }
-    return false
-  } catch {
-    // If the regex is invalid, log error and return false
-    logForDebugging(`Invalid regex pattern in hook matcher: ${matcher}`)
-    return false
-  }
-}
-
-type IfConditionMatcher = (ifCondition: string) => boolean
-
-/**
- * Prepare a matcher for hook `if` conditions. Expensive work (tool lookup,
- * Zod validation, tree-sitter parsing for Bash) happens once here; the
- * returned closure is called per hook. Returns undefined for non-tool events.
- */
-async function prepareIfConditionMatcher(
-  hookInput: HookInput,
-  tools: Tools | undefined,
-): Promise<IfConditionMatcher | undefined> {
-  if (
-    hookInput.hook_event_name !== 'PreToolUse' &&
-    hookInput.hook_event_name !== 'PostToolUse' &&
-    hookInput.hook_event_name !== 'PostToolUseFailure' &&
-    hookInput.hook_event_name !== 'PermissionRequest'
-  ) {
-    return undefined
-  }
-
-  const toolName = normalizeLegacyToolName(hookInput.tool_name)
-  const tool = tools && findToolByName(tools, hookInput.tool_name)
-  const input = tool?.inputSchema.safeParse(hookInput.tool_input)
-  const patternMatcher =
-    input?.success && tool?.preparePermissionMatcher
-      ? await tool.preparePermissionMatcher(input.data)
-      : undefined
-
-  return ifCondition => {
-    const parsed = permissionRuleValueFromString(ifCondition)
-    if (normalizeLegacyToolName(parsed.toolName) !== toolName) {
-      return false
-    }
-    if (!parsed.ruleContent) {
-      return true
-    }
-    return patternMatcher ? patternMatcher(parsed.ruleContent) : false
-  }
-}
-
-type FunctionHookMatcher = {
-  matcher: string
-  hooks: FunctionHook[]
-}
-
-/**
- * A hook paired with optional plugin context.
- * Used when returning matched hooks so we can apply plugin env vars at execution time.
- */
-type MatchedHook = {
-  hook: HookCommand | HookCallback | FunctionHook
-  pluginRoot?: string
-  pluginId?: string
-  skillRoot?: string
-  hookSource?: string
-}
-
 function isInternalHook(matched: MatchedHook): boolean {
   return matched.hook.type === 'callback' && matched.hook.internal === true
 }
@@ -342,86 +226,10 @@ function getHookTypeCounts(hooks: MatchedHook[]): Record<string, number> {
   return counts
 }
 
-function getHooksConfig(
-  appState: AppState | undefined,
-  sessionId: string,
-  hookEvent: HookEvent,
-): Array<
-  | HookMatcher
-  | HookCallbackMatcher
-  | FunctionHookMatcher
-  | PluginHookMatcher
-  | SkillHookMatcher
-  | SessionDerivedHookMatcher
-> {
-  // HookMatcher is a zod-stripped {matcher, hooks} so snapshot matchers can be
-  // pushed directly without re-wrapping.
-  const hooks: Array<
-    | HookMatcher
-    | HookCallbackMatcher
-    | FunctionHookMatcher
-    | PluginHookMatcher
-    | SkillHookMatcher
-    | SessionDerivedHookMatcher
-  > = [...(getHooksConfigFromSnapshot()?.[hookEvent] ?? [])]
-
-  // Check if only managed hooks should run (used for both registered and session hooks)
-  const managedOnly = shouldAllowManagedHooksOnly()
-
-  // Process registered hooks (SDK callbacks and plugin native hooks)
-  const registeredHooks = getRegisteredHooks()?.[hookEvent]
-  if (registeredHooks) {
-    for (const matcher of registeredHooks) {
-      // Skip plugin hooks when restricted to managed hooks only
-      // Plugin hooks have pluginRoot set, SDK callbacks do not
-      if (managedOnly && 'pluginRoot' in matcher) {
-        continue
-      }
-      hooks.push(matcher)
-    }
-  }
-
-  // Merge session hooks for the current session only
-  // Function hooks (like structured output enforcement) must be scoped to their session
-  // to prevent hooks from one agent leaking to another (e.g., verification agent to main agent)
-  // Skip session hooks entirely when allowManagedHooksOnly is set —
-  // this prevents frontmatter hooks from agents/skills from bypassing the policy.
-  // strictPluginOnlyCustomization does NOT block here — it gates at the
-  // REGISTRATION sites (runAgent.ts:526 for agent frontmatter hooks) where
-  // agentDefinition.source is known. A blanket block here would also kill
-  // plugin-provided agents' frontmatter hooks, which is too broad.
-  // Also skip if appState not provided (for backwards compatibility)
-  if (!managedOnly && appState !== undefined) {
-    const sessionHooks = getSessionHooks(appState, sessionId, hookEvent).get(
-      hookEvent,
-    )
-    if (sessionHooks) {
-      // SessionDerivedHookMatcher already includes optional skillRoot
-      for (const matcher of sessionHooks) {
-        hooks.push(matcher)
-      }
-    }
-
-    // Merge session function hooks separately (can't be persisted to HookMatcher format)
-    const sessionFunctionHooks = getSessionFunctionHooks(
-      appState,
-      sessionId,
-      hookEvent,
-    ).get(hookEvent)
-    if (sessionFunctionHooks) {
-      for (const matcher of sessionFunctionHooks) {
-        hooks.push(matcher)
-      }
-    }
-  }
-
-  return hooks
-}
-
 /**
  * Lightweight existence check for hooks on a given event. Mirrors the sources
- * assembled by getHooksConfig() but stops at the first hit without building
- * the full merged config.
+ * assembled by Bootstrap Hook matching but stops at the first hit without
+ * building the full merged config.
  *
  * Intentionally over-approximates: returns true if any matcher exists for the
  * event, even if managed-only filtering or pattern matching would later
@@ -443,197 +251,6 @@ function hasHookForEvent(
   if (reg && reg.length > 0) return true
   if (appState?.sessionHooks.get(sessionId)?.hooks[hookEvent]) return true
   return false
-}
-
-/**
- * Get hook commands that match the given query
- * @param appState The current app state (optional for backwards compatibility)
- * @param sessionId The current session ID (main session or agent ID)
- * @param hookEvent The hook event
- * @param hookInput The hook input for matching
- * @returns Array of matched hooks with optional plugin context
- */
-export async function getMatchingHooks(
-  appState: AppState | undefined,
-  sessionId: string,
-  hookEvent: HookEvent,
-  hookInput: HookInput,
-  tools?: Tools,
-): Promise<MatchedHook[]> {
-  try {
-    const hookMatchers = getHooksConfig(appState, sessionId, hookEvent)
-
-    // If you change the criteria below, then you must change
-    // src/utils/hooks/hooksConfigManager.ts as well.
-    let matchQuery: string | undefined = undefined
-    switch (hookInput.hook_event_name) {
-      case 'PreToolUse':
-      case 'PostToolUse':
-      case 'PostToolUseFailure':
-      case 'PermissionRequest':
-      case 'PermissionDenied':
-        matchQuery = hookInput.tool_name
-        break
-      case 'SessionStart':
-        matchQuery = hookInput.source
-        break
-      case 'Setup':
-        matchQuery = hookInput.trigger
-        break
-      case 'PreCompact':
-      case 'PostCompact':
-        matchQuery = hookInput.trigger
-        break
-      case 'Notification':
-        matchQuery = hookInput.notification_type
-        break
-      case 'SessionEnd':
-        matchQuery = hookInput.reason
-        break
-      case 'StopFailure':
-        matchQuery = hookInput.error
-        break
-      case 'SubagentStart':
-        matchQuery = hookInput.agent_type
-        break
-      case 'SubagentStop':
-        matchQuery = hookInput.agent_type
-        break
-      case 'TeammateIdle':
-      case 'TaskCreated':
-      case 'TaskCompleted':
-        break
-      case 'Elicitation':
-        matchQuery = hookInput.mcp_server_name
-        break
-      case 'ElicitationResult':
-        matchQuery = hookInput.mcp_server_name
-        break
-      case 'ConfigChange':
-        matchQuery = hookInput.source
-        break
-      case 'InstructionsLoaded':
-        matchQuery = hookInput.load_reason
-        break
-      case 'FileChanged':
-        matchQuery = basename(hookInput.file_path)
-        break
-      default:
-        break
-    }
-
-    logForDebugging(
-      `Getting matching hook commands for ${hookEvent} with query: ${matchQuery}`,
-      { level: 'verbose' },
-    )
-    logForDebugging(`Found ${hookMatchers.length} hook matchers in settings`, {
-      level: 'verbose',
-    })
-
-    // Extract hooks with their plugin context (if any)
-    const filteredMatchers = matchQuery
-      ? hookMatchers.filter(
-          matcher =>
-            !matcher.matcher || matchesPattern(matchQuery, matcher.matcher),
-        )
-      : hookMatchers
-
-    const matchedHooks: MatchedHook[] = filteredMatchers.flatMap(matcher => {
-      // Check if this is a PluginHookMatcher (has pluginRoot) or SkillHookMatcher (has skillRoot)
-      const pluginRoot =
-        'pluginRoot' in matcher ? matcher.pluginRoot : undefined
-      const pluginId = 'pluginId' in matcher ? matcher.pluginId : undefined
-      const skillRoot = 'skillRoot' in matcher ? matcher.skillRoot : undefined
-      const hookSource = pluginRoot
-        ? 'pluginName' in matcher
-          ? `plugin:${matcher.pluginName}`
-          : 'plugin'
-        : skillRoot
-          ? 'skillName' in matcher
-            ? `skill:${matcher.skillName}`
-            : 'skill'
-          : 'settings'
-      return matcher.hooks.map(hook => ({
-        hook,
-        pluginRoot,
-        pluginId,
-        skillRoot,
-        hookSource,
-      }))
-    })
-
-    const uniqueHooks = deduplicateHooksByIdentity(
-      matchedHooks,
-      DEFAULT_HOOK_SHELL,
-    )
-    if (uniqueHooks === matchedHooks) return matchedHooks
-
-    // Filter hooks based on their `if` condition. This allows hooks to specify
-    // conditions like "Bash(git *)" to only run for git commands, avoiding
-    // process spawning overhead for non-matching commands.
-    const hasIfCondition = uniqueHooks.some(
-      h =>
-        (h.hook.type === 'command' ||
-          h.hook.type === 'prompt' ||
-          h.hook.type === 'agent' ||
-          h.hook.type === 'http') &&
-        (h.hook as { if?: string }).if,
-    )
-    const ifMatcher = hasIfCondition
-      ? await prepareIfConditionMatcher(hookInput, tools)
-      : undefined
-    const ifFilteredHooks = uniqueHooks.filter(h => {
-      if (
-        h.hook.type !== 'command' &&
-        h.hook.type !== 'prompt' &&
-        h.hook.type !== 'agent' &&
-        h.hook.type !== 'http'
-      ) {
-        return true
-      }
-      const ifCondition = (h.hook as { if?: string }).if
-      if (!ifCondition) {
-        return true
-      }
-      if (!ifMatcher) {
-        logForDebugging(
-          `Hook if condition "${ifCondition}" cannot be evaluated for non-tool event ${hookInput.hook_event_name}`,
-        )
-        return false
-      }
-      if (ifMatcher(ifCondition)) {
-        return true
-      }
-      logForDebugging(
-        `Skipping hook due to if condition "${ifCondition}" not matching`,
-      )
-      return false
-    })
-
-    // HTTP hooks are not supported for SessionStart/Setup events. In headless
-    // mode the sandbox ask callback deadlocks because the structuredInput
-    // consumer hasn't started yet when these hooks fire.
-    const filteredHooks =
-      hookEvent === 'SessionStart' || hookEvent === 'Setup'
-        ? ifFilteredHooks.filter(h => {
-            if (h.hook.type === 'http') {
-              logForDebugging(
-                `Skipping HTTP hook ${(h.hook as { url: string }).url} — HTTP hooks are not supported for ${hookEvent}`,
-              )
-              return false
-            }
-            return true
-          })
-        : ifFilteredHooks
-
-    logForDebugging(
-      `Matched ${filteredHooks.length} unique hooks for query "${matchQuery || 'no match query'}" (${matchedHooks.length} before deduplication)`,
-      { level: 'verbose' },
-    )
-    return filteredHooks
-  } catch {
-    return []
-  }
 }
 
 /**
@@ -2370,8 +1987,8 @@ export async function executeStopFailureHooks(
     extractTextContent(lastMessage.message.content, '\n').trim() || undefined
 
   // Some createAssistantAPIErrorMessage call sites omit `error` (e.g.
-  // image-size at errors.ts:431). Default to 'unknown' so matcher filtering
-  // at getMatchingHooks:1525 always applies.
+  // image-size at errors.ts:431). Default to 'unknown' so the composed matcher
+  // filtering always applies.
   const error = lastMessage.error ?? 'unknown'
   const hookInput: StopFailureHookInput = {
     ...createBaseHookInput(undefined, undefined, toolUseContext),
@@ -3561,7 +3178,7 @@ async function executeHookCallback({
  * Checks both settings-file hooks (getHooksConfigFromSnapshot) and registered
  * hooks (plugin hooks + SDK callback hooks via registerHookCallbacks).
  *
- * Must mirror the managedOnly filtering in getHooksConfig() — when
+ * Must mirror managedOnly filtering in bootstrap/hookMatching.ts — when
  * shouldAllowManagedHooksOnly() is true, plugin hooks (pluginRoot set) are
  * skipped at execution, so we must also skip them here. Otherwise this returns
  * true but executeWorktreeCreateHook() finds no matching hooks and throws,
@@ -3572,7 +3189,7 @@ export function hasWorktreeCreateHook(): boolean {
   if (snapshotHooks && snapshotHooks.length > 0) return true
   const registeredHooks = getRegisteredHooks()?.['WorktreeCreate']
   if (!registeredHooks || registeredHooks.length === 0) return false
-  // Mirror getHooksConfig(): skip plugin hooks in managed-only mode
+  // Mirror Bootstrap matching: skip plugin hooks in managed-only mode.
   const managedOnly = shouldAllowManagedHooksOnly()
   return registeredHooks.some(
     matcher => !(managedOnly && 'pluginRoot' in matcher),

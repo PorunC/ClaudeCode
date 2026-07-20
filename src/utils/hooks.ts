@@ -34,15 +34,10 @@ import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.j
 export { getSessionEndHookTimeoutMs }
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import { executeCommandHook as execCommandHook } from '../bootstrap/executeCommandHook.js'
-import {
-  getMatchingHooks,
-  type MatchedHook,
-} from '../bootstrap/hookMatching.js'
+import { getMatchingHooks } from '../bootstrap/hookMatching.js'
 export { getMatchingHooks }
-import { summarizeHookRunTelemetry } from '../bootstrap/hookRunTelemetry.js'
-import { aggregateMatchedHookResults } from '../bootstrap/hookResultAggregation.js'
 import { executeHooksOutsideRepl as executeHooksOutsideREPL } from '../bootstrap/hooksOutsideRepl.js'
-import { createReplHookResultStreams } from '../bootstrap/replHookExecution.js'
+import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -51,12 +46,7 @@ export type {
   HookBlockingError,
   HookResult,
 } from '../application/ports/agentHook.js'
-import {
-  getSessionId,
-  getRegisteredHooks,
-  getStatsStore,
-  addToTurnHookDuration,
-} from '../bootstrap/state.js'
+import { getSessionId, getRegisteredHooks } from '../bootstrap/state.js'
 import {
   getHooksConfigFromSnapshot,
   shouldAllowManagedHooksOnly,
@@ -68,16 +58,6 @@ import {
   getSettings_DEPRECATED,
   getSettingsForSource,
 } from './settings/settings.js'
-import {
-  logEvent,
-  type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-} from 'src/services/analytics/index.js'
-import { logOTelEvent } from './telemetry/events.js'
-import {
-  startHookSpan,
-  endHookSpan,
-  isBetaTracingEnabled,
-} from './telemetry/sessionTracing.js'
 import type { PromptRequest, PromptResponse } from '../types/hooks.js'
 import type {
   HookEvent,
@@ -113,7 +93,6 @@ import type {
 import type { StatusLineCommandInput } from '../types/statusLine.js'
 import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
 import type { FileSuggestionCommandInput } from '../types/fileSuggestion.js'
-import { getHookDisplayText } from './hooks/hooksSettings.js'
 import { logForDebugging } from './debug.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
@@ -122,7 +101,6 @@ import type { Message, AssistantMessage } from '../types/message.js'
 import { clearSessionHooks } from './hooks/sessionHooks.js'
 import type { AppState } from '../state/AppStateStore.js'
 import { jsonStringify } from './slowOperations.js'
-import { isEnvTruthy } from './envUtils.js'
 import type { ConfigChangeSource } from '../domain/settings/configChange.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
@@ -273,211 +251,18 @@ async function* executeHooks({
   ) => (request: PromptRequest) => Promise<PromptResponse>
   toolInputSummary?: string | null
 }): AsyncGenerator<AggregatedHookResult> {
-  if (shouldDisableAllHooksIncludingManaged()) {
-    return
-  }
-
-  if (isEnvTruthy(process.env.CLAUDE_CODE_SIMPLE)) {
-    return
-  }
-
-  const hookEvent = hookInput.hook_event_name
-  const hookName = matchQuery ? `${hookEvent}:${matchQuery}` : hookEvent
-
-  // Bind the prompt callback to this hook's name and tool input summary so the UI can display context
-  const boundRequestPrompt = requestPrompt?.(hookName, toolInputSummary)
-
-  // SECURITY: ALL hooks require workspace trust in interactive mode
-  // This centralized check prevents RCE vulnerabilities for all current and future hooks
-  if (shouldSkipHookDueToTrust()) {
-    logForDebugging(
-      `Skipping ${hookName} hook execution - workspace trust not accepted`,
-    )
-    return
-  }
-
-  const appState = toolUseContext ? toolUseContext.getAppState() : undefined
-  // Use the agent's session ID if available, otherwise fall back to main session
-  const sessionId = toolUseContext?.agentId ?? getSessionId()
-  const matchingHooks = await getMatchingHooks(
-    appState,
-    sessionId,
-    hookEvent,
-    hookInput,
-    toolUseContext?.options?.tools,
-  )
-  if (matchingHooks.length === 0) {
-    return
-  }
-
-  if (signal?.aborted) {
-    return
-  }
-
-  const hookTelemetry = summarizeHookRunTelemetry(matchingHooks)
-  if (hookTelemetry.userHookCount > 0) {
-    logEvent(`tengu_run_hook`, {
-      hookName:
-        hookName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      numCommands: hookTelemetry.userHookCount,
-      hookTypeCounts: jsonStringify(
-        hookTelemetry.hookTypeCounts,
-      ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      ...(hookTelemetry.pluginHookCounts && {
-        pluginHookCounts: jsonStringify(
-          hookTelemetry.pluginHookCounts,
-        ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      }),
-    })
-  } else {
-    // Fast-path: all hooks are internal callbacks (sessionFileAccessHooks,
-    // attributionHooks). These return {} and don't use the abort signal, so we
-    // can skip span/progress/abortSignal/processHookJSONOutput/resultLoop.
-    // Measured: 6.01µs → ~1.8µs per PostToolUse hit (-70%).
-    const batchStartTime = Date.now()
-    const context = toolUseContext
-      ? {
-          getAppState: toolUseContext.getAppState,
-          updateAttributionState: toolUseContext.updateAttributionState,
-        }
-      : undefined
-    for (const [i, { hook }] of matchingHooks.entries()) {
-      if (hook.type === 'callback') {
-        await hook.callback(hookInput, toolUseID, signal, i, context)
-      }
-    }
-    const totalDurationMs = Date.now() - batchStartTime
-    getStatsStore()?.observe('hook_duration_ms', totalDurationMs)
-    addToTurnHookDuration(totalDurationMs)
-    logEvent(`tengu_repl_hook_finished`, {
-      hookName:
-        hookName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      numCommands: matchingHooks.length,
-      numSuccess: matchingHooks.length,
-      numBlocking: 0,
-      numNonBlockingError: 0,
-      numCancelled: 0,
-      totalDurationMs,
-    })
-    return
-  }
-
-  // Collect hook definitions for beta tracing telemetry
-  const hookDefinitionsJson = isBetaTracingEnabled()
-    ? jsonStringify(getHookDefinitionsForTelemetry(matchingHooks))
-    : '[]'
-
-  // Log hook execution start to OTEL (only for beta tracing)
-  if (isBetaTracingEnabled()) {
-    void logOTelEvent('hook_execution_start', {
-      hook_event: hookEvent,
-      hook_name: hookName,
-      num_hooks: String(matchingHooks.length),
-      managed_only: String(shouldAllowManagedHooksOnly()),
-      hook_definitions: hookDefinitionsJson,
-      hook_source: shouldAllowManagedHooksOnly() ? 'policySettings' : 'merged',
-    })
-  }
-
-  // Start hook span for beta tracing
-  const hookSpan = startHookSpan(
-    hookEvent,
-    hookName,
-    matchingHooks.length,
-    hookDefinitionsJson,
-  )
-
-  // Yield progress messages for each hook before execution
-  for (const { hook } of matchingHooks) {
-    yield {
-      message: {
-        type: 'progress',
-        data: {
-          type: 'hook_progress',
-          hookEvent,
-          hookName,
-          command: getHookDisplayText(hook),
-          ...(hook.type === 'prompt' && { promptText: hook.prompt }),
-          ...('statusMessage' in hook &&
-            hook.statusMessage != null && {
-              statusMessage: hook.statusMessage,
-            }),
-        },
-        parentToolUseID: toolUseID,
-        toolUseID,
-        timestamp: new Date().toISOString(),
-        uuid: randomUUID(),
-      },
-    }
-  }
-
-  // Track wall-clock time for the entire hook batch
-  const batchStartTime = Date.now()
-
-  const hookPromises = createReplHookResultStreams({
-    matchingHooks,
+  yield* executeHooksInRepl({
     hookInput,
     toolUseID,
-    hookEvent,
-    hookName,
+    matchQuery,
     signal,
     timeoutMs,
     toolUseContext,
     messages,
     forceSyncExecution,
-    requestPrompt: boundRequestPrompt,
+    requestPrompt,
+    toolInputSummary,
     agentHookExecutor,
-  })
-  const outcomes = yield* aggregateMatchedHookResults({
-    resultStreams: hookPromises,
-    appState,
-    matchingHooks,
-    hookEvent,
-    hookName,
-    toolUseID,
-    matchQuery,
-  })
-
-  const totalDurationMs = Date.now() - batchStartTime
-  getStatsStore()?.observe('hook_duration_ms', totalDurationMs)
-  addToTurnHookDuration(totalDurationMs)
-
-  logEvent(`tengu_repl_hook_finished`, {
-    hookName:
-      hookName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    numCommands: matchingHooks.length,
-    numSuccess: outcomes.success,
-    numBlocking: outcomes.blocking,
-    numNonBlockingError: outcomes.non_blocking_error,
-    numCancelled: outcomes.cancelled,
-    totalDurationMs,
-  })
-
-  // Log hook execution completion to OTEL (only for beta tracing)
-  if (isBetaTracingEnabled()) {
-    const hookDefinitionsComplete =
-      getHookDefinitionsForTelemetry(matchingHooks)
-
-    void logOTelEvent('hook_execution_complete', {
-      hook_event: hookEvent,
-      hook_name: hookName,
-      num_hooks: String(matchingHooks.length),
-      num_success: String(outcomes.success),
-      num_blocking: String(outcomes.blocking),
-      num_non_blocking_error: String(outcomes.non_blocking_error),
-      num_cancelled: String(outcomes.cancelled),
-      managed_only: String(shouldAllowManagedHooksOnly()),
-      hook_definitions: jsonStringify(hookDefinitionsComplete),
-      hook_source: shouldAllowManagedHooksOnly() ? 'policySettings' : 'merged',
-    })
-  }
-
-  // End hook span for beta tracing
-  endHookSpan(hookSpan, {
-    numSuccess: outcomes.success,
-    numBlocking: outcomes.blocking,
-    numNonBlockingError: outcomes.non_blocking_error,
-    numCancelled: outcomes.cancelled,
   })
 }
 
@@ -1851,22 +1636,3 @@ export const worktreeHookRuntime = {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
 } satisfies WorktreeHookRuntime
-
-function getHookDefinitionsForTelemetry(
-  matchedHooks: MatchedHook[],
-): Array<{ type: string; command?: string; prompt?: string; name?: string }> {
-  return matchedHooks.map(({ hook }) => {
-    if (hook.type === 'command') {
-      return { type: 'command', command: hook.command }
-    } else if (hook.type === 'prompt') {
-      return { type: 'prompt', prompt: hook.prompt }
-    } else if (hook.type === 'http') {
-      return { type: 'http', command: hook.url }
-    } else if (hook.type === 'function') {
-      return { type: 'function', name: 'function' }
-    } else if (hook.type === 'callback') {
-      return { type: 'callback', name: 'callback' }
-    }
-    return { type: 'unknown' }
-  })
-}

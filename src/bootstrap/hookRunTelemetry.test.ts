@@ -23,13 +23,15 @@ test('Hook telemetry composition protects marketplace identity at Bootstrap', as
     },
   })
 
-  const [domainSource, bootstrapSource, facadeSource] = await Promise.all([
-    Bun.file(
-      new URL('../domain/hooks/runTelemetry.ts', import.meta.url),
-    ).text(),
-    Bun.file(new URL('./hookRunTelemetry.ts', import.meta.url)).text(),
-    Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
-  ])
+  const [domainSource, bootstrapSource, batchSource, facadeSource] =
+    await Promise.all([
+      Bun.file(
+        new URL('../domain/hooks/runTelemetry.ts', import.meta.url),
+      ).text(),
+      Bun.file(new URL('./hookRunTelemetry.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
+      Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+    ])
 
   expect(domainSource).not.toContain('/bootstrap/')
   expect(domainSource).not.toContain('/application/')
@@ -38,7 +40,11 @@ test('Hook telemetry composition protects marketplace identity at Bootstrap', as
   expect(domainSource).not.toContain('Bun.')
   expect(bootstrapSource).toContain('/domain/hooks/runTelemetry.js')
   expect(bootstrapSource).toContain('/utils/plugins/schemas.js')
-  expect(facadeSource).toContain("from '../bootstrap/hookRunTelemetry.js'")
+  expect(batchSource).toContain("from './hookRunTelemetry.js'")
+  expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
+  expect(facadeSource).not.toContain(
+    "from '../bootstrap/hookRunTelemetry.js'",
+  )
   expect(facadeSource).not.toContain('ALLOWED_OFFICIAL_MARKETPLACE_NAMES')
   expect(facadeSource).not.toContain('function isInternalHook')
   expect(facadeSource).not.toContain('function getPluginHookCounts')

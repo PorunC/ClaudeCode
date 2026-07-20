@@ -54,6 +54,7 @@ test('hook output processing composition preserves messages and boundaries', asy
     applicationSource,
     bootstrapSource,
     replExecutionSource,
+    replBatchSource,
     hooksSource,
   ] = await Promise.all([
       Bun.file(
@@ -67,6 +68,7 @@ test('hook output processing composition preserves messages and boundaries', asy
       ).text(),
       Bun.file(new URL('./hookOutputProcessing.ts', import.meta.url)).text(),
       Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -84,7 +86,8 @@ test('hook output processing composition preserves messages and boundaries', asy
   )
   expect(replExecutionSource).toContain("from './hookOutputProcessing.js'")
   expect(replExecutionSource.match(/processHookJSONOutput\(/g)).toHaveLength(3)
-  expect(hooksSource).toContain("from '../bootstrap/replHookExecution.js'")
+  expect(replBatchSource).toContain("from './replHookExecution.js'")
+  expect(hooksSource).toContain("from '../bootstrap/hooksInRepl.js'")
   expect(hooksSource).not.toContain(
     "from '../bootstrap/hookOutputProcessing.js'",
   )

@@ -10,6 +10,7 @@ test('hook trust facade preserves its signature and layer boundary', async () =>
     applicationSource,
     bootstrapSource,
     outsideReplSource,
+    replBatchSource,
     facadeSource,
   ] = await Promise.all([
     Bun.file(
@@ -17,6 +18,7 @@ test('hook trust facade preserves its signature and layer boundary', async () =>
     ).text(),
     Bun.file(new URL('./hookTrust.ts', import.meta.url)).text(),
     Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
+    Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
     Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
   ])
 
@@ -31,11 +33,14 @@ test('hook trust facade preserves its signature and layer boundary', async () =>
   expect(outsideReplSource).toContain(
     'shouldSkipDueToTrust: shouldSkipHookDueToTrust',
   )
+  expect(replBatchSource).toContain(
+    'shouldSkipDueToTrust: shouldSkipHookDueToTrust',
+  )
   expect(facadeSource).toContain("from '../bootstrap/hookTrust.js'")
   expect(facadeSource).not.toContain(
     'export function shouldSkipHookDueToTrust()',
   )
   expect(
     facadeSource.match(/if \(shouldSkipHookDueToTrust\(\)\)/g),
-  ).toHaveLength(3)
+  ).toHaveLength(2)
 })

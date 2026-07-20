@@ -70,8 +70,13 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
     },
   })
 
-  const [applicationSource, bootstrapSource, facadeSource, sessionSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    bootstrapSource,
+    batchSource,
+    facadeSource,
+    sessionSource,
+  ] = await Promise.all([
       Bun.file(
         new URL(
           '../application/hooks/aggregateHookResults.ts',
@@ -79,6 +84,7 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
         ),
       ).text(),
       Bun.file(new URL('./hookResultAggregation.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
       Bun.file(
         new URL('../utils/hooks/sessionHooks.ts', import.meta.url),
@@ -95,7 +101,9 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
   )
   expect(bootstrapSource).toContain('/infrastructure/messages/')
   expect(bootstrapSource).toContain('/utils/hooks/sessionHooks.js')
-  expect(facadeSource).toContain(
+  expect(batchSource).toContain("from './hookResultAggregation.js'")
+  expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
+  expect(facadeSource).not.toContain(
     "from '../bootstrap/hookResultAggregation.js'",
   )
   expect(facadeSource).not.toContain('switch (result.permissionBehavior)')

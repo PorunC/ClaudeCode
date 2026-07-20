@@ -19,6 +19,7 @@ test('hook output parser composition preserves behavior and boundaries', async (
     bootstrapSource,
     outsideReplSource,
     replExecutionSource,
+    replBatchSource,
     hooksSource,
   ] = await Promise.all([
       Bun.file(
@@ -27,6 +28,7 @@ test('hook output parser composition preserves behavior and boundaries', async (
       Bun.file(new URL('./hookOutputParsing.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
+      Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -42,7 +44,8 @@ test('hook output parser composition preserves behavior and boundaries', async (
   expect(bootstrapSource).toContain("from '../utils/slowOperations.js'")
   expect(outsideReplSource).toContain("from './hookOutputParsing.js'")
   expect(replExecutionSource).toContain("from './hookOutputParsing.js'")
-  expect(hooksSource).toContain("from '../bootstrap/replHookExecution.js'")
+  expect(replBatchSource).toContain("from './replHookExecution.js'")
+  expect(hooksSource).toContain("from '../bootstrap/hooksInRepl.js'")
   expect(hooksSource).not.toContain("from '../bootstrap/hookOutputParsing.js'")
   expect(hooksSource).not.toContain('function validateHookJson(')
   expect(hooksSource).not.toContain('function parseHookOutput(')

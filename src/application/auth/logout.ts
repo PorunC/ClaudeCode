@@ -22,6 +22,13 @@ export type LogoutOptions = {
   clearOnboarding?: boolean
 }
 
+export type LogoutCommand = () => Promise<void>
+
+export type LogoutCommandDependencies = {
+  performLogout(options: LogoutOptions): Promise<void>
+  scheduleShutdown(delayMs: number): void
+}
+
 /** Invalidate auth-dependent state in the same order used by logout/login flows. */
 export async function clearAuthRelatedCaches(
   dependencies: AuthCacheInvalidationDependencies,
@@ -50,4 +57,12 @@ export async function performLogout(
   dependencies.clearSecureStorage()
   await dependencies.clearAuthRelatedCaches()
   dependencies.clearAccountState(options.clearOnboarding === true)
+}
+
+/** Complete the interactive logout flow, including its delayed process exit. */
+export async function performLogoutCommand(
+  dependencies: LogoutCommandDependencies,
+): Promise<void> {
+  await dependencies.performLogout({ clearOnboarding: true })
+  dependencies.scheduleShutdown(200)
 }

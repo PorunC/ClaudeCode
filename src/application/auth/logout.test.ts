@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { clearAuthRelatedCaches, performLogout } from './logout.js'
+import {
+  clearAuthRelatedCaches,
+  performLogout,
+  performLogoutCommand,
+} from './logout.js'
 
 describe('logout application orchestration', () => {
   test('invalidates auth caches in dependency order', async () => {
@@ -68,5 +72,38 @@ describe('logout application orchestration', () => {
       'account-state',
     ])
     expect(clearOnboarding).toBe(true)
+  })
+
+  test('schedules shutdown only after the interactive logout succeeds', async () => {
+    const events: unknown[] = []
+    await performLogoutCommand({
+      performLogout: async options => {
+        events.push(['logout', options])
+      },
+      scheduleShutdown: delayMs => {
+        events.push(['shutdown', delayMs])
+      },
+    })
+
+    expect(events).toEqual([
+      ['logout', { clearOnboarding: true }],
+      ['shutdown', 200],
+    ])
+  })
+
+  test('does not schedule shutdown when logout fails', async () => {
+    const error = new Error('logout failed')
+    let scheduled = false
+    await expect(
+      performLogoutCommand({
+        performLogout: async () => {
+          throw error
+        },
+        scheduleShutdown: () => {
+          scheduled = true
+        },
+      }),
+    ).rejects.toBe(error)
+    expect(scheduled).toBe(false)
   })
 })

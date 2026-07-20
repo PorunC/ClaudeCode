@@ -31,6 +31,14 @@ import {
   isSessionShuttingDown,
   requestGracefulShutdown,
 } from '../application/ports/sessionShutdown.js'
+import {
+  persistAgentColor,
+  persistAgentName,
+  persistCustomTitle,
+  persistPrLink,
+  persistTag,
+  type SessionMetadataPersistenceDependencies,
+} from '../application/session/persistSessionMetadata.js'
 import { COMMAND_NAME_TAG, TICK_TAG } from '../constants/xml.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import * as sessionIngress from '../bootstrap/sessionIngress.js'
@@ -135,6 +143,36 @@ const VERSION = typeof MACRO !== 'undefined' ? MACRO.VERSION : 'unknown'
 const syncTranscriptFileDependencies: SyncTranscriptFileDependencies = {
   getFileSystem: getFsImplementation,
   stringify: jsonStringify,
+}
+
+const sessionMetadataPersistenceDependencies:
+  SessionMetadataPersistenceDependencies = {
+  getTranscriptPath: getTranscriptPathForSession,
+  appendEntry: (fullPath, entry) =>
+    appendTranscriptEntrySync(
+      syncTranscriptFileDependencies,
+      fullPath,
+      entry,
+    ),
+  getCurrentSessionId: getSessionId,
+  updateCurrentSessionMetadata: metadata =>
+    getProject().updateSessionMetadata(metadata),
+  synchronizeRuntimeSessionName: updateSessionName,
+  now: () => new Date().toISOString(),
+  trackSessionRenamed: source =>
+    logEvent('tengu_session_renamed', {
+      source:
+        source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    }),
+  trackSessionTagged: () => logEvent('tengu_session_tagged', {}),
+  trackSessionLinkedToPr: prNumber =>
+    logEvent('tengu_session_linked_to_pr', { prNumber }),
+  trackAgentNameSet: source =>
+    logEvent('tengu_agent_name_set', {
+      source:
+        source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    }),
+  trackAgentColorSet: () => logEvent('tengu_agent_color_set', {}),
 }
 
 type Transcript = (
@@ -2350,20 +2388,11 @@ export async function saveCustomTitle(
   fullPath?: string,
   source: 'user' | 'auto' = 'user',
 ) {
-  // Fall back to computed path if fullPath is not provided
-  const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
-    type: 'custom-title',
-    customTitle,
+  persistCustomTitle(sessionMetadataPersistenceDependencies, {
     sessionId,
-  })
-  // Cache for current session only (for immediate visibility)
-  if (sessionId === getSessionId()) {
-    getProject().updateSessionMetadata({ customTitle })
-  }
-  logEvent('tengu_session_renamed', {
-    source:
-      source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    customTitle,
+    fullPath,
+    source,
   })
 }
 
@@ -2426,18 +2455,11 @@ export function saveTaskSummary(sessionId: UUID, summary: string): void {
 }
 
 export async function saveTag(sessionId: UUID, tag: string, fullPath?: string) {
-  // Fall back to computed path if fullPath is not provided
-  const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
-    type: 'tag',
-    tag,
+  persistTag(sessionMetadataPersistenceDependencies, {
     sessionId,
+    tag,
+    fullPath,
   })
-  // Cache for current session only (for immediate visibility)
-  if (sessionId === getSessionId()) {
-    getProject().updateSessionMetadata({ tag })
-  }
-  logEvent('tengu_session_tagged', {})
 }
 
 /**
@@ -2451,20 +2473,13 @@ export async function linkSessionToPR(
   prRepository: string,
   fullPath?: string,
 ): Promise<void> {
-  const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
-    type: 'pr-link',
+  persistPrLink(sessionMetadataPersistenceDependencies, {
     sessionId,
     prNumber,
     prUrl,
     prRepository,
-    timestamp: new Date().toISOString(),
+    fullPath,
   })
-  // Cache for current session so reAppendSessionMetadata can re-write after compaction
-  if (sessionId === getSessionId()) {
-    getProject().updateSessionMetadata({ prNumber, prUrl, prRepository })
-  }
-  logEvent('tengu_session_linked_to_pr', { prNumber })
 }
 
 export function getCurrentSessionTag(sessionId: UUID): string | undefined {
@@ -2527,20 +2542,11 @@ export async function saveAgentName(
   fullPath?: string,
   source: 'user' | 'auto' = 'user',
 ) {
-  const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
-    type: 'agent-name',
-    agentName,
+  persistAgentName(sessionMetadataPersistenceDependencies, {
     sessionId,
-  })
-  // Cache for current session only (for immediate visibility)
-  if (sessionId === getSessionId()) {
-    getProject().updateSessionMetadata({ agentName })
-    void updateSessionName(agentName)
-  }
-  logEvent('tengu_agent_name_set', {
-    source:
-      source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    agentName,
+    fullPath,
+    source,
   })
 }
 
@@ -2549,17 +2555,11 @@ export async function saveAgentColor(
   agentColor: string,
   fullPath?: string,
 ) {
-  const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
-    type: 'agent-color',
-    agentColor,
+  persistAgentColor(sessionMetadataPersistenceDependencies, {
     sessionId,
+    agentColor,
+    fullPath,
   })
-  // Cache for current session only (for immediate visibility)
-  if (sessionId === getSessionId()) {
-    getProject().updateSessionMetadata({ agentColor })
-  }
-  logEvent('tengu_agent_color_set', {})
 }
 
 /**

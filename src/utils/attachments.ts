@@ -311,7 +311,7 @@ import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growt
 import {
   executeInstructionsLoadedHooks,
   hasInstructionsLoadedHook,
-} from './hooks.js'
+} from '../bootstrap/instructionsLoadedHooks.js'
 import type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
 import { jsonStringify } from './slowOperations.js'
 import { isPDFExtension } from './pdfUtils.js'

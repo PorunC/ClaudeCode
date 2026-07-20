@@ -15,15 +15,21 @@ test('InstructionsLoaded facade preserves signatures and composition', async () 
   expect(hasInstructionsLoadedHook.length).toBe(0)
   expect(executeInstructionsLoadedHooks.length).toBe(4)
 
-  const [applicationSource, bootstrapSource, facadeSource, claudemdSource] =
-    await Promise.all([
-      Bun.file(
-        new URL('../application/hooks/instructionsLoaded.ts', import.meta.url),
-      ).text(),
-      Bun.file(new URL('./instructionsLoadedHooks.ts', import.meta.url)).text(),
-      Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
-      Bun.file(new URL('../utils/claudemd.ts', import.meta.url)).text(),
-    ])
+  const [
+    applicationSource,
+    bootstrapSource,
+    facadeSource,
+    claudemdSource,
+    attachmentsSource,
+  ] = await Promise.all([
+    Bun.file(
+      new URL('../application/hooks/instructionsLoaded.ts', import.meta.url),
+    ).text(),
+    Bun.file(new URL('./instructionsLoadedHooks.ts', import.meta.url)).text(),
+    Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+    Bun.file(new URL('../utils/claudemd.ts', import.meta.url)).text(),
+    Bun.file(new URL('../utils/attachments.ts', import.meta.url)).text(),
+  ])
 
   expect(applicationSource).not.toContain('/bootstrap/')
   expect(applicationSource).not.toContain('/infrastructure/')
@@ -56,4 +62,22 @@ test('InstructionsLoaded facade preserves signatures and composition', async () 
   expect(claudemdSource).toContain(
     "from '../application/hooks/instructionsLoaded.js'",
   )
+
+  const attachmentsImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+    attachmentsSource,
+  )
+  expect(
+    attachmentsImports.some(
+      imported =>
+        imported.kind === 'import-statement' &&
+        imported.path === '../bootstrap/instructionsLoadedHooks.js',
+    ),
+  ).toBe(true)
+  expect(
+    attachmentsImports.some(
+      imported =>
+        imported.kind === 'import-statement' &&
+        imported.path === './hooks.js',
+    ),
+  ).toBe(false)
 })

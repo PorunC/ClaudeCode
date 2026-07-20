@@ -402,8 +402,13 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
 const HOOKS_FACADE_EXPORT_OWNERS = new Map([
   ['createBaseHookInput', 'bootstrap/baseHookInput.ts'],
   ['executeFileSuggestionCommand', 'bootstrap/hookHelperCommands.ts'],
+  [
+    'executeInstructionsLoadedHooks',
+    'bootstrap/instructionsLoadedHooks.ts',
+  ],
   ['executeStatusLineCommand', 'bootstrap/hookHelperCommands.ts'],
   ['hasBlockingResult', 'application/hooks/hasBlockingResult.ts'],
+  ['hasInstructionsLoadedHook', 'bootstrap/instructionsLoadedHooks.ts'],
   ['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts'],
 ])
 const ADVISOR_FACADE_EXPORT_OWNERS = new Map([

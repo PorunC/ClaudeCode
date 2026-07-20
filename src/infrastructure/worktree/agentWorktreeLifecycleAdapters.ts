@@ -1,6 +1,7 @@
 import { utimes } from 'fs/promises'
 import type {
   AgentWorktreeLifecycleDependencies,
+  GitAgentWorktreeRemovalDependencies,
   GitAgentWorktree,
 } from '../../application/worktree/agentWorktreeLifecycle.js'
 import type { WorktreeHookRuntime } from '../../application/ports/worktreeHooks.js'
@@ -97,6 +98,15 @@ export function createAgentWorktreeLifecycleDependencies(
     },
     prepareCreatedGitWorktree: system.prepareCreatedGitWorktree,
     touchGitWorktree: system.touchWorktree,
+    ...createGitAgentWorktreeRemovalDependencies(system),
+    hasWorktreeChanges: system.hasWorktreeChanges,
+  }
+}
+
+export function createGitAgentWorktreeRemovalDependencies(
+  system: AgentWorktreeLifecycleSystem = productionSystem,
+): GitAgentWorktreeRemovalDependencies {
+  return {
     removeGitWorktree: (worktreePath, gitRoot) =>
       system.executeGit(
         ['worktree', 'remove', '--force', worktreePath],
@@ -104,7 +114,6 @@ export function createAgentWorktreeLifecycleDependencies(
       ),
     deleteGitBranch: (worktreeBranch, gitRoot) =>
       system.executeGit(['branch', '-D', worktreeBranch], gitRoot),
-    hasWorktreeChanges: system.hasWorktreeChanges,
     report: system.report,
   }
 }

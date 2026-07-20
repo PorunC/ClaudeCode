@@ -1,7 +1,6 @@
 import chalk from 'chalk'
 import { spawnSync } from 'child_process'
-import { readdir, stat } from 'fs/promises'
-import { basename, join } from 'path'
+import { basename } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import {
   createAgentWorktree as createAgentWorktreeUseCase,
@@ -13,15 +12,14 @@ import {
   type WorktreeSessionState,
 } from '../application/worktree/worktreeSessionState.js'
 import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
-import { isEphemeralWorktreeSlug } from '../domain/worktree/ephemeralWorktreePolicy.js'
 import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
+import { createProductionStaleAgentWorktreeCleanup } from '../bootstrap/staleAgentWorktreeCleanup.js'
 import { createAgentWorktreeLifecycleDependencies } from '../infrastructure/worktree/agentWorktreeLifecycleAdapters.js'
 import { createOrResumeGitWorktree } from '../infrastructure/worktree/gitWorktreeRepository.js'
 import { performWorktreePostCreationSetup } from '../infrastructure/worktree/worktreePostCreation.js'
 import {
   worktreeBranchName,
   worktreePathFor,
-  worktreesDir,
 } from '../infrastructure/worktree/worktreePaths.js'
 import {
   keepWorktree,
@@ -31,12 +29,10 @@ import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
 import { errorMessage } from './errors.js'
-import { execFileNoThrowWithCwd } from './execFileNoThrow.js'
 import {
   findCanonicalGitRoot,
   findGitRoot,
   getBranch,
-  gitExe,
 } from './git.js'
 import { getInitialSettings } from './settings/settings.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
@@ -276,81 +272,9 @@ export async function cleanupStaleAgentWorktrees(
   cutoffDate: Date,
   sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<number> {
-  const gitRoot = findCanonicalGitRoot(getCwd())
-  if (!gitRoot) {
-    return 0
-  }
-
-  const dir = worktreesDir(gitRoot)
-  let entries: string[]
-  try {
-    entries = await readdir(dir)
-  } catch {
-    return 0
-  }
-
-  const cutoffMs = cutoffDate.getTime()
-  const currentPath = sessionState.getCurrent()?.worktreePath
-  let removed = 0
-
-  for (const slug of entries) {
-    if (!isEphemeralWorktreeSlug(slug)) {
-      continue
-    }
-
-    const worktreePath = join(dir, slug)
-    if (currentPath === worktreePath) {
-      continue
-    }
-
-    let mtimeMs: number
-    try {
-      mtimeMs = (await stat(worktreePath)).mtimeMs
-    } catch {
-      continue
-    }
-    if (mtimeMs >= cutoffMs) {
-      continue
-    }
-
-    // Both checks must succeed with empty output. Non-zero exit (corrupted
-    // worktree, git not recognizing it, etc.) means skip — we don't know
-    // what's in there.
-    const [status, unpushed] = await Promise.all([
-      execFileNoThrowWithCwd(
-        gitExe(),
-        ['--no-optional-locks', 'status', '--porcelain', '-uno'],
-        { cwd: worktreePath },
-      ),
-      execFileNoThrowWithCwd(
-        gitExe(),
-        ['rev-list', '--max-count=1', 'HEAD', '--not', '--remotes'],
-        { cwd: worktreePath },
-      ),
-    ])
-    if (status.code !== 0 || status.stdout.trim().length > 0) {
-      continue
-    }
-    if (unpushed.code !== 0 || unpushed.stdout.trim().length > 0) {
-      continue
-    }
-
-    if (
-      await removeAgentWorktree(worktreePath, worktreeBranchName(slug), gitRoot)
-    ) {
-      removed++
-    }
-  }
-
-  if (removed > 0) {
-    await execFileNoThrowWithCwd(gitExe(), ['worktree', 'prune'], {
-      cwd: gitRoot,
-    })
-    logForDebugging(
-      `cleanupStaleAgentWorktrees: removed ${removed} stale worktree(s)`,
-    )
-  }
-  return removed
+  return createProductionStaleAgentWorktreeCleanup(sessionState).cleanup(
+    cutoffDate,
+  )
 }
 
 /**

@@ -50,6 +50,11 @@ export type AgentWorktreeLifecycleDependencies = {
   report(message: string, options?: ReportOptions): void
 }
 
+export type GitAgentWorktreeRemovalDependencies = Pick<
+  AgentWorktreeLifecycleDependencies,
+  'removeGitWorktree' | 'deleteGitBranch' | 'report'
+>
+
 export type RemoveAgentWorktreeInput = {
   worktreePath: string
   worktreeBranch?: string
@@ -123,6 +128,14 @@ export async function removeAgentWorktree(
     return hookRan
   }
 
+  return removeGitAgentWorktree(dependencies, input)
+}
+
+export async function removeGitAgentWorktree(
+  dependencies: GitAgentWorktreeRemovalDependencies,
+  input: RemoveAgentWorktreeInput,
+): Promise<boolean> {
+  const { worktreePath, worktreeBranch, gitRoot } = input
   if (!gitRoot) {
     dependencies.report('Cannot remove agent worktree: no git root provided', {
       level: 'error',

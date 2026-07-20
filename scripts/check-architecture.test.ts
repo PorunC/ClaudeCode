@@ -184,7 +184,7 @@ describe('layer purity policy', () => {
     ])
   })
 
-  test('rejects concrete SDK imports in Application and Domain', () => {
+  test('rejects concrete SDK imports in every side-effect-free layer', () => {
     expect(
       getLayerPurityViolations(
         'src/domain/rules.ts',
@@ -209,7 +209,9 @@ describe('layer purity policy', () => {
         '',
         [{ path: '@anthropic-ai/sdk/resources/messages.mjs' }],
       ),
-    ).toEqual([])
+    ).toEqual([
+      'src/presentation/view.tsx imports concrete SDK @anthropic-ai/sdk/resources/messages.mjs',
+    ])
   })
 
   test('does not inspect legacy or Infrastructure modules', () => {

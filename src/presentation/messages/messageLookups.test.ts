@@ -183,5 +183,10 @@ describe('message presentation lookups', () => {
     expect(legacy.hasUnresolvedHooksFromLookup).toBe(
       hasUnresolvedHooksFromLookup,
     )
+
+    const source = await Bun.file(
+      new URL('./messageLookups.ts', import.meta.url),
+    ).text()
+    expect(source).not.toContain('@anthropic-ai/sdk')
   })
 })

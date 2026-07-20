@@ -1,4 +1,3 @@
-import type { ToolUseBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import type { HookEvent } from '../../entrypoints/agentSdkTypes.js'
 import { isHookAttachmentMessage } from '../../domain/conversation/messageRules.js'
 import type {
@@ -19,13 +18,20 @@ type HookAttachmentWithName = {
   }
 }
 
+export type IndexedToolUse = {
+  type: 'tool_use'
+  id: string
+  name: string
+  input: unknown
+}
+
 export type MessageLookups = {
   siblingToolUseIDs: Map<string, Set<string>>
   progressMessagesByToolUseID: Map<string, ProgressMessage[]>
   inProgressHookCounts: Map<string, Map<HookEvent, number>>
   resolvedHookCounts: Map<string, Map<HookEvent, number>>
   toolResultByToolUseID: Map<string, NormalizedMessage>
-  toolUseByToolUseID: Map<string, ToolUseBlockParam>
+  toolUseByToolUseID: Map<string, IndexedToolUse>
   normalizedMessageCount: number
   resolvedToolUseIDs: Set<string>
   erroredToolUseIDs: Set<string>
@@ -178,7 +184,7 @@ export function buildMessageLookups(
 ): MessageLookups {
   const toolUseIDsByMessageID = new Map<string, Set<string>>()
   const toolUseIDToMessageID = new Map<string, string>()
-  const toolUseByToolUseID = new Map<string, ToolUseBlockParam>()
+  const toolUseByToolUseID = new Map<string, IndexedToolUse>()
   for (const message of messages) {
     if (message.type !== 'assistant') continue
     const id = message.message.id
@@ -322,7 +328,7 @@ export function buildMessageLookups(
 export function buildSubagentLookups(
   messages: { message: AssistantMessage | NormalizedUserMessage }[],
 ): { lookups: MessageLookups; inProgressToolUseIDs: Set<string> } {
-  const toolUseByToolUseID = new Map<string, ToolUseBlockParam>()
+  const toolUseByToolUseID = new Map<string, IndexedToolUse>()
   const resolvedToolUseIDs = new Set<string>()
   const toolResultByToolUseID = new Map<
     string,
@@ -333,7 +339,7 @@ export function buildSubagentLookups(
     if (message.type === 'assistant') {
       for (const content of message.message.content) {
         if (content.type === 'tool_use') {
-          toolUseByToolUseID.set(content.id, content as ToolUseBlockParam)
+          toolUseByToolUseID.set(content.id, content as IndexedToolUse)
         }
       }
     } else if (message.type === 'user') {

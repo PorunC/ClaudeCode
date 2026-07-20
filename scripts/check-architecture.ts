@@ -1142,7 +1142,7 @@ const FORBIDDEN_RUNTIME_MODULES = new Set([
   'worker_threads',
   'node:worker_threads',
 ])
-const DOMAIN_SDK_PREFIXES = [
+const CONCRETE_SDK_PREFIXES = [
   '@anthropic-ai/',
   '@aws-sdk/',
   '@modelcontextprotocol/',
@@ -1259,8 +1259,7 @@ export function getLayerPurityViolations(
       )
     }
     if (
-      (layer === 'application' || layer === 'domain') &&
-      DOMAIN_SDK_PREFIXES.some(prefix => imported.path.startsWith(prefix))
+      CONCRETE_SDK_PREFIXES.some(prefix => imported.path.startsWith(prefix))
     ) {
       violations.push(`${importer} imports concrete SDK ${imported.path}`)
     }

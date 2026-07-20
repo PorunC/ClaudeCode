@@ -10,6 +10,7 @@ describe('tool lifecycle Hook composition', () => {
     expect(facade.executePostToolHooks.length).toBe(7)
     expect(facade.executePostToolUseFailureHooks.length).toBe(8)
     expect(facade.executePermissionDeniedHooks.length).toBe(7)
+    expect(facade.executePermissionRequestHooks.length).toBe(7)
   })
 
   test('keeps protocol rules in Application and runtime wiring in Bootstrap', async () => {
@@ -38,6 +39,7 @@ describe('tool lifecycle Hook composition', () => {
     expect(bootstrapSource).toContain("'./hooksInRepl.js'")
     expect(bootstrapSource).toContain("'./hookAvailability.js'")
     expect(bootstrapSource).toContain("'./baseHookInput.js'")
+    expect(bootstrapSource).toContain("'../types/permissions.js'")
     expect(bootstrapSource).toContain('agentHookExecutor')
     expect(bootstrapSource).not.toContain("import('../query.js')")
     expect(bootstrapSource).not.toContain('/hooks/execAgentHook.js')
@@ -59,5 +61,10 @@ describe('tool lifecycle Hook composition', () => {
     expect(facadeSource).not.toContain(
       'export async function* executePermissionDeniedHooks',
     )
+    expect(facadeSource).not.toContain(
+      'export async function* executePermissionRequestHooks',
+    )
+    expect(facadeSource).not.toContain('PermissionRequestHookInput')
+    expect(facadeSource).not.toContain('PermissionUpdate')
   })
 })

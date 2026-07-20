@@ -118,8 +118,6 @@ import type {
   TaskCreatedHookInput,
   TaskCompletedHookInput,
   UserPromptSubmitHookInput,
-  PermissionRequestHookInput,
-  PermissionUpdate,
 } from 'src/entrypoints/agentSdkTypes.js'
 import { logForDebugging } from './debug.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
@@ -144,6 +142,7 @@ const agentHookExecutor = createProductionAgentHookExecutor(
 )
 export const {
   executePermissionDeniedHooks,
+  executePermissionRequestHooks,
   executePostToolHooks,
   executePostToolUseFailureHooks,
   executePreToolHooks,
@@ -474,56 +473,5 @@ export async function* executeSubagentStartHooks(
     matchQuery: agentType,
     signal,
     timeoutMs,
-  })
-}
-
-/**
- * Execute permission request hooks if configured
- * These hooks are called when a permission dialog would be displayed to the user.
- * Hooks can approve or deny the permission request programmatically.
- * @param toolName The name of the tool requesting permission
- * @param toolUseID The ID of the tool use
- * @param toolInput The input that would be passed to the tool
- * @param toolUseContext ToolUseContext for the request
- * @param permissionMode Optional permission mode from toolPermissionContext
- * @param permissionSuggestions Optional permission suggestions (the "always allow" options)
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Async generator that yields progress messages and returns aggregated result
- */
-export async function* executePermissionRequestHooks<ToolInput>(
-  toolName: string,
-  toolUseID: string,
-  toolInput: ToolInput,
-  toolUseContext: ToolUseContext,
-  permissionMode?: string,
-  permissionSuggestions?: PermissionUpdate[],
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  requestPrompt?: (
-    sourceName: string,
-    toolInputSummary?: string | null,
-  ) => (request: PromptRequest) => Promise<PromptResponse>,
-  toolInputSummary?: string | null,
-): AsyncGenerator<AggregatedHookResult> {
-  logForDebugging(`executePermissionRequestHooks called for tool: ${toolName}`)
-
-  const hookInput: PermissionRequestHookInput = {
-    ...createBaseHookInput(permissionMode, undefined, toolUseContext),
-    hook_event_name: 'PermissionRequest',
-    tool_name: toolName,
-    tool_input: toolInput,
-    permission_suggestions: permissionSuggestions,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID,
-    matchQuery: toolName,
-    signal,
-    timeoutMs,
-    toolUseContext,
-    requestPrompt,
-    toolInputSummary,
   })
 }

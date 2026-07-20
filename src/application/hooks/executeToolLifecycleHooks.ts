@@ -33,6 +33,16 @@ export type PermissionDeniedHookInput<ToolInput = unknown> = {
   reason: string
 }
 
+export type PermissionRequestHookInput<
+  ToolInput = unknown,
+  PermissionSuggestion = unknown,
+> = {
+  hook_event_name: 'PermissionRequest'
+  tool_name: string
+  tool_input: ToolInput
+  permission_suggestions?: PermissionSuggestion[]
+}
+
 export type GatedToolLifecycleHookEvent =
   | 'PreToolUse'
   | 'PostToolUseFailure'
@@ -43,6 +53,7 @@ type ToolLifecycleHookInput =
   | PostToolUseHookInput
   | PostToolUseFailureHookInput
   | PermissionDeniedHookInput
+  | PermissionRequestHookInput
 
 type ToolLifecycleHookExecutionInput<
   BaseInput extends object,
@@ -63,6 +74,7 @@ export type ToolLifecycleHookExecutionDependencies<
   BaseInput extends object,
   Context,
   RequestPrompt,
+  PermissionSuggestion,
   Result,
 > = Readonly<{
   hasHookForEvent(
@@ -70,6 +82,7 @@ export type ToolLifecycleHookExecutionDependencies<
     context: Context,
   ): boolean
   recordPreToolInvocation(toolName: string): void
+  recordPermissionRequestInvocation(toolName: string): void
   createBaseHookInput(
     permissionMode: string | undefined,
     context: Context,
@@ -89,12 +102,14 @@ export function createToolLifecycleHookExecutors<
   BaseInput extends object,
   Context,
   RequestPrompt,
+  PermissionSuggestion,
   Result,
 >(
   dependencies: ToolLifecycleHookExecutionDependencies<
     BaseInput,
     Context,
     RequestPrompt,
+    PermissionSuggestion,
     Result
   >,
 ) {
@@ -239,10 +254,45 @@ export function createToolLifecycleHookExecutors<
     })
   }
 
+  async function* executePermissionRequestHooks<ToolInput>(
+    toolName: string,
+    toolUseID: string,
+    toolInput: ToolInput,
+    toolUseContext: Context,
+    permissionMode?: string,
+    permissionSuggestions?: PermissionSuggestion[],
+    signal?: AbortSignal,
+    timeoutMs: number = dependencies.defaultTimeoutMs,
+    requestPrompt?: RequestPrompt,
+    toolInputSummary?: string | null,
+  ): AsyncGenerator<Result> {
+    dependencies.recordPermissionRequestInvocation(toolName)
+    const hookInput: BaseInput &
+      PermissionRequestHookInput<ToolInput, PermissionSuggestion> = {
+      ...dependencies.createBaseHookInput(permissionMode, toolUseContext),
+      hook_event_name: 'PermissionRequest',
+      tool_name: toolName,
+      tool_input: toolInput,
+      permission_suggestions: permissionSuggestions,
+    }
+
+    yield* dependencies.executeHooks({
+      hookInput,
+      toolUseID,
+      matchQuery: toolName,
+      signal,
+      timeoutMs,
+      toolUseContext,
+      requestPrompt,
+      toolInputSummary,
+    })
+  }
+
   return {
     executePreToolHooks,
     executePostToolHooks,
     executePostToolUseFailureHooks,
     executePermissionDeniedHooks,
+    executePermissionRequestHooks,
   }
 }

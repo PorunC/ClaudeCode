@@ -14,11 +14,13 @@ type RequestPrompt = (
   sourceName: string,
   toolInputSummary?: string | null,
 ) => (request: { prompt: string }) => Promise<{ value: string }>
+type PermissionSuggestion = { kind: string }
 type TestResult = { id: string }
 type Dependencies = ToolLifecycleHookExecutionDependencies<
   BaseInput,
   Context,
   RequestPrompt,
+  PermissionSuggestion,
   TestResult
 >
 type Execution = Parameters<Dependencies['executeHooks']>[0]
@@ -49,6 +51,9 @@ function createHarness({
     },
     recordPreToolInvocation(toolName) {
       events.push(`log:${toolName}`)
+    },
+    recordPermissionRequestInvocation(toolName) {
+      events.push(`log:permission:${toolName}`)
     },
     createBaseHookInput(permissionMode, context) {
       events.push(`base:${permissionMode ?? 'default'}:${context.id}`)
@@ -228,6 +233,90 @@ describe('tool lifecycle Hook protocol execution', () => {
         signal: undefined,
         timeoutMs: 600_000,
         toolUseContext: context,
+      },
+    ])
+  })
+
+  test('keeps PermissionRequest lazy and preserves interactive inputs', async () => {
+    const harness = createHarness()
+    const context = { id: 'context-permission' }
+    const signal = new AbortController().signal
+    const suggestions = [{ kind: 'always-allow' }]
+    const requestPrompt: RequestPrompt = () => async () => ({ value: 'ok' })
+    const execution = harness.executePermissionRequestHooks(
+      'Bash',
+      'tool-permission',
+      { command: 'git status' },
+      context,
+      'default',
+      suggestions,
+      signal,
+      0,
+      requestPrompt,
+      'Run git status',
+    )
+
+    expect(harness.events).toEqual([])
+    await expect(collect(execution)).resolves.toEqual([
+      { id: 'result-1' },
+      { id: 'result-2' },
+    ])
+    expect(harness.events).toEqual([
+      'log:permission:Bash',
+      'base:default:context-permission',
+      'execute',
+    ])
+    expect(harness.executions).toEqual([
+      {
+        hookInput: {
+          session_id: 'session-1',
+          permission_mode: 'default',
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'Bash',
+          tool_input: { command: 'git status' },
+          permission_suggestions: suggestions,
+        },
+        toolUseID: 'tool-permission',
+        matchQuery: 'Bash',
+        signal,
+        timeoutMs: 0,
+        toolUseContext: context,
+        requestPrompt,
+        toolInputSummary: 'Run git status',
+      },
+    ])
+  })
+
+  test('preserves PermissionRequest defaults without normalization', async () => {
+    const harness = createHarness()
+    const context = { id: 'context-permission-defaults' }
+
+    await collect(
+      harness.executePermissionRequestHooks(
+        'Read',
+        'tool-permission-defaults',
+        { file_path: '/tmp/input' },
+        context,
+      ),
+    )
+
+    expect(harness.executions).toEqual([
+      {
+        hookInput: {
+          session_id: 'session-1',
+          permission_mode: undefined,
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'Read',
+          tool_input: { file_path: '/tmp/input' },
+          permission_suggestions: undefined,
+        },
+        toolUseID: 'tool-permission-defaults',
+        matchQuery: 'Read',
+        signal: undefined,
+        timeoutMs: 600_000,
+        toolUseContext: context,
+        requestPrompt: undefined,
+        toolInputSummary: undefined,
       },
     ])
   })

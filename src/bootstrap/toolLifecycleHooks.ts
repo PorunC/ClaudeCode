@@ -8,6 +8,7 @@ import { DEFAULT_HOOK_EXECUTION_TIMEOUT_MS } from '../application/hooks/prepareH
 import type { AgentHookExecutor } from '../application/ports/agentHook.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { PromptRequest, PromptResponse } from '../types/hooks.js'
+import type { PermissionUpdate } from '../types/permissions.js'
 import { logForDebugging } from '../utils/debug.js'
 import { createBaseHookInput } from './baseHookInput.js'
 import { hasHookForEvent as hasConfiguredHookForEvent } from './hookAvailability.js'
@@ -27,6 +28,7 @@ export function createToolLifecycleHookRuntime(
     BaseHookInput,
     ToolUseContext,
     RequestPrompt,
+    PermissionUpdate,
     AggregatedHookResult
   > = {
     hasHookForEvent(hookEvent, context) {
@@ -42,6 +44,11 @@ export function createToolLifecycleHookRuntime(
       logForDebugging(`executePreToolHooks called for tool: ${toolName}`, {
         level: 'verbose',
       })
+    },
+    recordPermissionRequestInvocation(toolName) {
+      logForDebugging(
+        `executePermissionRequestHooks called for tool: ${toolName}`,
+      )
     },
     createBaseHookInput: (permissionMode, context) =>
       createBaseHookInput(permissionMode, undefined, context),

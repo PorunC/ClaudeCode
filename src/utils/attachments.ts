@@ -128,7 +128,7 @@ import {
   applyTaskOffsetsAndEvictions,
 } from './task/framework.js'
 import { getTaskOutputPath } from './task/diskOutput.js'
-import { drainPendingMessages } from '../tasks/LocalAgentTask/LocalAgentTask.js'
+import { drainPendingMessages } from '../application/tasks/localAgentPendingMessages.js'
 import type { TaskType, TaskStatus } from '../Task.js'
 import {
   getOriginalCwd,

@@ -20,6 +20,7 @@ import { evictTaskOutput, getTaskOutputPath, initTaskOutputAsSymlink } from '../
 import { PANEL_GRACE_MS, registerTask, updateTaskState } from '../../utils/task/framework.js';
 import { emitTaskProgress } from '../../utils/task/sdkProgress.js';
 import type { TaskState } from '../types.js';
+export { drainPendingMessages } from '../../application/tasks/localAgentPendingMessages.js';
 export type ToolActivity = {
   toolName: string;
   input: Record<string, unknown>;
@@ -178,19 +179,6 @@ export function appendMessageToLocalAgent(taskId: string, message: Message, setA
     messages: [...(task.messages ?? []), message]
   }));
 }
-export function drainPendingMessages(taskId: string, getAppState: () => AppState, setAppState: (f: (prev: AppState) => AppState) => void): string[] {
-  const task = getAppState().tasks[taskId];
-  if (!isLocalAgentTask(task) || task.pendingMessages.length === 0) {
-    return [];
-  }
-  const drained = task.pendingMessages;
-  updateTaskState<LocalAgentTaskState>(taskId, setAppState, t => ({
-    ...t,
-    pendingMessages: []
-  }));
-  return drained;
-}
-
 /**
  * Enqueue an agent notification to the message queue.
  */

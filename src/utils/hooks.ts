@@ -35,6 +35,8 @@ import {
   type AgentHookModuleLoader,
   type QueryModuleLoader,
 } from '../bootstrap/agentHookExecutor.js'
+import { createBaseHookInput } from '../bootstrap/baseHookInput.js'
+export { createBaseHookInput }
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -57,7 +59,6 @@ import {
   getStatsStore,
   addToTurnHookDuration,
   getOriginalCwd,
-  getMainThreadAgentType,
 } from '../bootstrap/state.js'
 import { checkHasTrustDialogAccepted } from './config.js'
 import {
@@ -65,10 +66,7 @@ import {
   shouldAllowManagedHooksOnly,
   shouldDisableAllHooksIncludingManaged,
 } from './hooks/hooksConfigSnapshot.js'
-import {
-  getTranscriptPathForSession,
-  getAgentTranscriptPath,
-} from './sessionStorage.js'
+import { getAgentTranscriptPath } from './sessionStorage.js'
 import type { AgentId } from '../types/ids.js'
 import {
   getSettings_DEPRECATED,
@@ -329,38 +327,6 @@ export function shouldSkipHookDueToTrust(): boolean {
   // In interactive mode, ALL hooks require trust
   const hasTrust = checkHasTrustDialogAccepted()
   return !hasTrust
-}
-
-/**
- * Creates the base hook input that's common to all hook types
- */
-export function createBaseHookInput(
-  permissionMode?: string,
-  sessionId?: string,
-  // Typed narrowly (not ToolUseContext) so callers can pass toolUseContext
-  // directly via structural typing without this function depending on Tool.ts.
-  agentInfo?: { agentId?: string; agentType?: string },
-): {
-  session_id: string
-  transcript_path: string
-  cwd: string
-  permission_mode?: string
-  agent_id?: string
-  agent_type?: string
-} {
-  const resolvedSessionId = sessionId ?? getSessionId()
-  // agent_type: subagent's type (from toolUseContext) takes precedence over
-  // the session's --agent flag. Hooks use agent_id presence to distinguish
-  // subagent calls from main-thread calls in a --agent session.
-  const resolvedAgentType = agentInfo?.agentType ?? getMainThreadAgentType()
-  return {
-    session_id: resolvedSessionId,
-    transcript_path: getTranscriptPathForSession(resolvedSessionId),
-    cwd: getCwd(),
-    permission_mode: permissionMode,
-    agent_id: agentInfo?.agentId,
-    agent_type: resolvedAgentType,
-  }
 }
 
 /** Re-export ElicitResult from MCP SDK as ElicitationResponse for backward compat. */

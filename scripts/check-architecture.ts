@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+import { readFileSync, statSync } from 'fs'
 import { dirname, join, normalize } from 'path'
 
 type ImportKind = 'import-statement' | 'require-call' | 'dynamic-import'
@@ -25,8 +25,15 @@ type GraphStats = {
   allCycleComponents: number
   allCyclicNodes: number
   allLargestCycle: number
+  nonSourceLocalImports: number
   unresolvedLocalImports: number
 }
+
+export type LocalImportResolution =
+  | { kind: 'external' }
+  | { kind: 'source'; target: string }
+  | { kind: 'non-source'; target: string }
+  | { kind: 'unresolved' }
 
 const ROOT = process.cwd()
 const BASELINE_PATH = join(ROOT, 'scripts', 'architecture-baseline.json')
@@ -1149,6 +1156,37 @@ function resolveLocalImport(
   )
 }
 
+function isRepositoryFile(path: string): boolean {
+  try {
+    return statSync(join(ROOT, path)).isFile()
+  } catch {
+    return false
+  }
+}
+
+export function classifyLocalImport(
+  importer: string,
+  specifier: string,
+  sourceFiles: ReadonlySet<string>,
+  isFile: (path: string) => boolean = isRepositoryFile,
+): LocalImportResolution {
+  const base = specifier.startsWith('src/')
+    ? specifier
+    : specifier.startsWith('.')
+      ? join(dirname(importer), specifier)
+      : null
+  if (!base) return { kind: 'external' }
+
+  const candidates = moduleCandidates(base)
+  const sourceTarget = candidates.find(candidate => sourceFiles.has(candidate))
+  if (sourceTarget) return { kind: 'source', target: sourceTarget }
+
+  const nonSourceTarget = candidates.find(isFile)
+  return nonSourceTarget
+    ? { kind: 'non-source', target: nonSourceTarget }
+    : { kind: 'unresolved' }
+}
+
 function layerFor(path: string): string | null {
   const first = path.split('/')[1]
   return first && LAYER_NAMES.has(first) ? first : null
@@ -1248,6 +1286,7 @@ async function buildGraph(): Promise<{
   )
   const layerViolations: string[] = []
   const compatibilityFacadeImports: string[] = []
+  let nonSourceLocalImports = 0
   let unresolvedLocalImports = 0
 
   for (const importer of sourceFiles) {
@@ -1284,13 +1323,17 @@ async function buildGraph(): Promise<{
     ) as Array<{ kind: ImportKind; path: string }>
 
     for (const imported of imports) {
-      const target = resolveLocalImport(importer, imported.path, sourceSet)
-      if (!target) {
-        if (imported.path.startsWith('.') || imported.path.startsWith('src/')) {
-          unresolvedLocalImports += 1
-        }
+      const resolution = classifyLocalImport(
+        importer,
+        imported.path,
+        sourceSet,
+      )
+      if (resolution.kind !== 'source') {
+        if (resolution.kind === 'non-source') nonSourceLocalImports += 1
+        if (resolution.kind === 'unresolved') unresolvedLocalImports += 1
         continue
       }
+      const target = resolution.target
 
       if (
         target === MCP_CONFIG_FACADE &&
@@ -1343,6 +1386,7 @@ async function buildGraph(): Promise<{
         0,
       ),
       allLargestCycle: Math.max(0, ...allCycles.map(c => c.length)),
+      nonSourceLocalImports,
       unresolvedLocalImports,
     },
     layerViolations,
@@ -1388,6 +1432,7 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
   console.log(
     `architecture cycles: static=${stats.staticCycleComponents} (nodes ${stats.staticCyclicNodes}, max ${stats.staticLargestCycle}), all=${stats.allCycleComponents} (nodes ${stats.allCyclicNodes}, max ${stats.allLargestCycle})`,
   )
+  console.log(`non-source local imports: ${stats.nonSourceLocalImports}`)
   console.log(`unresolved local imports: ${stats.unresolvedLocalImports}`)
 
   const regressions = getCycleMetricRegressions(stats, baseline)

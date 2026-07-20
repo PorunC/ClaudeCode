@@ -1,8 +1,73 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  classifyLocalImport,
   getCycleMetricRegressions,
   isMcpConfigFacadeImportAllowed,
 } from './check-architecture.js'
+
+describe('local import classification', () => {
+  const sourceFiles = new Set([
+    'src/domain/rules.ts',
+    'src/presentation/view.tsx',
+  ])
+  const repositoryFiles = new Set([
+    'package.json',
+    'src/presentation/prompt.md',
+  ])
+  const isFile = (path: string): boolean => repositoryFiles.has(path)
+
+  test('resolves source modules before non-source repository files', () => {
+    expect(
+      classifyLocalImport(
+        'src/presentation/view.tsx',
+        '../domain/rules.js',
+        sourceFiles,
+        isFile,
+      ),
+    ).toEqual({ kind: 'source', target: 'src/domain/rules.ts' })
+  })
+
+  test('separates repository assets from missing local modules', () => {
+    expect(
+      classifyLocalImport(
+        'src/presentation/view.tsx',
+        './prompt.md',
+        sourceFiles,
+        isFile,
+      ),
+    ).toEqual({
+      kind: 'non-source',
+      target: 'src/presentation/prompt.md',
+    })
+    expect(
+      classifyLocalImport(
+        'src/presentation/view.tsx',
+        '../../package.json',
+        sourceFiles,
+        isFile,
+      ),
+    ).toEqual({ kind: 'non-source', target: 'package.json' })
+    expect(
+      classifyLocalImport(
+        'src/presentation/view.tsx',
+        './missing.js',
+        sourceFiles,
+        isFile,
+      ),
+    ).toEqual({ kind: 'unresolved' })
+  })
+
+  test('keeps package imports outside the local dependency graph', () => {
+    expect(
+      classifyLocalImport(
+        'src/presentation/view.tsx',
+        'react',
+        sourceFiles,
+        isFile,
+      ),
+    ).toEqual({ kind: 'external' })
+  })
+})
 
 describe('MCP compatibility facade import policy', () => {
   test('rejects production modules regardless of source extension', () => {

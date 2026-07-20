@@ -32,3 +32,20 @@ test('speculation does not import the prompt suggestion facade', () => {
 
   expect(source).not.toContain("from './promptSuggestion.js'")
 })
+
+test('speculation consumes fork execution through injected dependencies', async () => {
+  const source = await Bun.file(
+    new URL('../services/PromptSuggestion/speculation.ts', import.meta.url),
+  ).text()
+  const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
+
+  expect(
+    imports.some(
+      imported =>
+        imported.kind === 'import-statement' &&
+        imported.path === '../../utils/forkedAgent.js',
+    ),
+  ).toBe(false)
+  expect(source).toContain('generationDependencies.runForkedAgent')
+  expect(source).toContain('generationDependencies.createCacheSafeParams')
+})

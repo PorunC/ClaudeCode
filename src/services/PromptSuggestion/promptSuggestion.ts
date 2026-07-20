@@ -43,8 +43,10 @@ import {
 
 let currentAbortController: AbortController | null = null
 const generationDependencies = {
+  createCacheSafeParams,
   generateSuggestion,
   getSuggestionSuppressReason,
+  runForkedAgent,
 }
 
 export function shouldEnablePromptSuggestion(): boolean {

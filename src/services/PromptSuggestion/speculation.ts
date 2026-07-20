@@ -29,8 +29,8 @@ import {
 } from '../../utils/fileStateCache.js'
 import {
   type CacheSafeParams,
-  createCacheSafeParams,
-  runForkedAgent,
+  type ForkedAgentParams,
+  type ForkedAgentResult,
 } from '../../utils/forkedAgent.js'
 import { formatDuration, formatNumber } from '../../utils/format.js'
 import type { REPLHookContext } from '../../utils/hooks/postSamplingHooks.js'
@@ -59,6 +59,7 @@ const MAX_SPECULATION_TURNS = 20
 const MAX_SPECULATION_MESSAGES = 100
 
 export interface PromptSuggestionGenerationDependencies {
+  createCacheSafeParams: (context: REPLHookContext) => CacheSafeParams
   generateSuggestion: (
     abortController: AbortController,
     promptId: PromptVariant,
@@ -70,6 +71,9 @@ export interface PromptSuggestionGenerationDependencies {
   getSuggestionSuppressReason: (
     appState: ReturnType<REPLHookContext['toolUseContext']['getAppState']>,
   ) => string | null
+  runForkedAgent: (
+    params: ForkedAgentParams,
+  ) => Promise<ForkedAgentResult>
 }
 
 const WRITE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit'])
@@ -392,7 +396,7 @@ async function generatePipelinedSuggestion(
       await generationDependencies.generateSuggestion(
         pipelineAbortController,
         promptId,
-        createCacheSafeParams(augmentedContext),
+        generationDependencies.createCacheSafeParams(augmentedContext),
       )
 
     if (pipelineAbortController.signal.aborted) return
@@ -472,9 +476,10 @@ export async function startSpeculation(
   logForDebugging(`[Speculation] Starting speculation ${id}`)
 
   try {
-    const result = await runForkedAgent({
+    const result = await generationDependencies.runForkedAgent({
       promptMessages: [createUserMessage({ content: suggestionText })],
-      cacheSafeParams: cacheSafeParams ?? createCacheSafeParams(context),
+      cacheSafeParams:
+        cacheSafeParams ?? generationDependencies.createCacheSafeParams(context),
       skipTranscript: true,
       canUseTool: async (tool, input) => {
         const isWriteTool = WRITE_TOOLS.has(tool.name)

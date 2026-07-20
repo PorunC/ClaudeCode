@@ -1,17 +1,7 @@
-import { feature } from 'bun:bundle'
 import chalk from 'chalk'
 import { spawnSync } from 'child_process'
-import {
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  stat,
-  symlink,
-  utimes,
-} from 'fs/promises'
-import ignore from 'ignore'
-import { basename, dirname, join } from 'path'
+import { readdir, stat, utimes } from 'fs/promises'
+import { basename, join } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import {
   worktreeSessionState,
@@ -19,30 +9,20 @@ import {
 } from '../application/worktree/worktreeSessionState.js'
 import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
 import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
+import { createOrResumeGitWorktree } from '../infrastructure/worktree/gitWorktreeRepository.js'
+import { performWorktreePostCreationSetup } from '../infrastructure/worktree/worktreePostCreation.js'
 import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
-import { errorMessage, getErrnoCode } from './errors.js'
+import { errorMessage } from './errors.js'
 import { execFileNoThrowWithCwd } from './execFileNoThrow.js'
-import { parseGitConfigValue } from './git/gitConfigParser.js'
-import {
-  getCommonDir,
-  readWorktreeHeadSha,
-  resolveGitDir,
-  resolveRef,
-} from './git/gitFilesystem.js'
 import {
   findCanonicalGitRoot,
   findGitRoot,
   getBranch,
-  getDefaultBranch,
   gitExe,
 } from './git.js'
-import { containsPathTraversal } from './path.js'
-import {
-  getInitialSettings,
-  getRelativeSettingsFilePathForSource,
-} from './settings/settings.js'
+import { getInitialSettings } from './settings/settings.js'
 import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
 
@@ -58,6 +38,7 @@ export {
   isTmuxAvailable,
   killTmuxSession,
 } from '../infrastructure/session/tmuxClient.js'
+export { copyWorktreeIncludeFiles } from '../infrastructure/worktree/worktreePostCreation.js'
 
 type WorktreeHookModule = {
   worktreeHookRuntime: WorktreeHookRuntime
@@ -73,57 +54,6 @@ function resolveWorktreeHookRuntime(
   return (require('./hooks.js') as WorktreeHookModule).worktreeHookRuntime
 }
 
-// Helper function to create directories recursively
-async function mkdirRecursive(dirPath: string): Promise<void> {
-  await mkdir(dirPath, { recursive: true })
-}
-
-/**
- * Symlinks directories from the main repository to avoid duplication.
- * This prevents disk bloat from duplicating node_modules and other large directories.
- *
- * @param repoRootPath - Path to the main repository root
- * @param worktreePath - Path to the worktree directory
- * @param dirsToSymlink - Array of directory names to symlink (e.g., ['node_modules'])
- */
-async function symlinkDirectories(
-  repoRootPath: string,
-  worktreePath: string,
-  dirsToSymlink: string[],
-): Promise<void> {
-  for (const dir of dirsToSymlink) {
-    // Validate directory doesn't escape repository boundaries
-    if (containsPathTraversal(dir)) {
-      logForDebugging(
-        `Skipping symlink for "${dir}": path traversal detected`,
-        { level: 'warn' },
-      )
-      continue
-    }
-
-    const sourcePath = join(repoRootPath, dir)
-    const destPath = join(worktreePath, dir)
-
-    try {
-      await symlink(sourcePath, destPath, 'dir')
-      logForDebugging(
-        `Symlinked ${dir} from main repository to worktree to avoid disk bloat`,
-      )
-    } catch (error) {
-      const code = getErrnoCode(error)
-      // ENOENT: source doesn't exist yet (expected - skip silently)
-      // EEXIST: destination already exists (expected - skip silently)
-      if (code !== 'ENOENT' && code !== 'EEXIST') {
-        // Unexpected error (e.g., permission denied, unsupported platform)
-        logForDebugging(
-          `Failed to symlink ${dir} (${code ?? 'unknown'}): ${errorMessage(error)}`,
-          { level: 'warn' },
-        )
-      }
-    }
-  }
-}
-
 export function generateTmuxSessionName(
   repoPath: string,
   branch: string,
@@ -131,30 +61,6 @@ export function generateTmuxSessionName(
   const repoName = basename(repoPath)
   const combined = `${repoName}_${branch}`
   return combined.replace(/[/.]/g, '_')
-}
-
-type WorktreeCreateResult =
-  | {
-      worktreePath: string
-      worktreeBranch: string
-      headCommit: string
-      existed: true
-    }
-  | {
-      worktreePath: string
-      worktreeBranch: string
-      headCommit: string
-      baseBranch: string
-      existed: false
-    }
-
-// Env vars to prevent git/SSH from prompting for credentials (which hangs the CLI).
-// GIT_TERMINAL_PROMPT=0 prevents git from opening /dev/tty for credential prompts.
-// GIT_ASKPASS='' disables askpass GUI programs.
-// stdin: 'ignore' closes stdin so interactive prompts can't block.
-const GIT_NO_PROMPT_ENV = {
-  GIT_TERMINAL_PROMPT: '0',
-  GIT_ASKPASS: '',
 }
 
 function worktreesDir(repoRoot: string): string {
@@ -182,401 +88,17 @@ function worktreePathFor(repoRoot: string, slug: string): string {
   return join(worktreesDir(repoRoot), flattenSlug(slug))
 }
 
-/**
- * Creates a new git worktree for the given slug, or resumes it if it already exists.
- * Named worktrees reuse the same path across invocations, so the existence check
- * prevents unconditionally running `git fetch` (which can hang waiting for credentials)
- * on every resume.
- */
-async function getOrCreateWorktree(
+function getOrCreateWorktree(
   repoRoot: string,
   slug: string,
   options?: { prNumber?: number },
-): Promise<WorktreeCreateResult> {
-  const worktreePath = worktreePathFor(repoRoot, slug)
-  const worktreeBranch = worktreeBranchName(slug)
-
-  // Fast resume path: if the worktree already exists skip fetch and creation.
-  // Read the .git pointer file directly (no subprocess, no upward walk) — a
-  // subprocess `rev-parse HEAD` burns ~15ms on spawn overhead even for a 2ms
-  // task, and the await yield lets background spawnSyncs pile on (seen at 55ms).
-  const existingHead = await readWorktreeHeadSha(worktreePath)
-  if (existingHead) {
-    return {
-      worktreePath,
-      worktreeBranch,
-      headCommit: existingHead,
-      existed: true,
-    }
-  }
-
-  // New worktree: fetch base branch then add
-  await mkdir(worktreesDir(repoRoot), { recursive: true })
-
-  const fetchEnv = { ...process.env, ...GIT_NO_PROMPT_ENV }
-
-  let baseBranch: string
-  let baseSha: string | null = null
-  if (options?.prNumber) {
-    const { code: prFetchCode, stderr: prFetchStderr } =
-      await execFileNoThrowWithCwd(
-        gitExe(),
-        ['fetch', 'origin', `pull/${options.prNumber}/head`],
-        { cwd: repoRoot, stdin: 'ignore', env: fetchEnv },
-      )
-    if (prFetchCode !== 0) {
-      throw new Error(
-        `Failed to fetch PR #${options.prNumber}: ${prFetchStderr.trim() || 'PR may not exist or the repository may not have a remote named "origin"'}`,
-      )
-    }
-    baseBranch = 'FETCH_HEAD'
-  } else {
-    // If origin/<branch> already exists locally, skip fetch. In large repos
-    // (210k files, 16M objects) fetch burns ~6-8s on a local commit-graph
-    // scan before even hitting the network. A slightly stale base is fine —
-    // the user can pull in the worktree if they want latest.
-    // resolveRef reads the loose/packed ref directly; when it succeeds we
-    // already have the SHA, so the later rev-parse is skipped entirely.
-    const [defaultBranch, gitDir] = await Promise.all([
-      getDefaultBranch(),
-      resolveGitDir(repoRoot),
-    ])
-    const originRef = `origin/${defaultBranch}`
-    const originSha = gitDir
-      ? await resolveRef(gitDir, `refs/remotes/origin/${defaultBranch}`)
-      : null
-    if (originSha) {
-      baseBranch = originRef
-      baseSha = originSha
-    } else {
-      const { code: fetchCode } = await execFileNoThrowWithCwd(
-        gitExe(),
-        ['fetch', 'origin', defaultBranch],
-        { cwd: repoRoot, stdin: 'ignore', env: fetchEnv },
-      )
-      baseBranch = fetchCode === 0 ? originRef : 'HEAD'
-    }
-  }
-
-  // For the fetch/PR-fetch paths we still need the SHA — the fs-only resolveRef
-  // above only covers the "origin/<branch> already exists locally" case.
-  if (!baseSha) {
-    const { stdout, code: shaCode } = await execFileNoThrowWithCwd(
-      gitExe(),
-      ['rev-parse', baseBranch],
-      { cwd: repoRoot },
-    )
-    if (shaCode !== 0) {
-      throw new Error(
-        `Failed to resolve base branch "${baseBranch}": git rev-parse failed`,
-      )
-    }
-    baseSha = stdout.trim()
-  }
-
-  const sparsePaths = getInitialSettings().worktree?.sparsePaths
-  const addArgs = ['worktree', 'add']
-  if (sparsePaths?.length) {
-    addArgs.push('--no-checkout')
-  }
-  // -B (not -b): reset any orphan branch left behind by a removed worktree dir.
-  // Saves a `git branch -D` subprocess (~15ms spawn overhead) on every create.
-  addArgs.push('-B', worktreeBranch, worktreePath, baseBranch)
-
-  const { code: createCode, stderr: createStderr } =
-    await execFileNoThrowWithCwd(gitExe(), addArgs, { cwd: repoRoot })
-  if (createCode !== 0) {
-    throw new Error(`Failed to create worktree: ${createStderr}`)
-  }
-
-  if (sparsePaths?.length) {
-    // If sparse-checkout or checkout fail after --no-checkout, the worktree
-    // is registered and HEAD is set but the working tree is empty. Next run's
-    // fast-resume (rev-parse HEAD) would succeed and present a broken worktree
-    // as "resumed". Tear it down before propagating the error.
-    const tearDown = async (msg: string): Promise<never> => {
-      await execFileNoThrowWithCwd(
-        gitExe(),
-        ['worktree', 'remove', '--force', worktreePath],
-        { cwd: repoRoot },
-      )
-      throw new Error(msg)
-    }
-    const { code: sparseCode, stderr: sparseErr } =
-      await execFileNoThrowWithCwd(
-        gitExe(),
-        ['sparse-checkout', 'set', '--cone', '--', ...sparsePaths],
-        { cwd: worktreePath },
-      )
-    if (sparseCode !== 0) {
-      await tearDown(`Failed to configure sparse-checkout: ${sparseErr}`)
-    }
-    const { code: coCode, stderr: coErr } = await execFileNoThrowWithCwd(
-      gitExe(),
-      ['checkout', 'HEAD'],
-      { cwd: worktreePath },
-    )
-    if (coCode !== 0) {
-      await tearDown(`Failed to checkout sparse worktree: ${coErr}`)
-    }
-  }
-
-  return {
-    worktreePath,
-    worktreeBranch,
-    headCommit: baseSha,
-    baseBranch,
-    existed: false,
-  }
-}
-
-/**
- * Copy gitignored files specified in .worktreeinclude from base repo to worktree.
- *
- * Only copies files that are BOTH:
- * 1. Matched by patterns in .worktreeinclude (uses .gitignore syntax)
- * 2. Gitignored (not tracked by git)
- *
- * Uses `git ls-files --others --ignored --exclude-standard --directory` to list
- * gitignored entries with fully-ignored dirs collapsed to single entries (so large
- * build outputs like node_modules/ don't force a full tree walk), then filters
- * against .worktreeinclude patterns in-process using the `ignore` library. If a
- * .worktreeinclude pattern explicitly targets a path inside a collapsed directory,
- * that directory is expanded with a second scoped `ls-files` call.
- */
-export async function copyWorktreeIncludeFiles(
-  repoRoot: string,
-  worktreePath: string,
-): Promise<string[]> {
-  let includeContent: string
-  try {
-    includeContent = await readFile(join(repoRoot, '.worktreeinclude'), 'utf-8')
-  } catch {
-    return []
-  }
-
-  const patterns = includeContent
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(line => line.length > 0 && !line.startsWith('#'))
-  if (patterns.length === 0) {
-    return []
-  }
-
-  // Single pass with --directory: collapses fully-gitignored dirs (node_modules/,
-  // .turbo/, etc.) into single entries instead of listing every file inside.
-  // In a large repo this cuts ~500k entries/~7s down to ~hundreds of entries/~100ms.
-  const gitignored = await execFileNoThrowWithCwd(
-    gitExe(),
-    ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
-    { cwd: repoRoot },
+) {
+  return createOrResumeGitWorktree(
+    repoRoot,
+    worktreePathFor(repoRoot, slug),
+    worktreeBranchName(slug),
+    options,
   )
-  if (gitignored.code !== 0 || !gitignored.stdout.trim()) {
-    return []
-  }
-
-  const entries = gitignored.stdout.trim().split('\n').filter(Boolean)
-  const matcher = ignore().add(includeContent)
-
-  // --directory emits collapsed dirs with a trailing slash; everything else is
-  // an individual file.
-  const collapsedDirs = entries.filter(e => e.endsWith('/'))
-  const files = entries.filter(e => !e.endsWith('/') && matcher.ignores(e))
-
-  // Edge case: a .worktreeinclude pattern targets a path inside a collapsed dir
-  // (e.g. pattern `config/secrets/api.key` when all of `config/secrets/` is
-  // gitignored with no tracked siblings). Expand only dirs where a pattern has
-  // that dir as its explicit path prefix (stripping redundant leading `/`), the
-  // dir falls under an anchored glob's literal prefix (e.g. `config/**/*.key`
-  // expands `config/secrets/`), or the dir itself matches a pattern. We don't
-  // expand for `**/` or anchorless patterns -- those match files in tracked dirs
-  // (already listed individually) and expanding every collapsed dir for them
-  // would defeat the perf win.
-  const dirsToExpand = collapsedDirs.filter(dir => {
-    if (
-      patterns.some(p => {
-        const normalized = p.startsWith('/') ? p.slice(1) : p
-        // Literal prefix match: pattern starts with the collapsed dir path
-        if (normalized.startsWith(dir)) return true
-        // Anchored glob: dir falls under the pattern's literal (non-glob) prefix
-        // e.g. `config/**/*.key` has literal prefix `config/` → expand `config/secrets/`
-        const globIdx = normalized.search(/[*?[]/)
-        if (globIdx > 0) {
-          const literalPrefix = normalized.slice(0, globIdx)
-          if (dir.startsWith(literalPrefix)) return true
-        }
-        return false
-      })
-    )
-      return true
-    if (matcher.ignores(dir.slice(0, -1))) return true
-    return false
-  })
-  if (dirsToExpand.length > 0) {
-    const expanded = await execFileNoThrowWithCwd(
-      gitExe(),
-      [
-        'ls-files',
-        '--others',
-        '--ignored',
-        '--exclude-standard',
-        '--',
-        ...dirsToExpand,
-      ],
-      { cwd: repoRoot },
-    )
-    if (expanded.code === 0 && expanded.stdout.trim()) {
-      for (const f of expanded.stdout.trim().split('\n').filter(Boolean)) {
-        if (matcher.ignores(f)) {
-          files.push(f)
-        }
-      }
-    }
-  }
-  const copied: string[] = []
-
-  for (const relativePath of files) {
-    const srcPath = join(repoRoot, relativePath)
-    const destPath = join(worktreePath, relativePath)
-    try {
-      await mkdir(dirname(destPath), { recursive: true })
-      await copyFile(srcPath, destPath)
-      copied.push(relativePath)
-    } catch (e: unknown) {
-      logForDebugging(
-        `Failed to copy ${relativePath} to worktree: ${(e as Error).message}`,
-        { level: 'warn' },
-      )
-    }
-  }
-
-  if (copied.length > 0) {
-    logForDebugging(
-      `Copied ${copied.length} files from .worktreeinclude: ${copied.join(', ')}`,
-    )
-  }
-
-  return copied
-}
-
-/**
- * Post-creation setup for a newly created worktree.
- * Propagates settings.local.json, configures git hooks, and symlinks directories.
- */
-async function performPostCreationSetup(
-  repoRoot: string,
-  worktreePath: string,
-): Promise<void> {
-  // Copy settings.local.json to the worktree's .claude directory
-  // This propagates local settings (which may contain secrets) to the worktree
-  const localSettingsRelativePath =
-    getRelativeSettingsFilePathForSource('localSettings')
-  const sourceSettingsLocal = join(repoRoot, localSettingsRelativePath)
-  try {
-    const destSettingsLocal = join(worktreePath, localSettingsRelativePath)
-    await mkdirRecursive(dirname(destSettingsLocal))
-    await copyFile(sourceSettingsLocal, destSettingsLocal)
-    logForDebugging(
-      `Copied settings.local.json to worktree: ${destSettingsLocal}`,
-    )
-  } catch (e: unknown) {
-    const code = getErrnoCode(e)
-    if (code !== 'ENOENT') {
-      logForDebugging(
-        `Failed to copy settings.local.json: ${(e as Error).message}`,
-        { level: 'warn' },
-      )
-    }
-  }
-
-  // Configure the worktree to use hooks from the main repository
-  // This solves issues with .husky and other git hooks that use relative paths
-  const huskyPath = join(repoRoot, '.husky')
-  const gitHooksPath = join(repoRoot, '.git', 'hooks')
-  let hooksPath: string | null = null
-  for (const candidatePath of [huskyPath, gitHooksPath]) {
-    try {
-      const s = await stat(candidatePath)
-      if (s.isDirectory()) {
-        hooksPath = candidatePath
-        break
-      }
-    } catch {
-      // Path doesn't exist or can't be accessed
-    }
-  }
-  if (hooksPath) {
-    // `git config` (no --worktree flag) writes to the main repo's .git/config,
-    // shared by all worktrees. Once set, every subsequent worktree create is a
-    // no-op — skip the subprocess (~14ms spawn) when the value already matches.
-    const gitDir = await resolveGitDir(repoRoot)
-    const configDir = gitDir ? ((await getCommonDir(gitDir)) ?? gitDir) : null
-    const existing = configDir
-      ? await parseGitConfigValue(configDir, 'core', null, 'hooksPath')
-      : null
-    if (existing !== hooksPath) {
-      const { code: configCode, stderr: configError } =
-        await execFileNoThrowWithCwd(
-          gitExe(),
-          ['config', 'core.hooksPath', hooksPath],
-          { cwd: worktreePath },
-        )
-      if (configCode === 0) {
-        logForDebugging(
-          `Configured worktree to use hooks from main repository: ${hooksPath}`,
-        )
-      } else {
-        logForDebugging(`Failed to configure hooks path: ${configError}`, {
-          level: 'error',
-        })
-      }
-    }
-  }
-
-  // Symlink directories to avoid disk bloat (opt-in via settings)
-  const settings = getInitialSettings()
-  const dirsToSymlink = settings.worktree?.symlinkDirectories ?? []
-  if (dirsToSymlink.length > 0) {
-    await symlinkDirectories(repoRoot, worktreePath, dirsToSymlink)
-  }
-
-  // Copy gitignored files specified in .worktreeinclude (best-effort)
-  await copyWorktreeIncludeFiles(repoRoot, worktreePath)
-
-  // The core.hooksPath config-set above is fragile: husky's prepare script
-  // (`git config core.hooksPath .husky`) runs on every `bun install` and
-  // resets the SHARED .git/config value back to relative, causing each
-  // worktree to resolve to its OWN .husky/ again. The attribution hook
-  // file isn't tracked (it's in .git/info/exclude), so fresh worktrees
-  // don't have it. Install it directly into the worktree's .husky/ —
-  // husky won't delete it (husky install is additive-only), and for
-  // non-husky repos this resolves to the shared .git/hooks/ (idempotent).
-  //
-  // Pass the worktree-local .husky explicitly: getHooksDir would return
-  // the absolute core.hooksPath we just set above (main repo's .husky),
-  // not the worktree's — `git rev-parse --git-path hooks` echoes the config
-  // value verbatim when it's absolute.
-  if (feature('COMMIT_ATTRIBUTION')) {
-    const worktreeHooksDir =
-      hooksPath === huskyPath ? join(worktreePath, '.husky') : undefined
-    void import('./postCommitAttribution.js')
-      .then(m =>
-        m
-          .installPrepareCommitMsgHook(worktreePath, worktreeHooksDir)
-          .catch(error => {
-            logForDebugging(
-              `Failed to install attribution hook in worktree: ${error}`,
-            )
-          }),
-      )
-      .catch(error => {
-        // Dynamic import() itself rejected (module load failure). The inner
-        // .catch above only handles installPrepareCommitMsgHook rejection —
-        // without this outer handler an import failure would surface as an
-        // unhandled promise rejection.
-        logForDebugging(`Failed to load postCommitAttribution module: ${error}`)
-      })
-  }
 }
 
 /**
@@ -660,7 +182,7 @@ export async function createWorktreeForSession(
       logForDebugging(
         `Created worktree at: ${worktreePath} on branch: ${worktreeBranch}`,
       )
-      await performPostCreationSetup(gitRoot, worktreePath)
+      await performWorktreePostCreationSetup(gitRoot, worktreePath)
       creationDurationMs = Date.now() - createStart
     }
 
@@ -817,7 +339,7 @@ export async function cleanupWorktree(
 
 /**
  * Create a lightweight worktree for a subagent.
- * Reuses getOrCreateWorktree/performPostCreationSetup but does NOT touch
+ * Reuses Git creation and post-creation setup but does NOT touch
  * user session state, process cwd, or project config.
  * Falls back to hook-based creation if not in a git repository.
  */
@@ -864,7 +386,7 @@ export async function createAgentWorktree(
     logForDebugging(
       `Created agent worktree at: ${worktreePath} on branch: ${worktreeBranch}`,
     )
-    await performPostCreationSetup(gitRoot, worktreePath)
+    await performWorktreePostCreationSetup(gitRoot, worktreePath)
   } else {
     // Bump mtime so the periodic stale-worktree cleanup doesn't consider this
     // worktree stale — the fast-resume path is read-only and leaves the original
@@ -1229,7 +751,7 @@ export async function execIntoTmuxWorktree(
         console.log(
           `Created worktree: ${worktreeDir} (based on ${result.baseBranch})`,
         )
-        await performPostCreationSetup(repoRoot, worktreeDir)
+        await performWorktreePostCreationSetup(repoRoot, worktreeDir)
       }
     } catch (error) {
       return {

@@ -9,6 +9,10 @@ import {
 import { clearSystemPromptSections } from '../constants/systemPromptSections.js'
 import { killTmuxSession } from '../infrastructure/session/tmuxClient.js'
 import { createMidSessionWorktreeExitInfrastructure } from '../infrastructure/worktree/midSessionWorktreeExitAdapters.js'
+import {
+  keepWorktree,
+  removeWorktreeSession,
+} from '../infrastructure/worktree/worktreeSessionLifecycle.js'
 import { createExitWorktreeTool } from '../presentation/worktree/ExitWorktreeTool.js'
 import { logEvent } from '../services/analytics/index.js'
 import { clearMemoryFileCaches } from '../utils/claudemd.js'
@@ -18,10 +22,6 @@ import { worktreeHookRuntime } from '../utils/hooks.js'
 import { updateHooksConfigSnapshot } from '../utils/hooks/hooksConfigSnapshot.js'
 import { getPlansDirectory } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
-import {
-  cleanupWorktree,
-  keepWorktree,
-} from '../utils/worktree.js'
 import {
   getOriginalCwd,
   getProjectRoot,
@@ -44,7 +44,10 @@ const midSessionWorktreeExitInfrastructure =
     execute: (command, args) => execFileNoThrow(command, args),
     keepWorktree: () => keepWorktree(worktreeSessionState),
     removeWorktree: () =>
-      cleanupWorktree(worktreeHookRuntime, worktreeSessionState),
+      removeWorktreeSession(
+        path => worktreeHookRuntime.executeWorktreeRemoveHook(path),
+        worktreeSessionState,
+      ),
     terminateTmux: killTmuxSession,
     setCwd,
     refreshHooksConfig: updateHooksConfigSnapshot,

@@ -76,7 +76,7 @@ describe('worktree session application state', () => {
     expect(enterSource).toContain('worktreeSessionState,')
     expect(exitSource).toContain('keepWorktree(worktreeSessionState)')
     expect(exitSource).toContain(
-      'cleanupWorktree(worktreeHookRuntime, worktreeSessionState)',
+      'path => worktreeHookRuntime.executeWorktreeRemoveHook(path)',
     )
   })
 })

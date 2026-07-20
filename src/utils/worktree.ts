@@ -11,6 +11,10 @@ import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
 import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
 import { createOrResumeGitWorktree } from '../infrastructure/worktree/gitWorktreeRepository.js'
 import { performWorktreePostCreationSetup } from '../infrastructure/worktree/worktreePostCreation.js'
+import {
+  keepWorktree,
+  removeWorktreeSession,
+} from '../infrastructure/worktree/worktreeSessionLifecycle.js'
 import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
@@ -23,7 +27,6 @@ import {
   gitExe,
 } from './git.js'
 import { getInitialSettings } from './settings/settings.js'
-import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
 
 export { validateWorktreeSlug }
@@ -39,6 +42,7 @@ export {
   killTmuxSession,
 } from '../infrastructure/session/tmuxClient.js'
 export { copyWorktreeIncludeFiles } from '../infrastructure/worktree/worktreePostCreation.js'
+export { keepWorktree }
 
 type WorktreeHookModule = {
   worktreeHookRuntime: WorktreeHookRuntime
@@ -212,129 +216,16 @@ export async function createWorktreeForSession(
   return session
 }
 
-export async function keepWorktree(
-  sessionState: WorktreeSessionState = worktreeSessionState,
-): Promise<void> {
-  const currentSession = sessionState.getCurrent()
-  if (!currentSession) {
-    return
-  }
-
-  try {
-    const { worktreePath, originalCwd, worktreeBranch } = currentSession
-
-    // Change back to original directory first
-    process.chdir(originalCwd)
-
-    // Clear the session but keep the worktree intact
-    sessionState.setCurrent(null)
-
-    // Update config
-    saveCurrentProjectConfig(current => ({
-      ...current,
-      activeWorktreeSession: undefined,
-    }))
-
-    logForDebugging(
-      `Linked worktree preserved at: ${worktreePath}${worktreeBranch ? ` on branch: ${worktreeBranch}` : ''}`,
-    )
-    logForDebugging(
-      `You can continue working there by running: cd ${worktreePath}`,
-    )
-  } catch (error) {
-    logForDebugging(`Error keeping worktree: ${error}`, {
-      level: 'error',
-    })
-  }
-}
-
+/** Compatibility adapter for callers that omit the composed hook runtime. */
 export async function cleanupWorktree(
   hookRuntime?: WorktreeHookRuntime,
   sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<void> {
-  const currentSession = sessionState.getCurrent()
-  if (!currentSession) {
-    return
-  }
-
-  try {
-    const { worktreePath, originalCwd, worktreeBranch, hookBased } =
-      currentSession
-
-    // Change back to original directory first
-    process.chdir(originalCwd)
-
-    if (hookBased) {
-      // Hook-based worktree: delegate cleanup to WorktreeRemove hook
-      const hookRan = await resolveWorktreeHookRuntime(
-        hookRuntime,
-      ).executeWorktreeRemoveHook(worktreePath)
-      if (hookRan) {
-        logForDebugging(`Removed hook-based worktree at: ${worktreePath}`)
-      } else {
-        logForDebugging(
-          `No WorktreeRemove hook configured, hook-based worktree left at: ${worktreePath}`,
-          { level: 'warn' },
-        )
-      }
-    } else {
-      // Git-based worktree: use git worktree remove.
-      // Explicit cwd: process.chdir above does NOT update getCwd() (the state
-      // CWD that execFileNoThrow defaults to). If the model cd'd to a non-repo
-      // dir, the bare execFileNoThrow variant would fail silently here.
-      const { code: removeCode, stderr: removeError } =
-        await execFileNoThrowWithCwd(
-          gitExe(),
-          ['worktree', 'remove', '--force', worktreePath],
-          { cwd: originalCwd },
-        )
-
-      if (removeCode !== 0) {
-        logForDebugging(`Failed to remove linked worktree: ${removeError}`, {
-          level: 'error',
-        })
-      } else {
-        logForDebugging(`Removed linked worktree at: ${worktreePath}`)
-      }
-    }
-
-    // Clear the session
-    sessionState.setCurrent(null)
-
-    // Update config
-    saveCurrentProjectConfig(current => ({
-      ...current,
-      activeWorktreeSession: undefined,
-    }))
-
-    // Delete the temporary worktree branch (git-based only)
-    if (!hookBased && worktreeBranch) {
-      // Wait a bit to ensure git has released all locks
-      await sleep(100)
-
-      const { code: deleteBranchCode, stderr: deleteBranchError } =
-        await execFileNoThrowWithCwd(
-          gitExe(),
-          ['branch', '-D', worktreeBranch],
-          { cwd: originalCwd },
-        )
-
-      if (deleteBranchCode !== 0) {
-        logForDebugging(
-          `Could not delete worktree branch: ${deleteBranchError}`,
-          { level: 'error' },
-        )
-      } else {
-        logForDebugging(`Deleted worktree branch: ${worktreeBranch}`)
-      }
-    }
-
-    logForDebugging('Linked worktree cleaned up completely')
-  } catch (error) {
-    logForDebugging(`Error cleaning up worktree: ${error}`, {
-      level: 'error',
-    })
-  }
+  await removeWorktreeSession(
+    path =>
+      resolveWorktreeHookRuntime(hookRuntime).executeWorktreeRemoveHook(path),
+    sessionState,
+  )
 }
 
 /**

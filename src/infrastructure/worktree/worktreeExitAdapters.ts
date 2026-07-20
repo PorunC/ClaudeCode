@@ -16,9 +16,9 @@ import { worktreeHookRuntime } from '../../utils/hooks.js'
 import { getPlansDirectory } from '../../utils/plans.js'
 import { saveWorktreeState } from '../../utils/sessionStorage.js'
 import {
-  cleanupWorktree,
   keepWorktree,
-} from '../../utils/worktree.js'
+  removeWorktreeSession,
+} from './worktreeSessionLifecycle.js'
 
 type WorktreeExitEventName =
   | 'tengu_worktree_kept'
@@ -55,7 +55,10 @@ const productionSystem: WorktreeExitSystem = {
   execute: (command, args) => execFileNoThrow(command, args),
   keepWorktree: () => keepWorktree(worktreeSessionState),
   removeWorktree: () =>
-    cleanupWorktree(worktreeHookRuntime, worktreeSessionState),
+    removeWorktreeSession(
+      path => worktreeHookRuntime.executeWorktreeRemoveHook(path),
+      worktreeSessionState,
+    ),
   terminateTmux: killTmuxSession,
   changeProcessCwd: cwd => process.chdir(cwd),
   setApplicationCwd: setCwd,

@@ -4,7 +4,6 @@
  * in Claude Code's lifecycle.
  */
 import { basename } from 'path'
-import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
 import type {
   InstructionsLoadReason,
   InstructionsMemoryType,
@@ -26,10 +25,8 @@ import {
 } from './sessionEnvironment.js'
 import { subprocessEnv } from './subprocessEnv.js'
 import { getPlatform } from './platform.js'
-import { findGitBashPath, windowsPathToPosixPath } from './windowsPaths.js'
-import { getCachedPowerShellPath } from './shell/powershellDetection.js'
+import { windowsPathToPosixPath } from './windowsPaths.js'
 import { DEFAULT_HOOK_SHELL } from './shell/shellProvider.js'
-import { buildPowerShellArgs } from './shell/powershellProvider.js'
 import {
   createProductionAgentHookExecutor,
   type AgentHookModuleLoader,
@@ -47,6 +44,7 @@ import {
 } from '../bootstrap/hookOutputParsing.js'
 import { processHookJSONOutput } from '../bootstrap/hookOutputProcessing.js'
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
+import { launchHookProcess } from '../bootstrap/hookProcess.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -510,51 +508,14 @@ async function execCommandHook(
     )
   }
 
-  // --
-  // Spawn. Two completely separate paths:
-  //
-  //   Bash: spawn(cmd, [], { shell: <gitBashPath | true> }) — the shell
-  //   option makes Node pass the whole string to the shell for parsing.
-  //
-  //   PowerShell: spawn(pwshPath, ['-NoProfile', '-NonInteractive',
-  //   '-Command', cmd]) — explicit argv, no shell option. -NoProfile
-  //   skips user profile scripts (faster, deterministic).
-  //   -NonInteractive fails fast instead of prompting.
-  //
-  // The Git Bash hard-exit in findGitBashPath() is still in place for
-  // bash hooks. PowerShell hooks never call it, so a Windows user with
-  // only pwsh and shell: 'powershell' on every hook could in theory run
-  // without Git Bash — but init.ts still calls setShellIfWindows() on
-  // startup, which will exit first. Relaxing that is phase 1 of the
-  // design's implementation order (separate PR).
-  let child: ChildProcessWithoutNullStreams
-  if (shellType === 'powershell') {
-    const pwshPath = await getCachedPowerShellPath()
-    if (!pwshPath) {
-      throw new Error(
-        `Hook "${hook.command}" has shell: 'powershell' but no PowerShell ` +
-          `executable (pwsh or powershell) was found on PATH. Install ` +
-          `PowerShell, or remove "shell": "powershell" to use bash.`,
-      )
-    }
-    child = spawn(pwshPath, buildPowerShellArgs(finalCommand), {
-      env: envVars,
-      cwd: safeCwd,
-      // Prevent visible console window on Windows (no-op on other platforms)
-      windowsHide: true,
-    }) as ChildProcessWithoutNullStreams
-  } else {
-    // On Windows, use Git Bash explicitly (cmd.exe can't run bash syntax).
-    // On other platforms, shell: true uses /bin/sh.
-    const shell = isWindows ? findGitBashPath() : true
-    child = spawn(finalCommand, [], {
-      env: envVars,
-      cwd: safeCwd,
-      shell,
-      // Prevent visible console window on Windows (no-op on other platforms)
-      windowsHide: true,
-    }) as ChildProcessWithoutNullStreams
-  }
+  const child = await launchHookProcess({
+    shellType,
+    originalCommand: hook.command,
+    command: finalCommand,
+    env: envVars,
+    cwd: safeCwd,
+    isWindows,
+  })
 
   // Hooks use pipe mode — stdout must be streamed into JS so we can parse
   // the first response line to detect async hooks ({"async": true}).

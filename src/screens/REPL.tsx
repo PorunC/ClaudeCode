@@ -157,6 +157,7 @@ import { queryCheckpoint, logQueryProfileReport } from '../utils/queryProfiler.j
 import type { Message as MessageType, UserMessage, ProgressMessage, HookResultMessage, PartialCompactDirection } from '../types/message.js';
 import { query } from '../query.js';
 import type { QueryDeps } from '../application/ports/queryDeps.js';
+import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestion.js';
 import { mergeClients, useMergedClients } from '../hooks/useMergedClients.js';
 import { getQuerySourceForREPL } from '../utils/promptCategory.js';
 import { useMergedTools } from '../hooks/useMergedTools.js';
@@ -619,6 +620,7 @@ export type Props = {
   thinkingConfig: ThinkingConfig;
   /** Bootstrap-owned lazy provider used by root and background queries. */
   loadQueryDeps: () => QueryDeps;
+  btwSideQuestionRuntime: BtwSideQuestionRuntime<ToolUseContext>;
 };
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
@@ -647,7 +649,8 @@ export function REPL({
   directConnectConfig,
   sshSession,
   thinkingConfig,
-  loadQueryDeps
+  loadQueryDeps,
+  btwSideQuestionRuntime
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -2491,7 +2494,8 @@ export function REPL({
         customSystemPrompt,
         appendSystemPrompt,
         refreshTools: computeTools,
-        queryDeps: getQueryDeps()
+        queryDeps: getQueryDeps(),
+        btwSideQuestionRuntime
       },
       getAppState: () => store.getState(),
       setAppState,
@@ -2588,7 +2592,7 @@ export function REPL({
       requestPrompt: feature('HOOK_PROMPTS') ? requestPrompt : undefined,
       contentReplacementState: contentReplacementStateRef.current
     };
-  }, [commands, combinedInitialTools, mainThreadAgentDefinition, debug, initialMcpClients, ideInstallationStatus, dynamicMcpConfig, theme, allowedAgentTypes, store, setAppState, reverify, addNotification, setMessages, onChangeDynamicMcpConfig, resume, requestPrompt, disabled, customSystemPrompt, appendSystemPrompt, setConversationId, getQueryDeps]);
+  }, [commands, combinedInitialTools, mainThreadAgentDefinition, debug, initialMcpClients, ideInstallationStatus, dynamicMcpConfig, theme, allowedAgentTypes, store, setAppState, reverify, addNotification, setMessages, onChangeDynamicMcpConfig, resume, requestPrompt, disabled, customSystemPrompt, appendSystemPrompt, setConversationId, getQueryDeps, btwSideQuestionRuntime]);
 
   // Session backgrounding (Ctrl+B to background/foreground)
   const handleBackgroundQuery = useCallback(() => {

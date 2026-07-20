@@ -1,5 +1,3 @@
-import type { Command } from '../../commands.js'
-
 const btw = {
   type: 'local-jsx',
   name: 'btw',
@@ -7,7 +5,7 @@ const btw = {
     'Ask a quick side question without interrupting the main conversation',
   immediate: true,
   argumentHint: '<question>',
-  load: () => import('./btw.js'),
-} satisfies Command
+  load: () => import('../../presentation/commands/btw.js'),
+} as const
 
 export default btw

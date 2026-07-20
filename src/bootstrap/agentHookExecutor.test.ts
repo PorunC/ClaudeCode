@@ -110,6 +110,16 @@ describe('agent hook executor composition', () => {
       executorImports.some(imported => imported.path === '../../query.js'),
     ).toBe(false)
     expect(
+      executorImports.some(imported => imported.path === '../../tools.js'),
+    ).toBe(false)
+    expect(
+      executorImports.some(
+        imported =>
+          imported.kind === 'import-statement' &&
+          imported.path === '../../constants/tools.js',
+      ),
+    ).toBe(true)
+    expect(
       compositionImports.some(
         imported =>
           imported.kind !== 'import-statement' &&

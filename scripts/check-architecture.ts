@@ -85,6 +85,7 @@ const SESSION_NAME_GENERATOR_FACADE =
 const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
 const EXIT_PLAN_PERMISSION_FACADE =
   'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
+const TOOL_REGISTRY_FACADE = 'src/tools.ts'
 
 export function isMcpConfigFacadeImportAllowed(importer: string): boolean {
   return importer.endsWith('.test.ts') || importer.endsWith('.test.tsx')
@@ -859,6 +860,12 @@ const SESSION_TITLE_FACADE_EXPORT_OWNERS = new Map([
 const EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS = new Map([
   ['buildPermissionUpdates', 'bootstrap/planPermissionUpdates.ts'],
 ])
+const TOOL_REGISTRY_FACADE_EXPORT_OWNERS = new Map([
+  ['ALL_AGENT_DISALLOWED_TOOLS', 'constants/tools.ts'],
+  ['ASYNC_AGENT_ALLOWED_TOOLS', 'constants/tools.ts'],
+  ['COORDINATOR_MODE_ALLOWED_TOOLS', 'constants/tools.ts'],
+  ['CUSTOM_AGENT_DISALLOWED_TOOLS', 'constants/tools.ts'],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -932,6 +939,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   ],
   [SESSION_TITLE_FACADE, SESSION_TITLE_FACADE_EXPORT_OWNERS],
   [EXIT_PLAN_PERMISSION_FACADE, EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS],
+  [TOOL_REGISTRY_FACADE, TOOL_REGISTRY_FACADE_EXPORT_OWNERS],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

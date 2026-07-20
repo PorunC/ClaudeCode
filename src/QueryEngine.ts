@@ -9,6 +9,7 @@ import {
 import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
 import { spawnTeammate } from './bootstrap/teammateSpawning.js'
 import { stopTask } from './bootstrap/taskStopping.js'
+import { userPromptSubmitHookRuntime } from './bootstrap/userPromptSubmitHooks.js'
 import type {
   PermissionMode,
   SDKCompactBoundaryMessage,
@@ -459,6 +460,7 @@ export class QueryEngine {
       uuid: options?.uuid,
       isMeta: options?.isMeta,
       querySource: 'sdk',
+      userPromptSubmitHookRuntime,
     })
 
     // Push new messages, including user input and any attachments

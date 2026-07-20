@@ -81,7 +81,8 @@ export { executeStopFailureHooks }
 import { createCollaborationLifecycleHookRuntime } from '../bootstrap/collaborationLifecycleHooks.js'
 import { createStopHookRuntime } from '../bootstrap/stopHooks.js'
 import { createToolLifecycleHookRuntime } from '../bootstrap/toolLifecycleHooks.js'
-import { createUserPromptSubmitHookRuntime } from '../bootstrap/userPromptSubmitHooks.js'
+import { executeUserPromptSubmitHooks } from '../bootstrap/userPromptSubmitHooks.js'
+export { executeUserPromptSubmitHooks }
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
 export type { HookResult } from '../application/ports/agentHook.js'
 export type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
@@ -131,6 +132,4 @@ export const {
   executeTaskCreatedHooks,
   executeTeammateIdleHooks,
 } = createCollaborationLifecycleHookRuntime(agentHookExecutor)
-export const executeUserPromptSubmitHooks =
-  createUserPromptSubmitHookRuntime(agentHookExecutor)
 export const executeStopHooks = createStopHookRuntime(agentHookExecutor)

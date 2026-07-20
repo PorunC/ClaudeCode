@@ -5,6 +5,8 @@ import type {
   ImageBlockParam,
 } from '@anthropic-ai/sdk/resources/messages.mjs'
 import { randomUUID } from 'crypto'
+import type { AggregatedHookResult } from '../../application/hooks/aggregateHookResults.js'
+import type { UserPromptSubmitHookRuntime } from '../../application/ports/userPromptSubmitHooks.js'
 import type { QuerySource } from 'src/constants/querySource.js'
 import { getContentText } from 'src/domain/conversation/messageText.js'
 import { logEvent } from 'src/services/analytics/index.js'
@@ -38,7 +40,6 @@ import { createAttachmentMessage } from '../../infrastructure/messages/createAtt
 import type { PastedContent } from '../config.js'
 import type { EffortValue } from '../effort.js'
 import { toArray } from '../generators.js'
-import { executeUserPromptSubmitHooks } from '../hooks.js'
 import { getUserPromptSubmitHookBlockingMessage } from '../../domain/hooks/blockingFeedback.js'
 import {
   createImageMetadataText,
@@ -58,6 +59,12 @@ import {
 } from '../ultraplan/keyword.js'
 import { processTextPrompt } from './processTextPrompt.js'
 export type ProcessUserInputContext = ToolUseContext & LocalJSXCommandContext
+
+type ProcessUserInputHookRuntime = UserPromptSubmitHookRuntime<
+  ToolUseContext,
+  NonNullable<ToolUseContext['requestPrompt']>,
+  AggregatedHookResult
+>
 
 export type ProcessUserInputBaseResult = {
   messages: (
@@ -98,6 +105,7 @@ export async function processUserInput({
   bridgeOrigin,
   isMeta,
   skipAttachments,
+  userPromptSubmitHookRuntime,
 }: {
   input: string | Array<ContentBlockParam>
   /**
@@ -135,6 +143,8 @@ export async function processUserInput({
    */
   isMeta?: boolean
   skipAttachments?: boolean
+  /** Explicit production runtime; omission is retained for compatibility. */
+  userPromptSubmitHookRuntime?: ProcessUserInputHookRuntime
 }): Promise<ProcessUserInputBaseResult> {
   const inputString = typeof input === 'string' ? input : null
   // Immediately show the user input prompt while we are still processing the input.
@@ -176,8 +186,12 @@ export async function processUserInput({
   // Execute UserPromptSubmit hooks and handle blocking
   queryCheckpoint('query_hooks_start')
   const inputMessage = getContentText(input) || ''
+  const hookRuntime =
+    userPromptSubmitHookRuntime ??
+    (await import('../../bootstrap/userPromptSubmitHooks.js'))
+      .userPromptSubmitHookRuntime
 
-  for await (const hookResult of executeUserPromptSubmitHooks(
+  for await (const hookResult of hookRuntime.executeUserPromptSubmitHooks(
     inputMessage,
     appState.toolPermissionContext.mode,
     context,

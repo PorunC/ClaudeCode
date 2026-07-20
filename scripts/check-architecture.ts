@@ -407,6 +407,10 @@ const HOOKS_FACADE_EXPORT_OWNERS = new Map([
     'bootstrap/instructionsLoadedHooks.ts',
   ],
   ['executeStatusLineCommand', 'bootstrap/hookHelperCommands.ts'],
+  [
+    'executeUserPromptSubmitHooks',
+    'bootstrap/userPromptSubmitHooks.ts',
+  ],
   ['hasBlockingResult', 'application/hooks/hasBlockingResult.ts'],
   ['hasInstructionsLoadedHook', 'bootstrap/instructionsLoadedHooks.ts'],
   ['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts'],

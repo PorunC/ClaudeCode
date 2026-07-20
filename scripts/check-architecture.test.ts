@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   classifyLocalImport,
   getCycleMetricRegressions,
+  getLayerPurityViolations,
   getUnexpectedUnresolvedImports,
   isMcpConfigFacadeImportAllowed,
 } from './check-architecture.js'
@@ -158,5 +159,64 @@ describe('known restoration import gaps', () => {
       'src/a.ts -> ./missing.js',
       'src/z.ts -> ./missing.js',
     ])
+  })
+})
+
+describe('layer purity policy', () => {
+  test('rejects runtime globals and side-effect imports in Application', () => {
+    expect(
+      getLayerPurityViolations(
+        'src/application/useCase.ts',
+        'export const value = process.env.USER_TYPE',
+        [],
+      ),
+    ).toEqual([
+      'src/application/useCase.ts uses a process, runtime, or network global',
+    ])
+    expect(
+      getLayerPurityViolations(
+        'src/application/useCase.ts',
+        '',
+        [{ path: 'fs/promises' }],
+      ),
+    ).toEqual([
+      'src/application/useCase.ts imports forbidden runtime module fs/promises',
+    ])
+  })
+
+  test('rejects concrete SDK imports only in Domain', () => {
+    expect(
+      getLayerPurityViolations(
+        'src/domain/rules.ts',
+        '',
+        [{ path: '@anthropic-ai/sdk/resources/messages.mjs' }],
+      ),
+    ).toEqual([
+      'src/domain/rules.ts imports concrete SDK @anthropic-ai/sdk/resources/messages.mjs',
+    ])
+    expect(
+      getLayerPurityViolations(
+        'src/presentation/view.tsx',
+        '',
+        [{ path: '@anthropic-ai/sdk/resources/messages.mjs' }],
+      ),
+    ).toEqual([])
+  })
+
+  test('does not inspect legacy or Infrastructure modules', () => {
+    expect(
+      getLayerPurityViolations(
+        'src/infrastructure/fsAdapter.ts',
+        'process.env.USER_TYPE',
+        [{ path: 'fs' }],
+      ),
+    ).toEqual([])
+    expect(
+      getLayerPurityViolations(
+        'src/application/useCase.test.ts',
+        'process.env.USER_TYPE',
+        [{ path: 'fs' }],
+      ),
+    ).toEqual([])
   })
 })

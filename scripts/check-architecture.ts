@@ -1116,6 +1116,38 @@ const ALLOWED_LAYER_IMPORTS: Record<string, ReadonlySet<string>> = {
   ]),
 }
 
+const SIDE_EFFECT_FREE_LAYERS = new Set([
+  'presentation',
+  'application',
+  'domain',
+  'shared',
+])
+const FORBIDDEN_RUNTIME_MODULES = new Set([
+  'fs',
+  'fs/promises',
+  'node:fs',
+  'node:fs/promises',
+  'child_process',
+  'node:child_process',
+  'net',
+  'node:net',
+  'http',
+  'node:http',
+  'https',
+  'node:https',
+  'dns',
+  'node:dns',
+  'tls',
+  'node:tls',
+  'worker_threads',
+  'node:worker_threads',
+])
+const DOMAIN_SDK_PREFIXES = [
+  '@anthropic-ai/',
+  '@aws-sdk/',
+  '@modelcontextprotocol/',
+]
+
 function loaderFor(path: string): 'ts' | 'tsx' | 'js' | 'jsx' {
   if (path.endsWith('.tsx')) return 'tsx'
   if (path.endsWith('.jsx')) return 'jsx'
@@ -1191,6 +1223,50 @@ export function classifyLocalImport(
 function layerFor(path: string): string | null {
   const first = path.split('/')[1]
   return first && LAYER_NAMES.has(first) ? first : null
+}
+
+export function getLayerPurityViolations(
+  importer: string,
+  source: string,
+  imports: ReadonlyArray<{ path: string }>,
+): string[] {
+  const layer = layerFor(importer)
+  if (
+    !layer ||
+    !SIDE_EFFECT_FREE_LAYERS.has(layer) ||
+    importer.includes('.test.')
+  ) {
+    return []
+  }
+
+  const violations: string[] = []
+  if (
+    /\bprocess\.(?:env|cwd|exit(?:Code)?|kill)\b/u.test(source) ||
+    /\bBun\./u.test(source) ||
+    /\bDeno\./u.test(source) ||
+    /(?:globalThis\.)?fetch\s*\(/u.test(source)
+  ) {
+    violations.push(`${importer} uses a process, runtime, or network global`)
+  }
+
+  for (const imported of imports) {
+    if (
+      FORBIDDEN_RUNTIME_MODULES.has(imported.path) ||
+      imported.path.startsWith('bun:')
+    ) {
+      violations.push(
+        `${importer} imports forbidden runtime module ${imported.path}`,
+      )
+    }
+    if (
+      layer === 'domain' &&
+      DOMAIN_SDK_PREFIXES.some(prefix => imported.path.startsWith(prefix))
+    ) {
+      violations.push(`${importer} imports concrete SDK ${imported.path}`)
+    }
+  }
+
+  return [...new Set(violations)].sort()
 }
 
 function findNamedImports(
@@ -1273,6 +1349,7 @@ function stronglyConnectedComponents(
 async function buildGraph(): Promise<{
   stats: GraphStats
   layerViolations: string[]
+  layerPurityViolations: string[]
   compatibilityFacadeImports: string[]
   unresolvedLocalImports: string[]
 }> {
@@ -1287,6 +1364,7 @@ async function buildGraph(): Promise<{
     sourceFiles.map(file => [file, new Set<string>()]),
   )
   const layerViolations: string[] = []
+  const layerPurityViolations: string[] = []
   const compatibilityFacadeImports: string[] = []
   const unresolvedLocalImportEdges = new Set<string>()
   let nonSourceLocalImports = 0
@@ -1324,6 +1402,9 @@ async function buildGraph(): Promise<{
     const imports = new Bun.Transpiler({ loader: loaderFor(importer) }).scanImports(
       source,
     ) as Array<{ kind: ImportKind; path: string }>
+    layerPurityViolations.push(
+      ...getLayerPurityViolations(importer, source, imports),
+    )
 
     for (const imported of imports) {
       const resolution = classifyLocalImport(
@@ -1396,6 +1477,7 @@ async function buildGraph(): Promise<{
       unresolvedLocalImports,
     },
     layerViolations,
+    layerPurityViolations,
     compatibilityFacadeImports,
     unresolvedLocalImports: [...unresolvedLocalImportEdges].sort(),
   }
@@ -1463,6 +1545,7 @@ async function main(): Promise<void> {
   const {
     stats,
     layerViolations,
+    layerPurityViolations,
     compatibilityFacadeImports,
     unresolvedLocalImports,
   } = await buildGraph()
@@ -1476,6 +1559,12 @@ async function main(): Promise<void> {
   if (unexpectedUnresolvedImports.length > 0) {
     throw new Error(
       `unregistered unresolved local imports:\n- ${unexpectedUnresolvedImports.join('\n- ')}`,
+    )
+  }
+
+  if (layerPurityViolations.length > 0) {
+    throw new Error(
+      `layer purity violations:\n- ${layerPurityViolations.join('\n- ')}`,
     )
   }
 

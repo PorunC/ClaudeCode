@@ -183,7 +183,7 @@ import { type IDESelection, useIdeSelection } from '../hooks/useIdeSelection.js'
 import { getTools, assembleToolPool } from '../tools.js';
 import type { AgentDefinition } from '../tools/AgentTool/loadAgentsDir.js';
 import { resolveAgentTools } from '../tools/AgentTool/agentToolUtils.js';
-import { resumeAgentBackground } from '../tools/AgentTool/resumeAgent.js';
+import { resumeAgentBackground } from '../tools/AgentTool/resumeAgentCore.js';
 import { useMainLoopModel } from '../hooks/useMainLoopModel.js';
 import { useAppState, useSetAppState, useAppStateStore } from '../state/appStateHooks.js';
 import type { ContentBlockParam, ImageBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs';
@@ -3634,7 +3634,7 @@ export function REPL({
           prompt: input,
           toolUseContext: getToolUseContext(messagesRef.current, [], new AbortController(), mainLoopModel),
           canUseTool
-        }).catch(err => {
+        }, { assembleToolPool }).catch(err => {
           logForDebugging(`resumeAgentBackground failed: ${errorMessage(err)}`);
           addNotification({
             key: `resume-agent-failed-${task.id}`,

@@ -85,9 +85,24 @@ function getConfiguredAgentTeamTools(): readonly [Tool, Tool] {
   return provideAgentTeamTools()
 }
 
-const getSendMessageTool = () =>
-  require('./tools/SendMessageTool/SendMessageTool.js')
-    .SendMessageTool as typeof import('./tools/SendMessageTool/SendMessageTool.js').SendMessageTool
+let sendMessageTool: Tool | undefined
+
+/** Return the registry-owned SendMessage singleton with resume dependencies bound. */
+export function getComposedSendMessageTool(): Tool {
+  if (!sendMessageTool) {
+    const { createSendMessageTool } =
+      require('./tools/SendMessageTool/SendMessageToolCore.js') as typeof import('./tools/SendMessageTool/SendMessageToolCore.js')
+    const { resumeAgentBackground } =
+      require('./tools/AgentTool/resumeAgentCore.js') as typeof import('./tools/AgentTool/resumeAgentCore.js')
+    sendMessageTool = createSendMessageTool({
+      resumeAgentBackground: params =>
+        resumeAgentBackground(params, { assembleToolPool }),
+    })
+  }
+  return sendMessageTool
+}
+
+const getSendMessageTool = getComposedSendMessageTool
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { AskUserQuestionTool } from './tools/AskUserQuestionTool/AskUserQuestionTool.js'
 import { LSPTool } from './tools/LSPTool/LSPTool.js'

@@ -27,7 +27,10 @@ test('preserves the historical facade and routes consumers to Domain', async () 
     'utf8',
   )
   const sendMessageSource = readFileSync(
-    new URL('../../tools/SendMessageTool/SendMessageTool.ts', import.meta.url),
+    new URL(
+      '../../tools/SendMessageTool/SendMessageToolCore.ts',
+      import.meta.url,
+    ),
     'utf8',
   )
 

@@ -89,6 +89,9 @@ const SESSION_TITLE_FACADE = 'src/utils/sessionTitle.ts'
 const EXIT_PLAN_PERMISSION_FACADE =
   'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
 const TOOL_REGISTRY_FACADE = 'src/tools.ts'
+const SEND_MESSAGE_TOOL_FACADE =
+  'src/tools/SendMessageTool/SendMessageTool.ts'
+const RESUME_AGENT_FACADE = 'src/tools/AgentTool/resumeAgent.ts'
 const COMMANDS_FACADE = 'src/commands.ts'
 const QUERY_RUNTIME_FACADE = 'src/queryRuntime.ts'
 const COMPACT_FACADE = 'src/services/compact/compact.ts'
@@ -886,6 +889,23 @@ const TOOL_REGISTRY_FACADE_EXPORT_OWNERS = new Map([
   ['COORDINATOR_MODE_ALLOWED_TOOLS', 'constants/tools.ts'],
   ['CUSTOM_AGENT_DISALLOWED_TOOLS', 'constants/tools.ts'],
 ])
+const SEND_MESSAGE_TOOL_FACADE_EXPORT_OWNERS = new Map([
+  ['BroadcastOutput', 'SendMessageToolCore.ts'],
+  ['Input', 'SendMessageToolCore.ts'],
+  ['MessageOutput', 'SendMessageToolCore.ts'],
+  ['MessageRouting', 'SendMessageToolCore.ts'],
+  ['RequestOutput', 'SendMessageToolCore.ts'],
+  ['ResponseOutput', 'SendMessageToolCore.ts'],
+  ['SendMessageTool', 'tools.ts'],
+  ['SendMessageToolOutput', 'SendMessageToolCore.ts'],
+  ['SendMessageToolRuntime', 'SendMessageToolCore.ts'],
+])
+const RESUME_AGENT_FACADE_EXPORT_OWNERS = new Map([
+  ['resumeAgentBackground', 'resumeAgentCore.ts'],
+  ['ResumeAgentParams', 'resumeAgentCore.ts'],
+  ['ResumeAgentResult', 'resumeAgentCore.ts'],
+  ['ResumeAgentRuntime', 'resumeAgentCore.ts'],
+])
 const COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   [
     'clearCommandMemoizationCaches',
@@ -1022,6 +1042,11 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [SESSION_TITLE_FACADE, SESSION_TITLE_FACADE_EXPORT_OWNERS],
   [EXIT_PLAN_PERMISSION_FACADE, EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS],
   [TOOL_REGISTRY_FACADE, TOOL_REGISTRY_FACADE_EXPORT_OWNERS],
+  [
+    SEND_MESSAGE_TOOL_FACADE,
+    SEND_MESSAGE_TOOL_FACADE_EXPORT_OWNERS,
+  ],
+  [RESUME_AGENT_FACADE, RESUME_AGENT_FACADE_EXPORT_OWNERS],
   [COMMANDS_FACADE, COMMANDS_FACADE_EXPORT_OWNERS],
   [QUERY_RUNTIME_FACADE, QUERY_RUNTIME_FACADE_EXPORT_OWNERS],
   [COMPACT_FACADE, COMPACT_FACADE_EXPORT_OWNERS],

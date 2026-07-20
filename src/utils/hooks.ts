@@ -85,6 +85,7 @@ import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
 export { executeStopFailureHooks }
 import { createCollaborationLifecycleHookRuntime } from '../bootstrap/collaborationLifecycleHooks.js'
 import { createToolLifecycleHookRuntime } from '../bootstrap/toolLifecycleHooks.js'
+import { createUserPromptSubmitHookRuntime } from '../bootstrap/userPromptSubmitHooks.js'
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
 export type { HookResult } from '../application/ports/agentHook.js'
@@ -114,7 +115,6 @@ import type {
   HookInput,
   StopHookInput,
   SubagentStopHookInput,
-  UserPromptSubmitHookInput,
 } from 'src/entrypoints/agentSdkTypes.js'
 import { logForDebugging } from './debug.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
@@ -150,6 +150,8 @@ export const {
   executeTaskCreatedHooks,
   executeTeammateIdleHooks,
 } = createCollaborationLifecycleHookRuntime(agentHookExecutor)
+export const executeUserPromptSubmitHooks =
+  createUserPromptSubmitHookRuntime(agentHookExecutor)
 
 /**
  * Lightweight existence check for hooks on a given event. Mirrors the sources
@@ -287,44 +289,6 @@ export async function* executeStopHooks(
     timeoutMs,
     toolUseContext,
     messages,
-    requestPrompt,
-  })
-}
-
-/**
- * Execute start hooks if configured
- * @param prompt The user prompt that will be passed to the tool
- * @param permissionMode Permission mode from toolPermissionContext
- * @param toolUseContext ToolUseContext for prompt-based hooks
- * @returns Async generator that yields progress messages and hook results
- */
-export async function* executeUserPromptSubmitHooks(
-  prompt: string,
-  permissionMode: string,
-  toolUseContext: ToolUseContext,
-  requestPrompt?: (
-    sourceName: string,
-    toolInputSummary?: string | null,
-  ) => (request: PromptRequest) => Promise<PromptResponse>,
-): AsyncGenerator<AggregatedHookResult> {
-  const appState = toolUseContext.getAppState()
-  const sessionId = toolUseContext.agentId ?? getSessionId()
-  if (!hasHookForEvent('UserPromptSubmit', appState, sessionId)) {
-    return
-  }
-
-  const hookInput: UserPromptSubmitHookInput = {
-    ...createBaseHookInput(permissionMode),
-    hook_event_name: 'UserPromptSubmit',
-    prompt,
-  }
-
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    signal: toolUseContext.abortController.signal,
-    timeoutMs: TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-    toolUseContext,
     requestPrompt,
   })
 }

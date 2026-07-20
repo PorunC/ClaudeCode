@@ -104,17 +104,6 @@ type ToolSearchTokenCounter = ToolDefinitionTokenCounter<
   AgentDefinition
 >
 
-type ToolDefinitionTokenModule = {
-  countToolDefinitionTokens: ToolSearchTokenCounter
-}
-
-function loadToolDefinitionTokenCounter(): ToolSearchTokenCounter {
-  // Compatibility path for callers that have not migrated to explicit composition.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return (require('./api.js') as ToolDefinitionTokenModule)
-    .countToolDefinitionTokens
-}
-
 /**
  * Get the token threshold for auto-enabling tool search for a given model.
  */
@@ -398,6 +387,7 @@ async function calculateDeferredToolDescriptionChars(
  * @param getToolPermissionContext Function to get tool permission context
  * @param agents Array of agent definitions
  * @param source Optional identifier for the caller (for debugging)
+ * @param countToolTokens Token-count implementation supplied by composition
  * @returns true if tool search should be enabled for this request
  */
 export async function isToolSearchEnabled(
@@ -405,8 +395,8 @@ export async function isToolSearchEnabled(
   tools: Tools,
   getToolPermissionContext: () => Promise<ToolPermissionContext>,
   agents: AgentDefinition[],
-  source?: string,
-  countToolTokens?: ToolSearchTokenCounter,
+  source: string | undefined,
+  countToolTokens: ToolSearchTokenCounter,
 ): Promise<boolean> {
   const mcpToolCount = count(tools, t => t.isMcp)
 
@@ -466,7 +456,7 @@ export async function isToolSearchEnabled(
         getToolPermissionContext,
         agents,
         model,
-        countToolTokens ?? loadToolDefinitionTokenCounter(),
+        countToolTokens,
       )
 
       if (enabled) {

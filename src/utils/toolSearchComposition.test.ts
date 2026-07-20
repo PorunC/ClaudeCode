@@ -111,7 +111,7 @@ describe('tool search token-count composition', () => {
     },
   )
 
-  test('keeps legacy loading dynamic and composes repository callers explicitly', () => {
+  test('requires repository callers to compose token counting explicitly', () => {
     const toolSearchSource = readFileSync(
       new URL('./toolSearch.ts', import.meta.url),
       'utf8',
@@ -129,9 +129,9 @@ describe('tool search token-count composition', () => {
     expect(
       imports.some(
         imported =>
-          imported.kind === 'require-call' && imported.path === './api.js',
+          imported.kind !== 'import-statement' && imported.path === './api.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const boundaries = [
       ['../services/api/claude.ts', "'query'"],

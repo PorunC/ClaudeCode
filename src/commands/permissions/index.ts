@@ -2,11 +2,7 @@ import type { Command, LocalJSXCommandModule } from '../../types/command.js'
 
 export type PermissionsCommandLoader = () => Promise<LocalJSXCommandModule>
 
-const compatibilityPermissionsCommandLoader: PermissionsCommandLoader = () =>
-  import('./permissions.js')
-
-let loadPermissionsCommand: PermissionsCommandLoader =
-  compatibilityPermissionsCommandLoader
+let loadPermissionsCommand: PermissionsCommandLoader | undefined
 
 /** Compose the lazy permissions UI without coupling the registry to it. */
 export function configurePermissionsCommandLoader(
@@ -15,12 +11,21 @@ export function configurePermissionsCommandLoader(
   loadPermissionsCommand = loader
 }
 
+async function loadConfiguredPermissionsCommand(): Promise<
+  LocalJSXCommandModule
+> {
+  if (!loadPermissionsCommand) {
+    throw new Error('Permissions command runtime was not configured')
+  }
+  return loadPermissionsCommand()
+}
+
 const permissions = {
   type: 'local-jsx',
   name: 'permissions',
   aliases: ['allowed-tools'],
   description: 'Manage allow & deny tool permission rules',
-  load: () => loadPermissionsCommand(),
+  load: loadConfiguredPermissionsCommand,
 } satisfies Command
 
 export default permissions

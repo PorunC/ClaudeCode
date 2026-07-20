@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import permissionsCommand from './index.js'
 
 describe('permissions command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(permissionsCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(permissionsCommand.load()).rejects.toThrow(
+      'Permissions command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -24,7 +24,7 @@ describe('permissions command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './permissions.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

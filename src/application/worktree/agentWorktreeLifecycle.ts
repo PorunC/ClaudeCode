@@ -53,6 +53,11 @@ export type RemoveAgentWorktreeInput = {
   hookBased?: boolean
 }
 
+export type AgentWorktreeLifecycle = {
+  create(slug: string): Promise<AgentWorktree>
+  remove(input: RemoveAgentWorktreeInput): Promise<boolean>
+}
+
 /** Create or resume an isolated worktree without mutating session state. */
 export async function createAgentWorktree(
   dependencies: AgentWorktreeLifecycleDependencies,
@@ -141,4 +146,13 @@ export async function removeAgentWorktree(
     )
   }
   return true
+}
+
+export function createAgentWorktreeLifecycle(
+  dependencies: AgentWorktreeLifecycleDependencies,
+): AgentWorktreeLifecycle {
+  return {
+    create: slug => createAgentWorktree(dependencies, slug),
+    remove: input => removeAgentWorktree(dependencies, input),
+  }
 }

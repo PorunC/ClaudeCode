@@ -10,6 +10,7 @@ import {
 import type { Message as MessageType, NormalizedUserMessage } from 'src/types/message.js';
 import { getQuerySourceForAgent } from 'src/utils/promptCategory.js';
 import { z } from 'zod/v4';
+import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js';
 import { clearInvokedSkillsForAgent, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
 import { enhanceSystemPromptWithEnvDetails, getSystemPrompt } from '../../constants/prompts.js';
 import { extractTextContent } from '../../domain/conversation/messageText.js';
@@ -48,7 +49,7 @@ import { isInProcessTeammate } from '../../utils/teammateContext.js';
 import { teleportToRemote } from '../../utils/teleport.js';
 import { getAssistantMessageContentLength } from '../../bootstrap/conversationTokens.js';
 import { createAgentId } from '../../utils/uuid.js';
-import { createAgentWorktree, hasWorktreeChanges, removeAgentWorktree } from '../../utils/worktree.js';
+import { hasWorktreeChanges } from '../../utils/worktree.js';
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
 import { BackgroundHint } from '../BashTool/UI.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
@@ -68,6 +69,8 @@ import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } 
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
 import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js';
+
+const agentWorktreeLifecycle = composeAgentWorktreeLifecycle(worktreeHookRuntime);
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const proactiveModule = feature('PROACTIVE') || feature('KAIROS') ? require('../../proactive/index.js') as typeof import('../../proactive/index.js') : null;
@@ -606,7 +609,7 @@ export function createAgentTool(
     } | null = null;
     if (effectiveIsolation === 'worktree') {
       const slug = `agent-${earlyAgentId.slice(0, 8)}`;
-      worktreeInfo = await createAgentWorktree(slug, worktreeHookRuntime);
+      worktreeInfo = await agentWorktreeLifecycle.create(slug);
     }
 
     // Fork + worktree: inject a notice telling the child to translate paths
@@ -683,13 +686,11 @@ export function createAgentTool(
       if (headCommit) {
         const changed = await hasWorktreeChanges(worktreePath, headCommit);
         if (!changed) {
-          await removeAgentWorktree(
+          await agentWorktreeLifecycle.remove({
             worktreePath,
             worktreeBranch,
             gitRoot,
-            undefined,
-            worktreeHookRuntime,
-          );
+          });
           // Clear worktreePath from metadata so resume doesn't try to use
           // a deleted directory. Fire-and-forget to match runAgent's
           // writeAgentMetadata handling.

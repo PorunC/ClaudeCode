@@ -2,6 +2,7 @@ import { feature } from 'bun:bundle'
 import { randomUUID } from 'crypto'
 import { hostname, tmpdir } from 'os'
 import { basename, join, resolve } from 'path'
+import { composeAgentWorktreeLifecycle } from '../bootstrap/agentWorktree.js'
 import { getRemoteSessionUrl } from '../constants/product.js'
 import { shutdownDatadog } from '../services/analytics/datadog.js'
 import { shutdown1PEventLogging } from '../services/analytics/firstPartyEventLogger.js'
@@ -20,7 +21,6 @@ import { truncateToWidth } from '../utils/format.js'
 import { worktreeHookRuntime } from '../utils/hooks.js'
 import { logError } from '../utils/log.js'
 import { sleep } from '../utils/sleep.js'
-import { createAgentWorktree, removeAgentWorktree } from '../utils/worktree.js'
 import {
   BridgeFatalError,
   createBridgeApiClient,
@@ -56,6 +56,10 @@ import {
   registerWorker,
   sameSessionId,
 } from './workSecret.js'
+
+const agentWorktreeLifecycle = composeAgentWorktreeLifecycle(
+  worktreeHookRuntime,
+)
 
 export type BackoffConfig = {
   connInitialMs: number
@@ -538,13 +542,7 @@ export async function runBridgeLoop(
       if (wt) {
         sessionWorktrees.delete(sessionId)
         trackCleanup(
-          removeAgentWorktree(
-            wt.worktreePath,
-            wt.worktreeBranch,
-            wt.gitRoot,
-            wt.hookBased,
-            worktreeHookRuntime,
-          ).catch((err: unknown) =>
+          agentWorktreeLifecycle.remove(wt).catch((err: unknown) =>
             logger.logVerbose(
               `Failed to remove worktree ${wt.worktreePath}: ${errorMessage(err)}`,
             ),
@@ -969,7 +967,7 @@ export async function runBridgeLoop(
           // invoked `rc` from — matching the old single-session UX.
           // In same-dir and single-session modes, all sessions share config.dir.
           // Capture spawnMode before the await below — the `w` key handler
-          // mutates config.spawnMode directly, and createAgentWorktree can
+          // mutates config.spawnMode directly, and worktree creation can
           // take 1-2s, so reading config.spawnMode after the await can
           // produce contradictory analytics (spawn_mode:'same-dir', in_worktree:true).
           const spawnModeAtDecision = config.spawnMode
@@ -982,9 +980,8 @@ export async function runBridgeLoop(
           ) {
             const wtStart = Date.now()
             try {
-              const wt = await createAgentWorktree(
+              const wt = await agentWorktreeLifecycle.create(
                 `bridge-${safeFilenameId(sessionId)}`,
-                worktreeHookRuntime,
               )
               worktreeCreateMs = Date.now() - wtStart
               sessionWorktrees.set(sessionId, {
@@ -1071,13 +1068,7 @@ export async function runBridgeLoop(
             if (wt) {
               sessionWorktrees.delete(sessionId)
               trackCleanup(
-                removeAgentWorktree(
-                  wt.worktreePath,
-                  wt.worktreeBranch,
-                  wt.gitRoot,
-                  wt.hookBased,
-                  worktreeHookRuntime,
-                ).catch((err: unknown) =>
+                agentWorktreeLifecycle.remove(wt).catch((err: unknown) =>
                   logger.logVerbose(
                     `Failed to remove worktree ${wt.worktreePath}: ${errorMessage(err)}`,
                   ),
@@ -1485,13 +1476,7 @@ export async function runBridgeLoop(
       )
       await Promise.allSettled(
         remainingWorktrees.map(wt =>
-          removeAgentWorktree(
-            wt.worktreePath,
-            wt.worktreeBranch,
-            wt.gitRoot,
-            wt.hookBased,
-            worktreeHookRuntime,
-          ),
+          agentWorktreeLifecycle.remove(wt),
         ),
       )
     }

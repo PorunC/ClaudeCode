@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   createAgentWorktree,
+  createAgentWorktreeLifecycle,
   removeAgentWorktree,
   type AgentWorktreeLifecycleDependencies,
   type GitAgentWorktree,
@@ -55,6 +56,36 @@ function createDependencies(
 }
 
 describe('agent worktree lifecycle application flow', () => {
+  test('binds creation and removal to one explicit dependency set', async () => {
+    const events: unknown[] = []
+    const lifecycle = createAgentWorktreeLifecycle(
+      createDependencies(events, {
+        hasCreateHook: () => true,
+      }),
+    )
+
+    await lifecycle.create('agent-a0123def')
+    await lifecycle.remove({
+      worktreePath: '/hook/agent-a0123def',
+      hookBased: true,
+    })
+
+    expect(events).toEqual([
+      ['hook-create', 'agent-a0123def'],
+      [
+        'report',
+        'Created hook-based agent worktree at: /hook/agent-a0123def',
+        undefined,
+      ],
+      ['hook-remove', '/hook/agent-a0123def'],
+      [
+        'report',
+        'Removed hook-based agent worktree at: /hook/agent-a0123def',
+        undefined,
+      ],
+    ])
+  })
+
   test('validates the slug before discovering a hook backend', async () => {
     const events: unknown[] = []
 

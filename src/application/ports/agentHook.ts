@@ -1,6 +1,6 @@
-import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
 import type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
 export type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
+import type { ElicitationHookResponse } from '../../domain/hooks/hookOutputInterpretation.js'
 import type { HookEvent } from '../../entrypoints/agentSdkTypes.js'
 import type { HookCommand, AgentHook } from '../../schemas/hooks.js'
 import type {
@@ -43,9 +43,9 @@ export interface HookResult {
   updatedInput?: Record<string, unknown>
   updatedMCPToolOutput?: unknown
   permissionRequestResult?: PermissionRequestResult
-  elicitationResponse?: ElicitResult
+  elicitationResponse?: ElicitationHookResponse
   watchPaths?: string[]
-  elicitationResultResponse?: ElicitResult
+  elicitationResultResponse?: ElicitationHookResponse
   retry?: boolean
   hook: HookCommand | HookCallback | AgentHookFunction
 }

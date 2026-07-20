@@ -184,7 +184,7 @@ describe('layer purity policy', () => {
     ])
   })
 
-  test('rejects concrete SDK imports only in Domain', () => {
+  test('rejects concrete SDK imports in Application and Domain', () => {
     expect(
       getLayerPurityViolations(
         'src/domain/rules.ts',
@@ -193,6 +193,15 @@ describe('layer purity policy', () => {
       ),
     ).toEqual([
       'src/domain/rules.ts imports concrete SDK @anthropic-ai/sdk/resources/messages.mjs',
+    ])
+    expect(
+      getLayerPurityViolations(
+        'src/application/ports/client.ts',
+        '',
+        [{ path: '@modelcontextprotocol/sdk/types.js' }],
+      ),
+    ).toEqual([
+      'src/application/ports/client.ts imports concrete SDK @modelcontextprotocol/sdk/types.js',
     ])
     expect(
       getLayerPurityViolations(

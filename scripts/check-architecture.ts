@@ -1259,7 +1259,7 @@ export function getLayerPurityViolations(
       )
     }
     if (
-      layer === 'domain' &&
+      (layer === 'application' || layer === 'domain') &&
       DOMAIN_SDK_PREFIXES.some(prefix => imported.path.startsWith(prefix))
     ) {
       violations.push(`${importer} imports concrete SDK ${imported.path}`)

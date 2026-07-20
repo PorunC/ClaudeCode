@@ -44,14 +44,13 @@ export type InterpretedHookOutput = {
   updatedMCPToolOutput?: unknown
   retry?: boolean
   permissionRequestResult?: HookPermissionRequestDecision
-  elicitationResponse?: {
-    action: 'accept' | 'decline' | 'cancel'
-    content?: unknown
-  }
-  elicitationResultResponse?: {
-    action: 'accept' | 'decline' | 'cancel'
-    content?: unknown
-  }
+  elicitationResponse?: ElicitationHookResponse
+  elicitationResultResponse?: ElicitationHookResponse
+}
+
+export type ElicitationHookResponse = {
+  action: 'accept' | 'decline' | 'cancel'
+  content?: unknown
 }
 
 export type HookOutputInterpretation =

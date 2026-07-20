@@ -40,4 +40,25 @@ describe('exit command composition', () => {
       "configureExitCommandLoader(() => import('./commands/exit/exit.js'))",
     )
   })
+
+  test('keeps exit completion orchestration out of the worktree UI', () => {
+    const exitSource = readFileSync(
+      new URL('./exit.tsx', import.meta.url),
+      'utf8',
+    )
+    expect(exitSource).toContain(
+      "from '../../application/session/exitSession.js'",
+    )
+
+    const flowSource = readFileSync(
+      new URL('../../components/ExitFlow.tsx', import.meta.url),
+      'utf8',
+    )
+    const flowImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(flowSource)
+      .map(imported => imported.path)
+
+    expect(flowImports).not.toContain('lodash-es/sample.js')
+    expect(flowImports).not.toContain('../utils/gracefulShutdown.js')
+  })
 })

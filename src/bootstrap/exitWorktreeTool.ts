@@ -2,6 +2,10 @@ import {
   createMidSessionWorktreeExitUseCase,
   type MidSessionWorktreeExitDependencies,
 } from '../application/worktree/exitMidSessionWorktree.js'
+import {
+  getCurrentWorktreeSession,
+  worktreeSessionState,
+} from '../application/worktree/worktreeSessionState.js'
 import { clearSystemPromptSections } from '../constants/systemPromptSections.js'
 import { killTmuxSession } from '../infrastructure/session/tmuxClient.js'
 import { createMidSessionWorktreeExitInfrastructure } from '../infrastructure/worktree/midSessionWorktreeExitAdapters.js'
@@ -16,7 +20,6 @@ import { getPlansDirectory } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
 import {
   cleanupWorktree,
-  getCurrentWorktreeSession,
   keepWorktree,
 } from '../utils/worktree.js'
 import {
@@ -39,8 +42,9 @@ const midSessionWorktreeExitInfrastructure =
   createMidSessionWorktreeExitInfrastructure({
     getCurrentSession: getCurrentWorktreeSession,
     execute: (command, args) => execFileNoThrow(command, args),
-    keepWorktree,
-    removeWorktree: () => cleanupWorktree(worktreeHookRuntime),
+    keepWorktree: () => keepWorktree(worktreeSessionState),
+    removeWorktree: () =>
+      cleanupWorktree(worktreeHookRuntime, worktreeSessionState),
     terminateTmux: killTmuxSession,
     setCwd,
     refreshHooksConfig: updateHooksConfigSnapshot,

@@ -2,6 +2,10 @@ import type {
   WorktreeExitDependencies,
   WorktreeExitSession,
 } from '../../application/worktree/exitWorktree.js'
+import {
+  getCurrentWorktreeSession,
+  worktreeSessionState,
+} from '../../application/worktree/worktreeSessionState.js'
 import type { WorktreeChangeSummary } from '../../domain/worktree/worktreeExitPolicy.js'
 import { killTmuxSession } from '../session/tmuxClient.js'
 import { logEvent } from '../../services/analytics/index.js'
@@ -13,7 +17,6 @@ import { getPlansDirectory } from '../../utils/plans.js'
 import { saveWorktreeState } from '../../utils/sessionStorage.js'
 import {
   cleanupWorktree,
-  getCurrentWorktreeSession,
   keepWorktree,
 } from '../../utils/worktree.js'
 
@@ -50,8 +53,9 @@ export type WorktreeExitSystem = {
 const productionSystem: WorktreeExitSystem = {
   getCurrentSession: getCurrentWorktreeSession,
   execute: (command, args) => execFileNoThrow(command, args),
-  keepWorktree,
-  removeWorktree: () => cleanupWorktree(worktreeHookRuntime),
+  keepWorktree: () => keepWorktree(worktreeSessionState),
+  removeWorktree: () =>
+    cleanupWorktree(worktreeHookRuntime, worktreeSessionState),
   terminateTmux: killTmuxSession,
   changeProcessCwd: cwd => process.chdir(cwd),
   setApplicationCwd: setCwd,

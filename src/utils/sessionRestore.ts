@@ -9,6 +9,10 @@ import {
   setOriginalCwd,
   switchSession,
 } from '../bootstrap/state.js'
+import {
+  getCurrentWorktreeSession,
+  restoreWorktreeSession,
+} from '../application/worktree/worktreeSessionState.js'
 import { clearSystemPromptSections } from '../constants/systemPromptSections.js'
 import { restoreCostStateForSession } from '../cost-tracker.js'
 import type { AppState } from '../state/AppStateStore.js'
@@ -55,10 +59,6 @@ import { isTodoV2Enabled } from './tasks.js'
 import type { TodoList } from './todo/types.js'
 import { TodoListSchema } from './todo/types.js'
 import type { ContentReplacementRecord } from './toolResultStorage.js'
-import {
-  getCurrentWorktreeSession,
-  restoreWorktreeSession,
-} from './worktree.js'
 
 type ResumeResult = {
   messages?: Message[]

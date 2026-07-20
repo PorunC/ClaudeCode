@@ -2,14 +2,16 @@ import {
   shouldAutoRemoveWorktree,
   type WorktreeChangeSummary,
 } from '../../domain/worktree/worktreeExitPolicy.js'
+import type { WorktreeSession } from '../../domain/worktree/worktreeSession.js'
 
-export type WorktreeExitSession = {
-  originalCwd: string
-  worktreePath: string
-  worktreeBranch?: string
-  originalHeadCommit?: string
-  tmuxSessionName?: string
-}
+export type WorktreeExitSession = Pick<
+  WorktreeSession,
+  | 'originalCwd'
+  | 'worktreePath'
+  | 'worktreeBranch'
+  | 'originalHeadCommit'
+  | 'tmuxSessionName'
+>
 
 export type WorktreeExitDecision =
   | { kind: 'keep'; terminateTmux: boolean }

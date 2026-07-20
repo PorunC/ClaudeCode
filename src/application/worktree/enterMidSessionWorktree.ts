@@ -1,16 +1,6 @@
-export type MidSessionWorktreeEntrySession = {
-  originalCwd: string
-  worktreePath: string
-  worktreeName: string
-  worktreeBranch?: string
-  originalBranch?: string
-  originalHeadCommit?: string
-  sessionId: string
-  tmuxSessionName?: string
-  hookBased?: boolean
-  creationDurationMs?: number
-  usedSparsePaths?: boolean
-}
+import type { WorktreeSession } from '../../domain/worktree/worktreeSession.js'
+
+export type MidSessionWorktreeEntrySession = WorktreeSession
 
 export type MidSessionWorktreeEntryInput = {
   name?: string

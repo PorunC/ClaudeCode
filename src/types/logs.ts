@@ -142,7 +142,7 @@ export type ModeEntry = {
 
 /**
  * Worktree session state persisted to the transcript for resume.
- * Subset of WorktreeSession from utils/worktree.ts — excludes ephemeral
+ * Subset of the Domain WorktreeSession model — excludes ephemeral
  * fields (creationDurationMs, usedSparsePaths) that are only used for
  * first-run analytics.
  */

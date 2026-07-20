@@ -13,6 +13,11 @@ import {
 import ignore from 'ignore'
 import { basename, dirname, join } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
+import {
+  worktreeSessionState,
+  type WorktreeSessionState,
+} from '../application/worktree/worktreeSessionState.js'
+import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
 import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
 import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
@@ -42,6 +47,11 @@ import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
 
 export { validateWorktreeSlug }
+export type { WorktreeSession }
+export {
+  getCurrentWorktreeSession,
+  restoreWorktreeSession,
+} from '../application/worktree/worktreeSessionState.js'
 export {
   createTmuxSessionForWorktree,
   getTmuxInstallInstructions,
@@ -112,37 +122,6 @@ async function symlinkDirectories(
       }
     }
   }
-}
-
-export type WorktreeSession = {
-  originalCwd: string
-  worktreePath: string
-  worktreeName: string
-  worktreeBranch?: string
-  originalBranch?: string
-  originalHeadCommit?: string
-  sessionId: string
-  tmuxSessionName?: string
-  hookBased?: boolean
-  /** How long worktree creation took (unset when resuming an existing worktree). */
-  creationDurationMs?: number
-  /** True if git sparse-checkout was applied via settings.worktree.sparsePaths. */
-  usedSparsePaths?: boolean
-}
-
-let currentWorktreeSession: WorktreeSession | null = null
-
-export function getCurrentWorktreeSession(): WorktreeSession | null {
-  return currentWorktreeSession
-}
-
-/**
- * Restore the worktree session on --resume. The caller must have already
- * verified the directory exists (via process.chdir) and set the bootstrap
- * state (cwd, originalCwd).
- */
-export function restoreWorktreeSession(session: WorktreeSession | null): void {
-  currentWorktreeSession = session
 }
 
 export function generateTmuxSessionName(
@@ -633,6 +612,7 @@ export async function createWorktreeForSession(
   tmuxSessionName?: string,
   options?: { prNumber?: number },
   hookRuntime?: WorktreeHookRuntime,
+  sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<WorktreeSession> {
   // Must run before the hook branch below — hooks receive the raw slug as an
   // argument, and the git branch builds a path from it via path.join.
@@ -642,13 +622,14 @@ export async function createWorktreeForSession(
 
   // Try hook-based worktree creation first (allows user-configured VCS)
   const hooks = resolveWorktreeHookRuntime(hookRuntime)
+  let session: WorktreeSession
   if (hooks.hasWorktreeCreateHook()) {
     const hookResult = await hooks.executeWorktreeCreateHook(slug)
     logForDebugging(
       `Created hook-based worktree at: ${hookResult.worktreePath}`,
     )
 
-    currentWorktreeSession = {
+    session = {
       originalCwd,
       worktreePath: hookResult.worktreePath,
       worktreeName: slug,
@@ -683,7 +664,7 @@ export async function createWorktreeForSession(
       creationDurationMs = Date.now() - createStart
     }
 
-    currentWorktreeSession = {
+    session = {
       originalCwd,
       worktreePath,
       worktreeName: slug,
@@ -698,28 +679,33 @@ export async function createWorktreeForSession(
     }
   }
 
+  sessionState.setCurrent(session)
+
   // Save to project config for persistence
   saveCurrentProjectConfig(current => ({
     ...current,
-    activeWorktreeSession: currentWorktreeSession ?? undefined,
+    activeWorktreeSession: session,
   }))
 
-  return currentWorktreeSession
+  return session
 }
 
-export async function keepWorktree(): Promise<void> {
-  if (!currentWorktreeSession) {
+export async function keepWorktree(
+  sessionState: WorktreeSessionState = worktreeSessionState,
+): Promise<void> {
+  const currentSession = sessionState.getCurrent()
+  if (!currentSession) {
     return
   }
 
   try {
-    const { worktreePath, originalCwd, worktreeBranch } = currentWorktreeSession
+    const { worktreePath, originalCwd, worktreeBranch } = currentSession
 
     // Change back to original directory first
     process.chdir(originalCwd)
 
     // Clear the session but keep the worktree intact
-    currentWorktreeSession = null
+    sessionState.setCurrent(null)
 
     // Update config
     saveCurrentProjectConfig(current => ({
@@ -742,14 +728,16 @@ export async function keepWorktree(): Promise<void> {
 
 export async function cleanupWorktree(
   hookRuntime?: WorktreeHookRuntime,
+  sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<void> {
-  if (!currentWorktreeSession) {
+  const currentSession = sessionState.getCurrent()
+  if (!currentSession) {
     return
   }
 
   try {
     const { worktreePath, originalCwd, worktreeBranch, hookBased } =
-      currentWorktreeSession
+      currentSession
 
     // Change back to original directory first
     process.chdir(originalCwd)
@@ -789,7 +777,7 @@ export async function cleanupWorktree(
     }
 
     // Clear the session
-    currentWorktreeSession = null
+    sessionState.setCurrent(null)
 
     // Update config
     saveCurrentProjectConfig(current => ({
@@ -830,7 +818,7 @@ export async function cleanupWorktree(
 /**
  * Create a lightweight worktree for a subagent.
  * Reuses getOrCreateWorktree/performPostCreationSetup but does NOT touch
- * global session state (currentWorktreeSession, process.chdir, project config).
+ * user session state, process cwd, or project config.
  * Falls back to hook-based creation if not in a git repository.
  */
 export async function createAgentWorktree(
@@ -998,6 +986,7 @@ const EPHEMERAL_WORKTREE_PATTERNS = [
  */
 export async function cleanupStaleAgentWorktrees(
   cutoffDate: Date,
+  sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<number> {
   const gitRoot = findCanonicalGitRoot(getCwd())
   if (!gitRoot) {
@@ -1013,7 +1002,7 @@ export async function cleanupStaleAgentWorktrees(
   }
 
   const cutoffMs = cutoffDate.getTime()
-  const currentPath = currentWorktreeSession?.worktreePath
+  const currentPath = sessionState.getCurrent()?.worktreePath
   let removed = 0
 
   for (const slug of entries) {

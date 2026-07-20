@@ -2,6 +2,10 @@ import {
   createMidSessionWorktreeEntryUseCase,
   type MidSessionWorktreeEntryDependencies,
 } from '../application/worktree/enterMidSessionWorktree.js'
+import {
+  getCurrentWorktreeSession,
+  worktreeSessionState,
+} from '../application/worktree/worktreeSessionState.js'
 import { clearSystemPromptSections } from '../constants/systemPromptSections.js'
 import { createMidSessionWorktreeEntryInfrastructure } from '../infrastructure/worktree/midSessionWorktreeEntryAdapters.js'
 import { createEnterWorktreeTool } from '../presentation/worktree/EnterWorktreeTool.js'
@@ -12,10 +16,7 @@ import { findCanonicalGitRoot } from '../utils/git.js'
 import { worktreeHookRuntime } from '../utils/hooks.js'
 import { getPlanSlug, getPlansDirectory } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
-import {
-  createWorktreeForSession,
-  getCurrentWorktreeSession,
-} from '../utils/worktree.js'
+import { createWorktreeForSession } from '../utils/worktree.js'
 import { getSessionId, setOriginalCwd } from './state.js'
 
 /** Bind the EnterWorktree presentation contract to its complete runtime. */
@@ -43,6 +44,7 @@ const midSessionWorktreeEntryInfrastructure =
         undefined,
         undefined,
         worktreeHookRuntime,
+        worktreeSessionState,
       ),
     setOriginalCwd,
     persistSession: session => saveWorktreeState(session),

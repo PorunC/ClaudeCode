@@ -2,6 +2,7 @@ import {
   createStartupWorktreeUseCase,
   type StartupWorktreeUseCase,
 } from '../application/worktree/enterStartupWorktree.js'
+import { worktreeSessionState } from '../application/worktree/worktreeSessionState.js'
 import {
   createStartupWorktreeInfrastructure,
   type StartupWorktreeSystem,
@@ -50,8 +51,8 @@ export const startupWorktreeUseCase = composeStartupWorktreeUseCase({
   generateTmuxSessionName,
   worktreeBranchName,
   getSessionId,
-  // Pass the hook runtime explicitly so non-Git startup worktrees preserve
-  // the established WorktreeCreate/WorktreeRemove integration.
+  // Pass process dependencies explicitly so compatibility fallbacks are not
+  // part of the production composition path.
   createWorktree: (sessionId, slug, tmuxSessionName, options) =>
     createWorktreeForSession(
       sessionId,
@@ -59,6 +60,7 @@ export const startupWorktreeUseCase = composeStartupWorktreeUseCase({
       tmuxSessionName,
       options,
       worktreeHookRuntime,
+      worktreeSessionState,
     ),
   logCreatedEvent: logEvent,
   createTmuxSession: createTmuxSessionForWorktree,

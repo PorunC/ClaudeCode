@@ -4,6 +4,7 @@
  */
 import { feature } from 'bun:bundle'
 import { randomUUID, type UUID } from 'crypto'
+import { getCurrentWorktreeSession } from '../../application/worktree/worktreeSessionState.js'
 import {
   getLastMainRequestId,
   getOriginalCwd,
@@ -43,7 +44,6 @@ import {
   evictTaskOutput,
   initTaskOutputAsSymlink,
 } from '../../utils/task/diskOutput.js'
-import { getCurrentWorktreeSession } from '../../utils/worktree.js'
 import { clearSessionCaches } from './caches.js'
 
 export async function clearConversation({

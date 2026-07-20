@@ -33,7 +33,7 @@ import {
 } from '../../utils/attachments.js'
 import { hasExactErrorMessage } from '../../utils/errors.js'
 import { runForkedAgent } from '../../utils/forkedAgent.js'
-import { executePreCompactHooks } from '../../utils/hooks.js'
+import { executePreCompactHooks } from '../../bootstrap/preCompactHooks.js'
 import { logError } from '../../utils/log.js'
 import { getUpgradeMessage } from '../../utils/model/contextWindowUpgradeCheck.js'
 import {

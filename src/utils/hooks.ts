@@ -55,6 +55,8 @@ import {
 export { executeInstructionsLoadedHooks, hasInstructionsLoadedHook }
 import { executeNotificationHooks } from '../bootstrap/notificationHooks.js'
 export { executeNotificationHooks }
+import { executePreCompactHooks } from '../bootstrap/preCompactHooks.js'
+export { executePreCompactHooks }
 import {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
@@ -92,7 +94,6 @@ import type {
   PostToolUseHookInput,
   PostToolUseFailureHookInput,
   PermissionDeniedHookInput,
-  PreCompactHookInput,
   PostCompactHookInput,
   PreToolUseHookInput,
   SessionStartHookInput,
@@ -772,79 +773,6 @@ export async function* executeSubagentStartHooks(
     signal,
     timeoutMs,
   })
-}
-
-/**
- * Execute pre-compact hooks if configured
- * @param compactData The compact data to pass to hooks
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Object with optional newCustomInstructions and userDisplayMessage
- */
-export async function executePreCompactHooks(
-  compactData: {
-    trigger: 'manual' | 'auto'
-    customInstructions: string | null
-  },
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<{
-  newCustomInstructions?: string
-  userDisplayMessage?: string
-}> {
-  const hookInput: PreCompactHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'PreCompact',
-    trigger: compactData.trigger,
-    custom_instructions: compactData.customInstructions,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    hookInput,
-    matchQuery: compactData.trigger,
-    signal,
-    timeoutMs,
-  })
-
-  if (results.length === 0) {
-    return {}
-  }
-
-  // Extract custom instructions from successful hooks with non-empty output
-  const successfulOutputs = results
-    .filter(result => result.succeeded && result.output.trim().length > 0)
-    .map(result => result.output.trim())
-
-  // Build user display messages with command info
-  const displayMessages: string[] = []
-  for (const result of results) {
-    if (result.succeeded) {
-      if (result.output.trim()) {
-        displayMessages.push(
-          `PreCompact [${result.command}] completed successfully: ${result.output.trim()}`,
-        )
-      } else {
-        displayMessages.push(
-          `PreCompact [${result.command}] completed successfully`,
-        )
-      }
-    } else {
-      if (result.output.trim()) {
-        displayMessages.push(
-          `PreCompact [${result.command}] failed: ${result.output.trim()}`,
-        )
-      } else {
-        displayMessages.push(`PreCompact [${result.command}] failed`)
-      }
-    }
-  }
-
-  return {
-    newCustomInstructions:
-      successfulOutputs.length > 0 ? successfulOutputs.join('\n\n') : undefined,
-    userDisplayMessage:
-      displayMessages.length > 0 ? displayMessages.join('\n') : undefined,
-  }
 }
 
 /**

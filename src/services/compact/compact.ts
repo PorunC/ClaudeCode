@@ -47,10 +47,8 @@ import type {
   ForkedAgentParams,
   ForkedAgentResult,
 } from '../../utils/forkedAgent.js'
-import {
-  executePostCompactHooks,
-  executePreCompactHooks,
-} from '../../utils/hooks.js'
+import { executePostCompactHooks } from '../../utils/hooks.js'
+import { executePreCompactHooks } from '../../bootstrap/preCompactHooks.js'
 import { logError } from '../../utils/log.js'
 import { getLastAssistantMessage } from '../../domain/conversation/messageHistory.js'
 import { getAssistantMessageText } from '../../domain/conversation/messageText.js'

@@ -7,7 +7,7 @@ import type {
 } from '../../application/session/exitSession.js'
 import type { LocalJSXCommandOnDone } from '../../types/command.js'
 import { ExitFlow } from './ExitFlow.js'
-import { runExitCommand } from './exit.js'
+import { getRandomGoodbyeMessage, runExitCommand } from './exit.js'
 
 type ExitFlowElementProps = {
   showWorktree: boolean
@@ -16,6 +16,21 @@ type ExitFlowElementProps = {
 }
 
 describe('exit command presentation', () => {
+  test('preserves the established goodbye choices and fallback', () => {
+    expect(
+      getRandomGoodbyeMessage(messages => {
+        expect(messages).toEqual([
+          'Goodbye!',
+          'See ya!',
+          'Bye!',
+          'Catch you later!',
+        ])
+        return 'See ya!'
+      }),
+    ).toBe('See ya!')
+    expect(getRandomGoodbyeMessage(() => undefined)).toBe('Goodbye!')
+  })
+
   test('passes command completion to the application use case', async () => {
     const onDone: LocalJSXCommandOnDone = () => {}
     let received: ExitSessionInput | undefined

@@ -15,7 +15,7 @@ describe('exit command composition', () => {
     )
   })
 
-  test('lets main own the production implementation edge', () => {
+  test('lets main own the lazy Bootstrap implementation edge', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -37,29 +37,49 @@ describe('exit command composition', () => {
       'utf8',
     )
     expect(mainSource).toContain(
-      "configureExitCommandLoader(() => import('./commands/exit/exit.js'))",
+      "configureExitCommandLoader(() => import('./bootstrap/sessionExit.js'))",
     )
   })
 
-  test('delegates exit rendering to the Presentation owner', () => {
+  test('delegates composition to Bootstrap and rendering to Presentation', () => {
     const exitSource = readFileSync(
       new URL('./exit.tsx', import.meta.url),
       'utf8',
     )
-    expect(exitSource).toContain(
-      "from '../../application/session/exitSession.js'",
-    )
-    expect(exitSource).toContain(
-      "from '../../presentation/commands/exit.js'",
-    )
-    expect(exitSource).not.toContain("from '../../components/ExitFlow.js'")
     const exitImports = new Bun.Transpiler({ loader: 'tsx' })
       .scanImports(exitSource)
       .map(imported => imported.path)
-    expect(exitImports).toContain(
+    expect(exitImports).toEqual(['../../bootstrap/sessionExit.js'])
+
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/sessionExit.ts', import.meta.url),
+      'utf8',
+    )
+    const bootstrapImports = new Bun.Transpiler({ loader: 'ts' })
+      .scanImports(bootstrapSource)
+      .map(imported => imported.path)
+    expect(bootstrapImports).toContain(
+      '../application/session/exitSession.js',
+    )
+    expect(bootstrapImports).toContain(
+      '../infrastructure/session/tmuxClient.js',
+    )
+    expect(bootstrapImports).toContain(
+      '../presentation/commands/exit.js',
+    )
+    expect(bootstrapSource).toContain("feature('BG_SESSIONS')")
+
+    const presentationSource = readFileSync(
+      new URL('../../presentation/commands/exit.tsx', import.meta.url),
+      'utf8',
+    )
+    const presentationImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(presentationSource)
+      .map(imported => imported.path)
+    expect(presentationImports).toContain('lodash-es/sample.js')
+    expect(presentationImports).not.toContain(
       '../../infrastructure/session/tmuxClient.js',
     )
-    expect(exitImports).not.toContain('child_process')
 
     const flowSource = readFileSync(
       new URL('../../presentation/commands/ExitFlow.tsx', import.meta.url),

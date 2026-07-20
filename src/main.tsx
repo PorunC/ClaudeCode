@@ -544,7 +544,7 @@ export async function main() {
   configureReloadPluginsCommandLoader(() => import('./commands/reload-plugins/reload-plugins.js'));
   configureResumeCommandLoader(() => import('./commands/resume/resume.js'));
   configureExportCommandLoader(() => import('./commands/export/export.js'));
-  configureExitCommandLoader(() => import('./commands/exit/exit.js'));
+  configureExitCommandLoader(() => import('./bootstrap/sessionExit.js'));
   configureExtraUsageCommandLoader(async () => {
     const [command, core, login] = await Promise.all([
       import('./commands/extra-usage/extra-usage.js'),

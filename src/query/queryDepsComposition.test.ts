@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
 import {
+  requireQueryDeps,
   resolveQueryDeps,
   type QueryDeps,
   type StopHookCall,
@@ -92,6 +93,13 @@ describe('query dependency composition', () => {
 
   test('installs the stop-hook adapter in the production runtime', () => {
     expect(typeof productionDeps().handleStopHooks).toBe('function')
+  })
+
+  test('installs nested query execution in the production runtime', async () => {
+    expect(typeof productionDeps().runNestedQuery).toBe('function')
+
+    const compatibility = await import('../queryRuntime.js')
+    expect(compatibility.requireQueryDeps).toBe(requireQueryDeps)
   })
 
   test('loads and delegates tool lifecycle hooks only when consumed', async () => {
@@ -291,6 +299,11 @@ describe('query dependency composition', () => {
       const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
       expect(
         imports.some(imported => imported.path.endsWith('/queryRuntime.js')),
+      ).toBe(true)
+      expect(
+        imports.some(imported =>
+          imported.path.endsWith('/application/ports/queryDeps.js'),
+        ),
       ).toBe(true)
       expect(imports.some(imported => imported.path.endsWith('/query.js'))).toBe(
         false,

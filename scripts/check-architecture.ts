@@ -89,6 +89,7 @@ const EXIT_PLAN_PERMISSION_FACADE =
   'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
 const TOOL_REGISTRY_FACADE = 'src/tools.ts'
 const COMMANDS_FACADE = 'src/commands.ts'
+const QUERY_RUNTIME_FACADE = 'src/queryRuntime.ts'
 const CONTEXT_COMMANDS_FACADE = 'src/commands/context/index.ts'
 const CONTEXT_INTERACTIVE_FACADE = 'src/commands/context/context.tsx'
 const CONTEXT_NON_INTERACTIVE_FACADE =
@@ -885,6 +886,9 @@ const COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['clearCommandsCache', 'bootstrap/commandCatalogCache.ts'],
 ])
+const QUERY_RUNTIME_FACADE_EXPORT_OWNERS = new Map([
+  ['requireQueryDeps', 'application/ports/queryDeps.ts'],
+])
 const CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   ['createContextCommands', 'commands/context/commandDefinitions.ts'],
 ])
@@ -977,6 +981,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [EXIT_PLAN_PERMISSION_FACADE, EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS],
   [TOOL_REGISTRY_FACADE, TOOL_REGISTRY_FACADE_EXPORT_OWNERS],
   [COMMANDS_FACADE, COMMANDS_FACADE_EXPORT_OWNERS],
+  [QUERY_RUNTIME_FACADE, QUERY_RUNTIME_FACADE_EXPORT_OWNERS],
   [CONTEXT_COMMANDS_FACADE, CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS],
   [CONTEXT_INTERACTIVE_FACADE, CONTEXT_INTERACTIVE_FACADE_EXPORT_OWNERS],
   [

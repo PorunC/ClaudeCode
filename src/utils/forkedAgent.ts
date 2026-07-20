@@ -14,7 +14,8 @@ import type { PromptCommand } from '../commands.js'
 import type { QuerySource } from '../constants/querySource.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
 import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
-import { query, requireQueryDeps } from '../queryRuntime.js'
+import { requireQueryDeps } from '../application/ports/queryDeps.js'
+import { query } from '../queryRuntime.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,

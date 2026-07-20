@@ -4,6 +4,7 @@ import type { ToolUseContext } from '../Tool.js'
 import { asSystemPrompt } from '../utils/systemPromptType.js'
 import {
   createAgentHookQuery,
+  queryAgentHook,
   type AgentHookQueryRuntime,
 } from './agentHookQuery.js'
 
@@ -36,6 +37,29 @@ test('binds Hook queries to dependencies installed on the context', () => {
   expect(received?.querySource).toBe('hook_agent')
 })
 
+test('runs the production Hook query through the composed dependency', () => {
+  let received: unknown
+  const stream = {
+    async *[Symbol.asyncIterator]() {},
+  }
+  const deps = {
+    runNestedQuery(params: unknown) {
+      received = params
+      return stream
+    },
+  } as QueryDeps
+  const toolUseContext = {
+    options: { queryDeps: deps },
+  } as ToolUseContext
+
+  expect(queryAgentHook({ ...baseParams, toolUseContext })).toBe(stream)
+  expect(received).toMatchObject({
+    ...baseParams,
+    toolUseContext,
+    deps,
+  })
+})
+
 test('rejects a Hook context that bypassed query composition', () => {
   const toolUseContext = { options: {} } as ToolUseContext
   const query = createAgentHookQuery(() => {
@@ -45,4 +69,16 @@ test('rejects a Hook context that bypassed query composition', () => {
   expect(() => query({ ...baseParams, toolUseContext })).toThrow(
     'Query dependencies are missing from the runtime context',
   )
+})
+
+test('does not import the concrete query runtime', async () => {
+  const source = await Bun.file(
+    new URL('./agentHookQuery.ts', import.meta.url),
+  ).text()
+  const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
+
+  expect(
+    imports.some(imported => imported.path === '../queryRuntime.js'),
+  ).toBe(false)
+  expect(source).toContain('deps.runNestedQuery(nestedRequest)')
 })

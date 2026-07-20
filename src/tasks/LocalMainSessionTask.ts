@@ -23,8 +23,8 @@ import { isMainSessionTask as hasMainSessionTaskIdentity } from '../domain/tasks
 import {
   type QueryRuntimeParams,
   query,
-  requireQueryDeps,
 } from '../queryRuntime.js'
+import { requireQueryDeps } from '../application/ports/queryDeps.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { SetAppState } from '../Task.js'
 import { createTaskStateBase } from '../Task.js'

@@ -96,6 +96,23 @@ export type AutoCompactCall = (
   snipTokensFreed?: number,
 ) => Promise<AutoCompactResult>
 
+/** Parameters passed across a nested query boundary such as an agent Hook. */
+export type NestedQueryRequest<Context = any> = {
+  messages: any[]
+  systemPrompt: any
+  userContext: { [k: string]: string }
+  systemContext: { [k: string]: string }
+  canUseTool: unknown
+  toolUseContext: Context
+  querySource: string
+  deps: QueryDeps
+}
+
+/** Query execution supplied by the composition root to nested workflows. */
+export type NestedQueryCall = (
+  params: NestedQueryRequest,
+) => AsyncIterable<unknown>
+
 export type StopHookResult<MessageType = any> = {
   blockingErrors: MessageType[]
   preventContinuation: boolean
@@ -136,6 +153,7 @@ export type McpElicitationHookRuntime<Request, Result> = {
 
 /** Runtime services required by the application query loop. */
 export type QueryDeps<ToolType = any> = {
+  runNestedQuery: NestedQueryCall
   callModel: QueryModelCall
   microcompact: MicrocompactCall
   autocompact: AutoCompactCall
@@ -152,4 +170,15 @@ export function resolveQueryDeps(
   loadProduction: () => QueryDeps,
 ): QueryDeps {
   return injected ?? loadProduction()
+}
+
+/** Resolve dependencies without importing the concrete query runtime. */
+export function requireQueryDeps(context: {
+  options: { queryDeps?: QueryDeps }
+}): QueryDeps {
+  const deps = context.options.queryDeps
+  if (!deps) {
+    throw new Error('Query dependencies are missing from the runtime context')
+  }
+  return deps
 }

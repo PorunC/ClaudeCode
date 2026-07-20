@@ -100,9 +100,8 @@ import { runTools } from './infrastructure/tools/toolOrchestration.js'
 import { applyToolResultBudget } from './utils/toolResultStorage.js'
 import { recordContentReplacement } from './utils/sessionStorage.js'
 import { buildQueryConfig } from './query/config.js'
-import {
-  type QueryDeps,
-} from './application/ports/queryDeps.js'
+import type { QueryDeps } from './application/ports/queryDeps.js'
+export { requireQueryDeps } from './application/ports/queryDeps.js'
 import type { QueryConfig } from './application/ports/queryConfig.js'
 import {
   advanceQueryState,
@@ -209,15 +208,6 @@ export type QueryRuntimeParams = {
   config?: QueryConfig
   /** All external behavior is supplied by the composition root. */
   deps: QueryDeps
-}
-
-/** Resolve the dependency object installed by an enclosing query boundary. */
-export function requireQueryDeps(context: ToolUseContext): QueryDeps {
-  const deps = context.options.queryDeps
-  if (!deps) {
-    throw new Error('Query dependencies are missing from the runtime context')
-  }
-  return deps
 }
 
 // -- query loop state

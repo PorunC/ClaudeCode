@@ -17,7 +17,8 @@ import {
   getUserContext,
 } from '../../bootstrap/conversationContext.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
-import { query, requireQueryDeps } from '../../queryRuntime.js'
+import { requireQueryDeps } from '../../application/ports/queryDeps.js'
+import { query } from '../../queryRuntime.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js'
 import { cleanupAgentTracking } from '../../bootstrap/promptCacheBreakDetection.js'

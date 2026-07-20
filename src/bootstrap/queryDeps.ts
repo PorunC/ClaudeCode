@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto'
 import type { ToolLifecycleHookRuntime } from '../application/ports/toolLifecycleHooks.js'
 import { queryModelWithStreaming } from '../services/api/claude.js'
+import {
+  query as queryRuntime,
+  type QueryRuntimeParams,
+} from '../queryRuntime.js'
 import { autoCompactIfNeeded } from '../services/compact/autoCompact.js'
 import { microcompactMessages } from '../services/compact/microCompact.js'
 import { mcpElicitationHookRuntime } from '../services/mcp/elicitationHandler.js'
@@ -20,6 +24,7 @@ import { runForkedAgent } from '../utils/forkedAgent.js'
 import { collaborationLifecycleHookRuntime } from './collaborationHookRuntime.js'
 import type {
   AutoCompactCall,
+  NestedQueryCall,
   QueryDeps,
   StopHookCall,
 } from '../application/ports/queryDeps.js'
@@ -157,7 +162,11 @@ const productionAutoCompact: AutoCompactCall = (...args) =>
   })
 
 export function productionDeps(): QueryDeps<Tool> {
+  const runNestedQuery: NestedQueryCall = params =>
+    queryRuntime(params as QueryRuntimeParams)
+
   return {
+    runNestedQuery,
     callModel: queryModelWithStreaming,
     microcompact: microcompactMessages,
     autocompact: productionAutoCompact,

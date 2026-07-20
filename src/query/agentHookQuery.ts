@@ -2,12 +2,11 @@ import type {
   AgentHookQuery,
   AgentHookStreamMessage,
 } from '../application/ports/agentHook.js'
-import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
 import {
-  query as queryRuntime,
   requireQueryDeps,
-  type QueryRuntimeParams,
-} from '../queryRuntime.js'
+  type NestedQueryRequest,
+} from '../application/ports/queryDeps.js'
+import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
 import type { QuerySource } from '../constants/querySource.js'
 import type { ToolUseContext } from '../Tool.js'
 
@@ -17,20 +16,29 @@ import type { ToolUseContext } from '../Tool.js'
  * only need this small context-bound adapter.
  */
 export type AgentHookQueryRuntime = (
-  params: QueryRuntimeParams,
+  params: NestedQueryRequest<ToolUseContext> & {
+    canUseTool: CanUseToolFn
+    querySource: QuerySource
+  },
 ) => AsyncIterable<AgentHookStreamMessage>
 
 export function createAgentHookQuery(
-  runQuery: AgentHookQueryRuntime,
+  runQuery?: AgentHookQueryRuntime,
 ): AgentHookQuery<ToolUseContext> {
   return params => {
-    return runQuery({
+    const deps = requireQueryDeps(params.toolUseContext)
+    const nestedRequest = {
       ...params,
       canUseTool: params.canUseTool as CanUseToolFn,
       querySource: params.querySource as QuerySource,
-      deps: requireQueryDeps(params.toolUseContext),
-    })
+      deps,
+    }
+    return runQuery
+      ? runQuery(nestedRequest)
+      : (deps.runNestedQuery(nestedRequest) as AsyncIterable<
+          AgentHookStreamMessage
+        >)
   }
 }
 
-export const queryAgentHook = createAgentHookQuery(queryRuntime)
+export const queryAgentHook = createAgentHookQuery()

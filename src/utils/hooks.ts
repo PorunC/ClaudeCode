@@ -3,10 +3,6 @@
  * Hooks are user-defined shell commands that can be executed at various points
  * in Claude Code's lifecycle.
  */
-import type {
-  InstructionsLoadReason,
-  InstructionsMemoryType,
-} from '../application/hooks/instructionsLoaded.js'
 import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 export type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 import type { HookOutsideReplResult } from '../application/hooks/runHooksOutsideRepl.js'
@@ -37,6 +33,11 @@ import {
   executeStatusLineCommand,
 } from '../bootstrap/hookHelperCommands.js'
 export { executeFileSuggestionCommand, executeStatusLineCommand }
+import {
+  executeInstructionsLoadedHooks,
+  hasInstructionsLoadedHook,
+} from '../bootstrap/instructionsLoadedHooks.js'
+export { executeInstructionsLoadedHooks, hasInstructionsLoadedHook }
 import {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
@@ -91,7 +92,6 @@ import type {
   ConfigChangeHookInput,
   CwdChangedHookInput,
   FileChangedHookInput,
-  InstructionsLoadedHookInput,
   UserPromptSubmitHookInput,
   PermissionRequestHookInput,
   ElicitationHookInput,
@@ -1180,72 +1180,6 @@ export function executeFileChangedHooks(
     event,
   }
   return executeEnvHooks(hookInput, timeoutMs)
-}
-
-/**
- * Check if InstructionsLoaded hooks are configured (without executing them).
- * Callers should check this before invoking executeInstructionsLoadedHooks to avoid
- * building hook inputs for every instruction file when no hook is configured.
- *
- * Checks both settings-file hooks (getHooksConfigFromSnapshot) and registered
- * hooks (plugin hooks + SDK callback hooks via registerHookCallbacks). Session-
- * derived hooks (structured output enforcement etc.) are internal and not checked.
- */
-export function hasInstructionsLoadedHook(): boolean {
-  const snapshotHooks = getHooksConfigFromSnapshot()?.['InstructionsLoaded']
-  if (snapshotHooks && snapshotHooks.length > 0) return true
-  const registeredHooks = getRegisteredHooks()?.['InstructionsLoaded']
-  if (registeredHooks && registeredHooks.length > 0) return true
-  return false
-}
-
-/**
- * Execute InstructionsLoaded hooks when an instruction file (CLAUDE.md or
- * .claude/rules/*.md) is loaded into context. Fire-and-forget — this hook is
- * for observability/audit only and does not support blocking.
- *
- * Dispatch sites:
- * - Eager load at session start (getMemoryFiles in claudemd.ts)
- * - Eager reload after compaction (getMemoryFiles cache cleared by
- *   runPostCompactCleanup; next call reports load_reason: 'compact')
- * - Lazy load when Claude touches a file that triggers nested CLAUDE.md or
- *   conditional rules with paths: frontmatter (memoryFilesToAttachments in
- *   attachments.ts)
- */
-export async function executeInstructionsLoadedHooks(
-  filePath: string,
-  memoryType: InstructionsMemoryType,
-  loadReason: InstructionsLoadReason,
-  options?: {
-    globs?: string[]
-    triggerFilePath?: string
-    parentFilePath?: string
-    timeoutMs?: number
-  },
-): Promise<void> {
-  const {
-    globs,
-    triggerFilePath,
-    parentFilePath,
-    timeoutMs = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  } = options ?? {}
-
-  const hookInput: InstructionsLoadedHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'InstructionsLoaded',
-    file_path: filePath,
-    memory_type: memoryType,
-    load_reason: loadReason,
-    globs,
-    trigger_file_path: triggerFilePath,
-    parent_file_path: parentFilePath,
-  }
-
-  await executeHooksOutsideREPL({
-    hookInput,
-    timeoutMs,
-    matchQuery: loadReason,
-  })
 }
 
 /** Result of an elicitation hook execution (non-REPL path). */

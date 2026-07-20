@@ -45,6 +45,7 @@ import {
 import { processHookJSONOutput } from '../bootstrap/hookOutputProcessing.js'
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import { launchHookProcess } from '../bootstrap/hookProcess.js'
+import { composeHookProcessIO } from '../bootstrap/hookProcessIO.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -90,7 +91,6 @@ import {
   isBetaTracingEnabled,
 } from './telemetry/sessionTracing.js'
 import {
-  promptRequestSchema,
   type HookCallback,
   type HookCallbackMatcher,
   type PromptRequest,
@@ -145,7 +145,6 @@ import type {
 import { getHookDisplayText } from './hooks/hooksSettings.js'
 import { logForDebugging } from './debug.js'
 import { logForDiagnosticsNoPII } from './diagLogs.js'
-import { firstLineOf } from './stringUtils.js'
 import {
   normalizeLegacyToolName,
   getLegacyToolNames,
@@ -180,7 +179,7 @@ import {
   type FunctionHook,
 } from './hooks/sessionHooks.js'
 import type { AppState } from '../state/AppStateStore.js'
-import { jsonStringify, jsonParse } from './slowOperations.js'
+import { jsonStringify } from './slowOperations.js'
 import { isEnvTruthy } from './envUtils.js'
 import { errorMessage, getErrnoCode } from './errors.js'
 import type { ConfigChangeSource } from '../domain/settings/configChange.js'
@@ -521,277 +520,77 @@ async function execCommandHook(
   // the first response line to detect async hooks ({"async": true}).
   const hookTaskOutput = new TaskOutput(`hook_${child.pid}`, null)
   const shellCommand = wrapSpawn(child, signal, hookTimeoutMs, hookTaskOutput)
-  // Track whether shellCommand ownership was transferred (e.g., to async hook registry)
-  let shellCommandTransferred = false
-  // Track whether stdin has already been written (to avoid "write after end" errors)
-  let stdinWritten = false
+  const processIO = composeHookProcessIO(child)
 
-  if ((hook.async || hook.asyncRewake) && !forceSyncExecution) {
+  const shouldBackgroundConfigured =
+    Boolean(hook.async || hook.asyncRewake) && !forceSyncExecution
+  if (shouldBackgroundConfigured) {
     const processId = `async_hook_${child.pid}`
     logForDebugging(
       `Hooks: Config-based async hook, backgrounding process ${processId}`,
     )
+  }
 
-    // Write stdin before backgrounding so the hook receives its input.
-    // The trailing newline matches the sync path (L1000). Without it,
-    // bash `read -r line` returns exit 1 (EOF before delimiter) — the
-    // variable IS populated but `if read -r line; then ...` skips the
-    // branch. See gh-30509 / CC-161.
-    child.stdin.write(jsonInput + '\n', 'utf8')
-    child.stdin.end()
-    stdinWritten = true
-
-    const backgrounded = executeInBackground({
-      processId,
-      hookId,
-      shellCommand,
-      asyncResponse: { async: true, asyncTimeout: hookTimeoutMs },
-      hookEvent,
-      hookName,
-      command: hook.command,
-      asyncRewake: hook.asyncRewake,
-      pluginId,
-    })
-    if (backgrounded) {
-      return {
-        stdout: '',
-        stderr: '',
-        output: '',
-        status: 0,
-        backgrounded: true,
-      }
+  const configuredBackground = processIO.backgroundConfigured({
+    configuredAsync: Boolean(hook.async || hook.asyncRewake),
+    forceSyncExecution,
+    jsonInput,
+    asyncResponse: { async: true, asyncTimeout: hookTimeoutMs },
+    background: asyncResponse =>
+      executeInBackground({
+        processId: `async_hook_${child.pid}`,
+        hookId,
+        shellCommand,
+        asyncResponse,
+        hookEvent,
+        hookName,
+        command: hook.command,
+        asyncRewake: hook.asyncRewake,
+        pluginId,
+      }),
+  })
+  if (configuredBackground.backgrounded) {
+    return {
+      stdout: '',
+      stderr: '',
+      output: '',
+      status: 0,
+      backgrounded: true,
     }
   }
 
-  let stdout = ''
-  let stderr = ''
-  let output = ''
-
-  // Set up output data collection with explicit UTF-8 encoding
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-
-  let initialResponseChecked = false
-
-  let asyncResolve:
-    | ((result: {
-        stdout: string
-        stderr: string
-        output: string
-        status: number
-      }) => void)
-    | null = null
-  const childIsAsyncPromise = new Promise<{
-    stdout: string
-    stderr: string
-    output: string
-    status: number
-    aborted?: boolean
-  }>(resolve => {
-    asyncResolve = resolve
-  })
-
-  // Track trimmed prompt-request lines we processed so we can strip them
-  // from final stdout by content match (no index tracking → no index drift)
-  const processedPromptLines = new Set<string>()
-  // Serialize async prompt handling so responses are sent in order
-  let promptChain = Promise.resolve()
-  // Line buffer for detecting prompt requests in streaming output
-  let lineBuffer = ''
-
-  child.stdout.on('data', data => {
-    stdout += data
-    output += data
-
-    // When requestPrompt is provided, parse stdout line-by-line for prompt requests
-    if (requestPrompt) {
-      lineBuffer += data
-      const lines = lineBuffer.split('\n')
-      lineBuffer = lines.pop() ?? '' // last element is an incomplete line
-
-      for (const line of lines) {
-        const trimmed = line.trim()
-        if (!trimmed) continue
-
-        try {
-          const parsed = jsonParse(trimmed)
-          const validation = promptRequestSchema().safeParse(parsed)
-          if (validation.success) {
-            processedPromptLines.add(trimmed)
-            logForDebugging(
-              `Hooks: Detected prompt request from hook: ${trimmed}`,
-            )
-            // Chain the async handling to serialize prompt responses
-            const promptReq = validation.data
-            const reqPrompt = requestPrompt
-            promptChain = promptChain.then(async () => {
-              try {
-                const response = await reqPrompt(promptReq)
-                child.stdin.write(jsonStringify(response) + '\n', 'utf8')
-              } catch (err) {
-                logForDebugging(`Hooks: Prompt request handling failed: ${err}`)
-                // User cancelled or prompt failed — close stdin so the hook
-                // process doesn't hang waiting for input
-                child.stdin.destroy()
-              }
-            })
-            continue
-          }
-        } catch {
-          // Not JSON, just a normal line
-        }
-      }
-    }
-
-    // Check for async response on first line of output. The async protocol is:
-    // hook emits {"async":true,...} as its FIRST line, then its normal output.
-    // We must parse ONLY the first line — if the process is fast and writes more
-    // before this 'data' event fires, parsing the full accumulated stdout fails
-    // and an async hook blocks for its full duration instead of backgrounding.
-    if (!initialResponseChecked) {
-      const firstLine = firstLineOf(stdout).trim()
-      if (!firstLine.includes('}')) return
-      initialResponseChecked = true
-      logForDebugging(`Hooks: Checking first line for async: ${firstLine}`)
-      try {
-        const parsed = jsonParse(firstLine)
-        logForDebugging(
-          `Hooks: Parsed initial response: ${jsonStringify(parsed)}`,
-        )
-        if (isAsyncHookJSONOutput(parsed) && !forceSyncExecution) {
-          const processId = `async_hook_${child.pid}`
-          logForDebugging(
-            `Hooks: Detected async hook, backgrounding process ${processId}`,
-          )
-
-          const backgrounded = executeInBackground({
-            processId,
-            hookId,
-            shellCommand,
-            asyncResponse: parsed,
-            hookEvent,
-            hookName,
-            command: hook.command,
-            pluginId,
-          })
-          if (backgrounded) {
-            shellCommandTransferred = true
-            asyncResolve?.({
-              stdout,
-              stderr,
-              output,
-              status: 0,
-            })
-          }
-        } else if (isAsyncHookJSONOutput(parsed) && forceSyncExecution) {
-          logForDebugging(
-            `Hooks: Detected async hook but forceSyncExecution is true, waiting for completion`,
-          )
-        } else {
-          logForDebugging(
-            `Hooks: Initial response is not async, continuing normal processing`,
-          )
-        }
-      } catch (e) {
-        logForDebugging(`Hooks: Failed to parse initial response as JSON: ${e}`)
-      }
-    }
-  })
-
-  child.stderr.on('data', data => {
-    stderr += data
-    output += data
+  const streamingSession = processIO.startStreaming({
+    inputWritten: configuredBackground.inputWritten,
+    jsonInput,
+    forceSyncExecution,
+    requestPrompt,
+    isAborted: () => signal.aborted,
+    background: asyncResponse => {
+      const processId = `async_hook_${child.pid}`
+      logForDebugging(
+        `Hooks: Detected async hook, backgrounding process ${processId}`,
+      )
+      return executeInBackground({
+        processId,
+        hookId,
+        shellCommand,
+        asyncResponse,
+        hookEvent,
+        hookName,
+        command: hook.command,
+        pluginId,
+      })
+    },
   })
 
   const stopProgressInterval = startHookProgressInterval({
     hookId,
     hookName,
     hookEvent,
-    getOutput: async () => ({ stdout, stderr, output }),
+    getOutput: async () => streamingSession.getOutput(),
   })
 
-  // Wait for stdout and stderr streams to finish before considering output complete
-  // This prevents a race condition where 'close' fires before all 'data' events are processed
-  const stdoutEndPromise = new Promise<void>(resolve => {
-    child.stdout.on('end', () => resolve())
-  })
-
-  const stderrEndPromise = new Promise<void>(resolve => {
-    child.stderr.on('end', () => resolve())
-  })
-
-  // Write to stdin, making sure to handle EPIPE errors that can happen when
-  // the hook command exits before reading all input.
-  // Note: EPIPE handling is difficult to set up in testing since Bun and Node
-  // have different behaviors.
-  // TODO: Add tests for EPIPE handling.
-  // Skip if stdin was already written (e.g., by config-based async hook path)
-  const stdinWritePromise = stdinWritten
-    ? Promise.resolve()
-    : new Promise<void>((resolve, reject) => {
-        child.stdin.on('error', err => {
-          // When requestPrompt is provided, stdin stays open for prompt responses.
-          // EPIPE errors from later writes (after process exits) are expected -- suppress them.
-          if (!requestPrompt) {
-            reject(err)
-          } else {
-            logForDebugging(
-              `Hooks: stdin error during prompt flow (likely process exited): ${err}`,
-            )
-          }
-        })
-        // Explicitly specify UTF-8 encoding to ensure proper handling of Unicode characters
-        child.stdin.write(jsonInput + '\n', 'utf8')
-        // When requestPrompt is provided, keep stdin open for prompt responses
-        if (!requestPrompt) {
-          child.stdin.end()
-        }
-        resolve()
-      })
-
-  // Create promise for child process error
-  const childErrorPromise = new Promise<never>((_, reject) => {
-    child.on('error', reject)
-  })
-
-  // Create promise for child process close - but only resolve after streams end
-  // to ensure all output has been collected
-  const childClosePromise = new Promise<{
-    stdout: string
-    stderr: string
-    output: string
-    status: number
-    aborted?: boolean
-  }>(resolve => {
-    let exitCode: number | null = null
-
-    child.on('close', code => {
-      exitCode = code ?? 1
-
-      // Wait for both streams to end before resolving with the final output
-      void Promise.all([stdoutEndPromise, stderrEndPromise]).then(() => {
-        // Strip lines we processed as prompt requests so parseHookOutput
-        // only sees the final hook result. Content-matching against the set
-        // of actually-processed lines means prompt JSON can never leak
-        // through (fail-closed), regardless of line positioning.
-        const finalStdout =
-          processedPromptLines.size === 0
-            ? stdout
-            : stdout
-                .split('\n')
-                .filter(line => !processedPromptLines.has(line.trim()))
-                .join('\n')
-
-        resolve({
-          stdout: finalStdout,
-          stderr,
-          output,
-          status: exitCode!,
-          aborted: signal.aborted,
-        })
-      })
-    })
-  })
+  const stdinWritePromise = streamingSession.writeInitialInput()
 
   // Race between stdin write, async detection, and process completion
   try {
@@ -801,16 +600,16 @@ async function execCommandHook(
         index: hookIndex,
       })
     }
-    await Promise.race([stdinWritePromise, childErrorPromise])
+    await Promise.race([stdinWritePromise, streamingSession.error])
 
     // Wait for any pending prompt responses before resolving
     const result = await Promise.race([
-      childIsAsyncPromise,
-      childClosePromise,
-      childErrorPromise,
+      streamingSession.asyncResult,
+      streamingSession.closeResult,
+      streamingSession.error,
     ])
     // Ensure all queued prompt responses have been sent
-    await promptChain
+    await streamingSession.waitForPromptResponses()
     diagExitCode = result.status
     diagAborted = result.aborted ?? false
     return result
@@ -862,7 +661,7 @@ async function execCommandHook(
     }
     stopProgressInterval()
     // Clean up stream resources unless ownership was transferred (e.g., to async hook registry)
-    if (!shellCommandTransferred) {
+    if (!streamingSession.isOwnershipTransferred()) {
       shellCommand.cleanup()
     }
   }

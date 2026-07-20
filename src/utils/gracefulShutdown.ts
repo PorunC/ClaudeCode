@@ -70,13 +70,14 @@ const fallbackSessionMetadata: SessionMetadataReader = {
 
 let sessionMetadataReader: SessionMetadataReader = fallbackSessionMetadata
 
-// Preserve setupGracefulShutdown() callers that have not supplied the
-// composition-owned hook loader yet.
-const compatibilitySessionEndHookRuntimeLoader: SessionEndHookRuntimeLoader =
-  () => import('./hooks.js')
+let loadSessionEndHookRuntime: SessionEndHookRuntimeLoader | undefined
 
-let loadSessionEndHookRuntime: SessionEndHookRuntimeLoader =
-  compatibilitySessionEndHookRuntimeLoader
+/** Configure hooks before any path can request shutdown. */
+export function configureSessionEndHookRuntime(
+  loader: SessionEndHookRuntimeLoader,
+): void {
+  loadSessionEndHookRuntime = loader
+}
 
 /**
  * Clean up terminal modes synchronously before process exit.
@@ -369,12 +370,11 @@ const initializeGracefulShutdown = memoize(() => {
 
 /** Compose shutdown metadata and hooks without importing their implementations. */
 export function setupGracefulShutdown(
-  sessionMetadata: SessionMetadataReader = fallbackSessionMetadata,
-  sessionEndHookRuntimeLoader: SessionEndHookRuntimeLoader =
-    compatibilitySessionEndHookRuntimeLoader,
+  sessionMetadata: SessionMetadataReader,
+  sessionEndHookRuntimeLoader: SessionEndHookRuntimeLoader,
 ): void {
   sessionMetadataReader = sessionMetadata
-  loadSessionEndHookRuntime = sessionEndHookRuntimeLoader
+  configureSessionEndHookRuntime(sessionEndHookRuntimeLoader)
   initializeGracefulShutdown()
 }
 
@@ -451,6 +451,9 @@ export async function gracefulShutdown(
   // Resolve the SessionEnd hook budget before arming the failsafe so the
   // failsafe can scale with it. Without this, a user-configured 10s hook
   // budget is silently truncated by the 5s failsafe (gh-32712 follow-up).
+  if (!loadSessionEndHookRuntime) {
+    throw new Error('SessionEnd hook runtime was not configured')
+  }
   const { executeSessionEndHooks, getSessionEndHookTimeoutMs } =
     await loadSessionEndHookRuntime()
   const sessionEndTimeoutMs = getSessionEndHookTimeoutMs()

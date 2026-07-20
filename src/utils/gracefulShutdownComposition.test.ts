@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'fs'
 
 describe('graceful shutdown hook composition', () => {
-  test('injects hooks from initialization while preserving lazy compatibility', () => {
+  test('requires entrypoints to inject the lazy hook runtime', () => {
     const shutdownSource = readFileSync(
       new URL('./gracefulShutdown.ts', import.meta.url),
       'utf8',
@@ -17,7 +17,7 @@ describe('graceful shutdown hook composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './hooks.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(
       shutdownImports.some(
         imported =>
@@ -42,6 +42,24 @@ describe('graceful shutdown hook composition', () => {
     ).toBe(true)
     expect(initSource.replace(/\s+/g, ' ')).toContain(
       "}, () => import('../utils/hooks.js'), )",
+    )
+
+    const mainSource = readFileSync(
+      new URL('../main.tsx', import.meta.url),
+      'utf8',
+    )
+    const mainImports = new Bun.Transpiler({ loader: 'tsx' }).scanImports(
+      mainSource,
+    )
+    expect(
+      mainImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === './utils/hooks.js',
+      ),
+    ).toBe(true)
+    expect(mainSource.replace(/\s+/g, ' ')).toContain(
+      "configureSessionEndHookRuntime(() => import('./utils/hooks.js'))",
     )
   })
 })

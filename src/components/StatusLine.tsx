@@ -13,6 +13,7 @@ import { type ReadonlySettings, useSettings } from '../hooks/useSettings.js';
 import { Ansi, Box, Text } from '../ink.js';
 import { getRawUtilization } from '../application/rateLimits/state.js';
 import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js';
+import type { BaseHookInput } from '../application/hooks/createBaseHookInput.js';
 import type { Message } from '../types/message.js';
 import type { StatusLineCommandInput } from '../types/statusLine.js';
 import type { VimMode } from '../types/textInputTypes.js';
@@ -21,11 +22,11 @@ import { calculateContextPercentages, getContextWindowForModel } from '../utils/
 import { getCwd } from '../utils/cwd.js';
 import { logForDebugging } from '../utils/debug.js';
 import { isFullscreenEnvEnabled } from '../utils/fullscreen.js';
-import { createBaseHookInput, executeStatusLineCommand } from '../utils/hooks.js';
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js';
 import { getRuntimeMainLoopModel, type ModelName, renderModelName } from '../utils/model/model.js';
 import { doesMostRecentAssistantMessageExceed200k, getCurrentUsage } from '../domain/conversation/tokenAccounting.js';
 import { getCurrentWorktreeSession } from '../application/worktree/worktreeSessionState.js';
+import { useHookHelperCommandRuntime } from '../presentation/hookHelperCommandRuntime.js';
 import { isVimModeEnabled } from './PromptInput/utils.js';
 export function statusLineShouldDisplay(settings: ReadonlySettings): boolean {
   // Assistant mode: statusline fields (model, permission mode, cwd) reflect the
@@ -33,7 +34,7 @@ export function statusLineShouldDisplay(settings: ReadonlySettings): boolean {
   if (feature('KAIROS') && getKairosActive()) return false;
   return settings?.statusLine !== undefined;
 }
-function buildStatusLineCommandInput(permissionMode: PermissionMode, exceeds200kTokens: boolean, settings: ReadonlySettings, messages: Message[], addedDirs: string[], mainLoopModel: ModelName, vimMode?: VimMode): StatusLineCommandInput {
+function buildStatusLineCommandInput(permissionMode: PermissionMode, exceeds200kTokens: boolean, settings: ReadonlySettings, messages: Message[], addedDirs: string[], mainLoopModel: ModelName, baseHookInput: BaseHookInput, vimMode?: VimMode): StatusLineCommandInput {
   const agentType = getMainThreadAgentType();
   const worktreeSession = getCurrentWorktreeSession();
   const runtimeModel = getRuntimeMainLoopModel({
@@ -63,7 +64,7 @@ function buildStatusLineCommandInput(permissionMode: PermissionMode, exceeds200k
     })
   };
   return {
-    ...createBaseHookInput(),
+    ...baseHookInput,
     ...(sessionName && {
       session_name: sessionName
     }),
@@ -145,6 +146,7 @@ function StatusLineInner({
   const additionalWorkingDirectories = useAppState(s => s.toolPermissionContext.additionalWorkingDirectories);
   const statusLineText = useAppState(s => s.statusLineText);
   const setAppState = useSetAppState();
+  const hookHelperCommandRuntime = useHookHelperCommandRuntime();
   const settings = useSettings();
   const {
     addNotification
@@ -206,8 +208,8 @@ function StatusLineInner({
         previousStateRef.current.messageId = currentMessageId;
         previousStateRef.current.exceeds200kTokens = exceeds200kTokens;
       }
-      const statusInput = buildStatusLineCommandInput(permissionModeRef.current, exceeds200kTokens, settingsRef.current, msgs, Array.from(addedDirsRef.current.keys()), mainLoopModelRef.current, vimModeRef.current);
-      const text = await executeStatusLineCommand(statusInput, controller.signal, undefined, logResult);
+      const statusInput = buildStatusLineCommandInput(permissionModeRef.current, exceeds200kTokens, settingsRef.current, msgs, Array.from(addedDirsRef.current.keys()), mainLoopModelRef.current, hookHelperCommandRuntime.createBaseHookInput(), vimModeRef.current);
+      const text = await hookHelperCommandRuntime.executeStatusLineCommand(statusInput, controller.signal, undefined, logResult);
       if (!controller.signal.aborted) {
         setAppState(prev => {
           if (prev.statusLineText === text) return prev;
@@ -220,7 +222,7 @@ function StatusLineInner({
     } catch {
       // Silently ignore errors in status line updates
     }
-  }, [messagesRef, setAppState]);
+  }, [hookHelperCommandRuntime, messagesRef, setAppState]);
 
   // Stable debounced schedule function — no deps, uses refs
   const scheduleUpdate = useCallback(() => {
@@ -271,7 +273,7 @@ function StatusLineInner({
           level: 'warn'
         });
       }
-      // executeStatusLineCommand (hooks.ts) returns undefined when trust is
+      // The helper runtime returns undefined when trust is
       // blocked — statusLineText stays undefined forever, user sees nothing,
       // and tengu_status_line_mount above fires anyway so telemetry looks fine.
       if (!checkHasTrustDialogAccepted()) {

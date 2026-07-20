@@ -1,5 +1,6 @@
 import Fuse from 'fuse.js'
 import { basename } from 'path'
+import type { HookHelperCommandRuntime } from 'src/application/ports/hookHelperCommands.js'
 import type { SuggestionItem } from 'src/components/PromptInput/PromptInputFooterSuggestions.js'
 import { generateFileSuggestions } from 'src/hooks/fileSuggestions.js'
 import type { ServerResource } from 'src/services/mcp/types.js'
@@ -109,6 +110,7 @@ function generateAgentSuggestions(
 }
 
 export async function generateUnifiedSuggestions(
+  hookHelperCommandRuntime: HookHelperCommandRuntime,
   query: string,
   mcpResources: Record<string, ServerResource[]>,
   agents: AgentDefinition[],
@@ -119,7 +121,7 @@ export async function generateUnifiedSuggestions(
   }
 
   const [fileSuggestions, agentSources] = await Promise.all([
-    generateFileSuggestions(query, showOnEmpty),
+    generateFileSuggestions(hookHelperCommandRuntime, query, showOnEmpty),
     Promise.resolve(generateAgentSuggestions(agents, query, showOnEmpty)),
   ])
 

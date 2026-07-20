@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { createBaseHookInput as compatibilityCreateBaseHookInput } from '../utils/hooks.js'
 import { createBaseHookInput } from './baseHookInput.js'
 
 test('base hook input facade preserves its signature and layer boundary', async () => {
+  const compatibility = await import('../utils/hooks.js')
   expect(createBaseHookInput.length).toBe(3)
-  expect(compatibilityCreateBaseHookInput).toBe(createBaseHookInput)
+  expect(compatibility.createBaseHookInput).toBe(createBaseHookInput)
 
   const [applicationSource, bootstrapSource, facadeSource] = await Promise.all([
     Bun.file(

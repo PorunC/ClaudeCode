@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import { createHookHelperCommands } from '../application/hooks/runHookHelperCommands.js'
+import type { HookHelperCommandRuntime } from '../application/ports/hookHelperCommands.js'
 import type { FileSuggestionCommandInput } from '../types/fileSuggestion.js'
 import type { StatusLineCommandInput } from '../types/statusLine.js'
 import { logForDebugging } from '../utils/debug.js'
@@ -14,6 +15,7 @@ import {
 import type { SettingsJson } from '../utils/settings/types.js'
 import { jsonStringify } from '../utils/slowOperations.js'
 import { executeCommandHook } from './executeCommandHook.js'
+import { createBaseHookInput } from './baseHookInput.js'
 import { shouldSkipHookDueToTrust } from './hookTrust.js'
 
 type StatusLineCommand = NonNullable<SettingsJson['statusLine']>
@@ -91,3 +93,10 @@ export function executeFileSuggestionCommand(
     timeoutMs,
   })
 }
+
+/** Production helper-command runtime injected into the interactive UI. */
+export const hookHelperCommandRuntime: HookHelperCommandRuntime = Object.freeze({
+  createBaseHookInput,
+  executeStatusLineCommand,
+  executeFileSuggestionCommand,
+})

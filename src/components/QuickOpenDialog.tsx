@@ -6,6 +6,7 @@ import { useRegisterOverlay } from '../context/overlayContext.js';
 import { generateFileSuggestions } from '../hooks/fileSuggestions.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { Text } from '../ink.js';
+import { useHookHelperCommandRuntime } from '../presentation/hookHelperCommandRuntime.js';
 import { logEvent } from '../services/analytics/index.js';
 import { getCwd } from '../utils/cwd.js';
 import { openFileInExternalEditor } from '../utils/editor.js';
@@ -32,6 +33,7 @@ export function QuickOpenDialog(t0) {
     onInsert
   } = t0;
   useRegisterOverlay("quick-open");
+  const hookHelperCommandRuntime = useHookHelperCommandRuntime();
   const {
     columns,
     rows
@@ -67,7 +69,8 @@ export function QuickOpenDialog(t0) {
   const previewOnRight = columns >= 120;
   const effectivePreviewLines = previewOnRight ? VISIBLE_RESULTS - 1 : PREVIEW_LINES;
   let t4;
-  if ($[3] === Symbol.for("react.memo_cache_sentinel")) {
+  const t4Cache = $[3];
+  if (t4Cache === Symbol.for("react.memo_cache_sentinel") || t4Cache.runtime !== hookHelperCommandRuntime) {
     t4 = q => {
       setQuery(q);
       const gen = queryGenRef.current = queryGenRef.current + 1;
@@ -75,7 +78,7 @@ export function QuickOpenDialog(t0) {
         setResults([]);
         return;
       }
-      generateFileSuggestions(q, true).then(items => {
+      generateFileSuggestions(hookHelperCommandRuntime, q, true).then(items => {
         if (gen !== queryGenRef.current) {
           return;
         }
@@ -83,9 +86,12 @@ export function QuickOpenDialog(t0) {
         setResults(paths);
       });
     };
-    $[3] = t4;
+    $[3] = {
+      runtime: hookHelperCommandRuntime,
+      callback: t4
+    };
   } else {
-    t4 = $[3];
+    t4 = t4Cache.callback;
   }
   const handleQueryChange = t4;
   let t5;

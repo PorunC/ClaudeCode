@@ -12,6 +12,7 @@ import {
   yieldToEventLoop,
 } from '../native-ts/file-index/index.js'
 import { logEvent } from '../services/analytics/index.js'
+import type { HookHelperCommandRuntime } from '../application/ports/hookHelperCommands.js'
 import type { FileSuggestionCommandInput } from '../types/fileSuggestion.js'
 import { getGlobalConfig } from '../utils/config.js'
 import { getCwd } from '../utils/cwd.js'
@@ -20,10 +21,6 @@ import { errorMessage } from '../utils/errors.js'
 import { execFileNoThrowWithCwd } from '../utils/execFileNoThrow.js'
 import { getFsImplementation } from '../utils/fsOperations.js'
 import { findGitRoot, gitExe } from '../utils/git.js'
-import {
-  createBaseHookInput,
-  executeFileSuggestionCommand,
-} from '../utils/hooks.js'
 import { logError } from '../utils/log.js'
 import { expandPath } from '../utils/path.js'
 import { ripGrep } from '../utils/ripgrep.js'
@@ -713,6 +710,7 @@ async function getTopLevelPaths(): Promise<string[]> {
  * @param showOnEmpty Whether to show suggestions even if partialPath is empty (used for @ symbol)
  */
 export async function generateFileSuggestions(
+  hookHelperCommandRuntime: HookHelperCommandRuntime,
   partialPath: string,
   showOnEmpty = false,
 ): Promise<SuggestionItem[]> {
@@ -725,10 +723,11 @@ export async function generateFileSuggestions(
   // because the command returns pre-ranked results using its own search logic.
   if (getInitialSettings().fileSuggestion?.type === 'command') {
     const input: FileSuggestionCommandInput = {
-      ...createBaseHookInput(),
+      ...hookHelperCommandRuntime.createBaseHookInput(),
       query: partialPath,
     }
-    const results = await executeFileSuggestionCommand(input)
+    const results =
+      await hookHelperCommandRuntime.executeFileSuggestionCommand(input)
     return results.slice(0, MAX_SUGGESTIONS).map(createFileSuggestionItem)
   }
 

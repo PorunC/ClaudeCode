@@ -400,6 +400,9 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
   ['parseAtMentionedFileLines', 'domain/conversation/mentions.ts'],
 ])
 const HOOKS_FACADE_EXPORT_OWNERS = new Map([
+  ['createBaseHookInput', 'bootstrap/baseHookInput.ts'],
+  ['executeFileSuggestionCommand', 'bootstrap/hookHelperCommands.ts'],
+  ['executeStatusLineCommand', 'bootstrap/hookHelperCommands.ts'],
   ['hasBlockingResult', 'application/hooks/hasBlockingResult.ts'],
   ['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts'],
 ])

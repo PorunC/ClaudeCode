@@ -1,4 +1,5 @@
 import { c as _c } from "react/compiler-runtime";
+import type { Tools } from '../../Tool.js';
 import chalk from 'chalk';
 import figures from 'figures';
 import Fuse from 'fuse.js';
@@ -6,6 +7,7 @@ import React from 'react';
 import type { RenameStoredSessionUseCase } from '../../application/session/renameStoredSession.js';
 import type { SessionListEntryVisibility } from '../../application/session/sessionListVisibility.js';
 import type { LoadSessionListWorkspaceUseCase, SessionListInteractions } from '../../application/session/sessionListRuntime.js';
+import type { LoadSessionPreviewUseCase } from '../../application/session/loadSessionPreview.js';
 import { getSessionIdFromLog } from '../../domain/session/sessionLogIdentity.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { useSearchInput } from '../../hooks/useSearchInput.js';
@@ -24,11 +26,11 @@ import { Byline } from '../../components/design-system/Byline.js';
 import { Divider } from '../../components/design-system/Divider.js';
 import { KeyboardShortcutHint } from '../../components/design-system/KeyboardShortcutHint.js';
 import { SearchBox } from '../../components/SearchBox.js';
-import { SessionPreview } from '../../components/SessionPreview.js';
 import { Spinner } from '../../components/Spinner.js';
 import { TagTabs } from '../../components/TagTabs.js';
 import TextInput from '../../components/TextInput.js';
 import { type TreeNode, TreeSelect } from '../../components/ui/TreeSelect.js';
+import { SessionPreview } from './SessionPreview.js';
 type AgenticSearchState = {
   status: 'idle';
 } | {
@@ -61,6 +63,8 @@ type LogSelectorRuntime = {
   loadWorkspace: LoadSessionListWorkspaceUseCase;
   renameSession: RenameStoredSessionUseCase;
   interactions: SessionListInteractions;
+  loadPreviewLog: LoadSessionPreviewUseCase;
+  getPreviewTools(): Tools;
 };
 type LogTreeNode = TreeNode<{
   log: LogOption;
@@ -166,7 +170,9 @@ export function LogSelector(t0: LogSelectorProps & LogSelectorRuntime) {
     isLogVisible,
     loadWorkspace,
     renameSession,
-    interactions
+    interactions,
+    loadPreviewLog,
+    getPreviewTools
   } = t0;
   const maxHeight = t1 === undefined ? Infinity : t1;
   const showAllProjects = t2 === undefined ? false : t2;
@@ -1179,7 +1185,7 @@ export function LogSelector(t0: LogSelectorProps & LogSelectorRuntime) {
     }
     let t58;
     if ($[161] !== onSelect || $[162] !== previewLog) {
-      t58 = <SessionPreview log={previewLog} onExit={t57} onSelect={onSelect} />;
+      t58 = <SessionPreview log={previewLog} onExit={t57} onSelect={onSelect} loadLog={loadPreviewLog} getTools={getPreviewTools} />;
       $[161] = onSelect;
       $[162] = previewLog;
       $[163] = t58;

@@ -6,6 +6,10 @@ import {
   renameStoredSessionUseCase,
   sessionListInteractions,
 } from '../bootstrap/sessionList.js'
+import {
+  getSessionPreviewTools,
+  loadSessionPreviewUseCase,
+} from '../bootstrap/sessionPreview.js'
 import { getOriginalCwd } from '../bootstrap/state.js'
 import {
   LogSelector as SessionLogSelector,
@@ -28,6 +32,8 @@ export function LogSelector(props: LogSelectorProps): React.ReactNode {
       loadWorkspace={loadSessionListWorkspaceUseCase}
       renameSession={renameStoredSessionUseCase}
       interactions={sessionListInteractions}
+      loadPreviewLog={loadSessionPreviewUseCase}
+      getPreviewTools={getSessionPreviewTools}
     />
   )
 }

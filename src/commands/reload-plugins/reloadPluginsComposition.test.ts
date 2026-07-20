@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import reloadPluginsCommand from './index.js'
 
 describe('reload plugins command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(reloadPluginsCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(reloadPluginsCommand.load()).rejects.toThrow(
+      'Reload plugins command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -24,7 +24,7 @@ describe('reload plugins command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './reload-plugins.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

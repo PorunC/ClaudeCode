@@ -6,17 +6,22 @@ import type { Command, LocalCommandModule } from '../../types/command.js'
 
 export type ReloadPluginsCommandLoader = () => Promise<LocalCommandModule>
 
-const compatibilityReloadPluginsCommandLoader: ReloadPluginsCommandLoader =
-  () => import('./reload-plugins.js')
-
-let loadReloadPluginsCommand: ReloadPluginsCommandLoader =
-  compatibilityReloadPluginsCommandLoader
+let loadReloadPluginsCommand: ReloadPluginsCommandLoader | undefined
 
 /** Compose plugin refresh without coupling the registry to its I/O runtime. */
 export function configureReloadPluginsCommandLoader(
   loader: ReloadPluginsCommandLoader,
 ): void {
   loadReloadPluginsCommand = loader
+}
+
+async function loadConfiguredReloadPluginsCommand(): Promise<
+  LocalCommandModule
+> {
+  if (!loadReloadPluginsCommand) {
+    throw new Error('Reload plugins command runtime was not configured')
+  }
+  return loadReloadPluginsCommand()
 }
 
 const reloadPlugins = {
@@ -27,7 +32,7 @@ const reloadPlugins = {
   // sending this as a text prompt — that returns structured data
   // (commands, agents, plugins, mcpServers) for UI updates.
   supportsNonInteractive: false,
-  load: () => loadReloadPluginsCommand(),
+  load: loadConfiguredReloadPluginsCommand,
 } satisfies Command
 
 export default reloadPlugins

@@ -1,4 +1,5 @@
 import type { UUID } from 'crypto'
+import type { StoredSessionTitleTarget } from '../../application/session/renameStoredSession.js'
 import type { SessionNamePersistenceTarget } from '../../application/session/sessionNamePersistence.js'
 import type { SessionId } from '../../domain/conversation/ids.js'
 import {
@@ -48,6 +49,19 @@ export function persistCustomSessionTitle(
     name,
     target.transcriptPath,
     source,
+  )
+}
+
+export function persistStoredSessionTitle(
+  target: StoredSessionTitleTarget & { sessionId: string },
+  name: string,
+  dependencies: SessionNamePersistenceDependencies = defaultDependencies,
+): Promise<void> {
+  return dependencies.saveCustomTitle(
+    target.sessionId as UUID,
+    name,
+    target.transcriptPath,
+    'user',
   )
 }
 

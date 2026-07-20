@@ -4,6 +4,7 @@ import {
   getCurrentSessionTranscriptPath,
   getStoredSessionTitle,
   persistCustomSessionTitle,
+  persistStoredSessionTitle,
   persistSessionAgentName,
   type SessionNamePersistenceDependencies,
 } from './sessionNamePersistence.js'
@@ -69,6 +70,30 @@ describe('session-name persistence infrastructure', () => {
         'auto-name',
         '/tmp/session-1.jsonl',
         'auto',
+      ],
+    ])
+  })
+
+  test('persists a stored selector title with its optional path', async () => {
+    const events: unknown[] = []
+    const dependencies = createDependencies(events)
+
+    await persistStoredSessionTitle(
+      {
+        sessionId: 'stored-session',
+        transcriptPath: '/tmp/stored-session.jsonl',
+      },
+      'Stored title',
+      dependencies,
+    )
+
+    expect(events).toEqual([
+      [
+        'custom',
+        'stored-session',
+        'Stored title',
+        '/tmp/stored-session.jsonl',
+        'user',
       ],
     ])
   })

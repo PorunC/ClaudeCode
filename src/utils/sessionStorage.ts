@@ -74,6 +74,7 @@ import {
   getSessionIdFromLog,
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
+import { projectSessionMetadataEntries } from '../domain/session/sessionMetadataEntries.js'
 import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractTag } from '../shared/text/extractTag.js'
@@ -757,80 +758,26 @@ class Project {
       }
     }
 
-    // lastPrompt is re-appended so readLiteMetadata can show what the
-    // user was most recently doing. Written first so customTitle/tag/etc
-    // land closer to EOF (they're the more critical fields for tail reads).
-    if (this.currentSessionLastPrompt) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'last-prompt',
-        lastPrompt: this.currentSessionLastPrompt,
-        sessionId,
-      })
-    }
-    // Unconditional: cache was refreshed from tail above; re-append keeps
-    // the entry at EOF so compaction-pushed content doesn't evict it.
-    if (this.currentSessionTitle) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'custom-title',
-        customTitle: this.currentSessionTitle,
-        sessionId,
-      })
-    }
-    if (this.currentSessionTag) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'tag',
-        tag: this.currentSessionTag,
-        sessionId,
-      })
-    }
-    if (this.currentSessionAgentName) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'agent-name',
-        agentName: this.currentSessionAgentName,
-        sessionId,
-      })
-    }
-    if (this.currentSessionAgentColor) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'agent-color',
-        agentColor: this.currentSessionAgentColor,
-        sessionId,
-      })
-    }
-    if (this.currentSessionAgentSetting) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'agent-setting',
-        agentSetting: this.currentSessionAgentSetting,
-        sessionId,
-      })
-    }
-    if (this.currentSessionMode) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'mode',
-        mode: this.currentSessionMode,
-        sessionId,
-      })
-    }
-    if (this.currentSessionWorktree !== undefined) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'worktree-state',
-        worktreeSession: this.currentSessionWorktree,
-        sessionId,
-      })
-    }
-    if (
-      this.currentSessionPrNumber !== undefined &&
-      this.currentSessionPrUrl &&
-      this.currentSessionPrRepository
-    ) {
-      appendEntryToFile(this.sessionFile, {
-        type: 'pr-link',
-        sessionId,
-        prNumber: this.currentSessionPrNumber,
-        prUrl: this.currentSessionPrUrl,
-        prRepository: this.currentSessionPrRepository,
-        timestamp: new Date().toISOString(),
-      })
+    const entries = projectSessionMetadataEntries(sessionId, {
+      lastPrompt: this.currentSessionLastPrompt,
+      customTitle: this.currentSessionTitle,
+      tag: this.currentSessionTag,
+      agentName: this.currentSessionAgentName,
+      agentColor: this.currentSessionAgentColor,
+      agentSetting: this.currentSessionAgentSetting,
+      mode: this.currentSessionMode,
+      worktreeSession: this.currentSessionWorktree,
+      prNumber: this.currentSessionPrNumber,
+      prUrl: this.currentSessionPrUrl,
+      prRepository: this.currentSessionPrRepository,
+    })
+    for (const entry of entries) {
+      appendEntryToFile(
+        this.sessionFile,
+        entry.type === 'pr-link'
+          ? { ...entry, timestamp: new Date().toISOString() }
+          : entry,
+      )
     }
   }
 

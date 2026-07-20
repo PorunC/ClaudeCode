@@ -3,9 +3,9 @@ import chalk from 'chalk';
 import figures from 'figures';
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { WorkspaceDirectoryUseCase } from 'src/application/permissions/workspaceDirectory.js';
 import { useAppState, useSetAppState } from 'src/state/appStateHooks.js';
-import { applyPermissionUpdate, persistPermissionUpdate } from 'src/utils/permissions/PermissionUpdate.js';
-import type { PermissionUpdateDestination } from 'src/utils/permissions/PermissionUpdateSchema.js';
+import type { ToolPermissionContext } from 'src/Tool.js';
 import type { CommandResultDisplay } from '../../../commands.js';
 import { Select } from '../../../components/CustomSelect/select.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../../hooks/useExitOnCtrlCDWithKeybindings.js';
@@ -24,7 +24,7 @@ import { Tab, Tabs, useTabHeaderFocus, useTabsWidth } from '../../design-system/
 import { SearchBox } from '../../SearchBox.js';
 import type { Option } from '../../ui/option.js';
 import { AddPermissionRules } from './AddPermissionRules.js';
-import { AddWorkspaceDirectory } from './AddWorkspaceDirectory.js';
+import { AddWorkspaceDirectory } from '../../../presentation/permissions/AddWorkspaceDirectory.js';
 import { PermissionRuleDescription } from './PermissionRuleDescription.js';
 import { PermissionRuleInput } from './PermissionRuleInput.js';
 import { RecentDenialsTab } from './RecentDenialsTab.js';
@@ -462,6 +462,7 @@ function PermissionRulesTab(t0) {
   return t7;
 }
 type Props = {
+  workspaceDirectory: WorkspaceDirectoryUseCase<ToolPermissionContext>;
   onExit: (result?: string, options?: {
     display?: CommandResultDisplay;
     shouldQuery?: boolean;
@@ -473,6 +474,7 @@ type Props = {
 export function PermissionRuleList(t0) {
   const $ = _c(113);
   const {
+    workspaceDirectory,
     onExit,
     initialTab,
     onRetryDenials
@@ -948,49 +950,24 @@ export function PermissionRuleList(t0) {
     return t24;
   }
   if (isAddingWorkspaceDirectory) {
-    let t22;
-    if ($[56] !== setAppState || $[57] !== toolPermissionContext) {
-      t22 = (path_0, remember) => {
-        const destination = remember ? "localSettings" : "session";
-        const permissionUpdate = {
-          type: "addDirectories" as const,
-          directories: [path_0],
-          destination
-        };
-        const updatedContext = applyPermissionUpdate(toolPermissionContext, permissionUpdate);
-        setAppState(prev_4 => ({
-          ...prev_4,
-          toolPermissionContext: updatedContext
-        }));
-        if (remember) {
-          persistPermissionUpdate(permissionUpdate);
+    const handleAddDirectory = (path_0: string, remember?: boolean) => {
+      const result = workspaceDirectory.add(
+        { path: path_0, remember: remember === true },
+        {
+          getPermissionContext: () => toolPermissionContext,
+          setPermissionContext: updatedContext => {
+            setAppState(prev_4 => ({
+              ...prev_4,
+              toolPermissionContext: updatedContext
+            }));
+          }
         }
-        setChanges(prev_5 => [...prev_5, `Added directory ${chalk.bold(path_0)} to workspace${remember ? " and saved to local settings" : " for this session"}`]);
-        setIsAddingWorkspaceDirectory(false);
-      };
-      $[56] = setAppState;
-      $[57] = toolPermissionContext;
-      $[58] = t22;
-    } else {
-      t22 = $[58];
-    }
-    let t23;
-    if ($[59] === Symbol.for("react.memo_cache_sentinel")) {
-      t23 = () => setIsAddingWorkspaceDirectory(false);
-      $[59] = t23;
-    } else {
-      t23 = $[59];
-    }
-    let t24;
-    if ($[60] !== t22 || $[61] !== toolPermissionContext) {
-      t24 = <AddWorkspaceDirectory onAddDirectory={t22} onCancel={t23} permissionContext={toolPermissionContext} />;
-      $[60] = t22;
-      $[61] = toolPermissionContext;
-      $[62] = t24;
-    } else {
-      t24 = $[62];
-    }
-    return t24;
+      );
+      if (result.kind === 'persistence-failed') throw result.error;
+      setChanges(prev_5 => [...prev_5, `Added directory ${chalk.bold(path_0)} to workspace${remember ? " and saved to local settings" : " for this session"}`]);
+      setIsAddingWorkspaceDirectory(false);
+    };
+    return <AddWorkspaceDirectory workspaceDirectory={workspaceDirectory} onAddDirectory={handleAddDirectory} onCancel={() => setIsAddingWorkspaceDirectory(false)} permissionContext={toolPermissionContext} />;
   }
   if (removingDirectory) {
     let t22;

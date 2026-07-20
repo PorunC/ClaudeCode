@@ -64,7 +64,7 @@ test('elicitation output composition preserves protocol and boundaries', async (
     Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
   ])
 
-  expect(applicationSource).toContain('/domain/hooks/hookOutputInterpretation.js')
+  expect(applicationSource).toContain('/domain/hooks/hookBlockingError.js')
   expect(applicationSource).not.toContain('/bootstrap/')
   expect(applicationSource).not.toContain('/entrypoints/')
   expect(applicationSource).not.toContain('hookJSONOutputSchema')

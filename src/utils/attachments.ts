@@ -311,8 +311,8 @@ import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growt
 import {
   executeInstructionsLoadedHooks,
   hasInstructionsLoadedHook,
-  type HookBlockingError,
 } from './hooks.js'
+import type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
 import { jsonStringify } from './slowOperations.js'
 import { isPDFExtension } from './pdfUtils.js'
 import { getDateChangeAttachments as getDateChangeAttachmentsInfrastructure } from '../bootstrap/dateChangeAttachment.js'

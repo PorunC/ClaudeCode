@@ -72,7 +72,10 @@ test('hook output processing composition preserves messages and boundaries', asy
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
-  expect(domainSource).not.toContain('from ')
+  expect(domainSource).toContain('./hookBlockingError.js')
+  expect(domainSource).not.toContain('/application/')
+  expect(domainSource).not.toContain('/bootstrap/')
+  expect(domainSource).not.toContain('/infrastructure/')
   expect(domainSource).not.toContain('process.')
   expect(domainSource).not.toContain('Bun.')
   expect(applicationSource).toContain('/domain/hooks/hookOutputInterpretation.js')

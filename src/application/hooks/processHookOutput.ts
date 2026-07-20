@@ -1,9 +1,9 @@
 import {
   interpretHookOutput,
-  type HookBlockingError,
   type InterpretedHookOutput,
   type SyncHookOutput,
 } from '../../domain/hooks/hookOutputInterpretation.js'
+import type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
 
 export type HookOutputMessageRequest =
   | {

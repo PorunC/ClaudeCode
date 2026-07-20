@@ -1,7 +1,5 @@
-import type {
-  HookBlockingError,
-  HookResult,
-} from '../ports/agentHook.js'
+import type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
+import type { HookResult } from '../ports/agentHook.js'
 import type { HookResultMessage } from '../../types/message.js'
 
 export type AggregatedHookResult = {

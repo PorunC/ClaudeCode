@@ -1,4 +1,4 @@
-import type { HookBlockingError } from '../../domain/hooks/hookOutputInterpretation.js'
+import type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
 
 export type ElicitationHookExecutionResult = {
   command: string

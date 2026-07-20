@@ -80,10 +80,8 @@ import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
 export { executeStopFailureHooks }
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
-export type {
-  HookBlockingError,
-  HookResult,
-} from '../application/ports/agentHook.js'
+export type { HookResult } from '../application/ports/agentHook.js'
+export type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
 import {
   getPreToolHookBlockingMessage,
   getStopHookMessage,

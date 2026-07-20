@@ -1,7 +1,5 @@
-export type HookBlockingError = {
-  blockingError: string
-  command: string
-}
+import type { HookBlockingError } from './hookBlockingError.js'
+export type { HookBlockingError } from './hookBlockingError.js'
 
 export type HookPermissionRequestDecision = {
   behavior: 'allow' | 'deny'

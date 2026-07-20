@@ -1,4 +1,4 @@
-import type { HookBlockingError } from './hookOutputInterpretation.js'
+import type { HookBlockingError } from './hookBlockingError.js'
 
 export function getPreToolHookBlockingMessage(
   hookName: string,

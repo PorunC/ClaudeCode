@@ -17,6 +17,8 @@ import type { PermissionResult } from 'src/utils/permissions/PermissionResult.js
 import { permissionBehaviorSchema } from 'src/utils/permissions/PermissionRule.js'
 import { permissionUpdateSchema } from 'src/utils/permissions/PermissionUpdateSchema.js'
 import type { AppState } from '../state/AppStateStore.js'
+import type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
+export type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
 import type { AttributionState } from '../utils/commitAttribution.js'
 
 export function isHookEvent(value: string): value is HookEvent {
@@ -238,11 +240,6 @@ export type HookProgress = {
   command: string
   promptText?: string
   statusMessage?: string
-}
-
-export type HookBlockingError = {
-  blockingError: string
-  command: string
 }
 
 export type PermissionRequestResult =

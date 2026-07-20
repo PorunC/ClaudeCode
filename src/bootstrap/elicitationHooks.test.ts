@@ -29,7 +29,7 @@ test('Elicitation Hook facade preserves signatures and composition boundaries', 
     ])
 
   expect(applicationSource).toContain(
-    '/domain/hooks/hookOutputInterpretation.js',
+    '/domain/hooks/hookBlockingError.js',
   )
   expect(applicationSource).not.toContain('/bootstrap/')
   expect(applicationSource).not.toContain('/infrastructure/')

@@ -1,4 +1,6 @@
 import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
+import type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
+export type { HookBlockingError } from '../../domain/hooks/hookBlockingError.js'
 import type { HookEvent } from '../../entrypoints/agentSdkTypes.js'
 import type { HookCommand, AgentHook } from '../../schemas/hooks.js'
 import type {
@@ -24,11 +26,6 @@ export type AgentHookFunction = {
   ) => boolean | Promise<boolean>
   errorMessage: string
   statusMessage?: string
-}
-
-export interface HookBlockingError {
-  blockingError: string
-  command: string
 }
 
 /** Result contract shared by hook orchestration and hook implementations. */

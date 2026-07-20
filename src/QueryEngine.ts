@@ -8,6 +8,7 @@ import {
 } from 'src/bootstrap/state.js'
 import { createToolExecutionMetrics } from './bootstrap/toolExecutionMetrics.js'
 import { refreshRemoteManagedSettings } from './bootstrap/remoteManagedSettings.js'
+import { refreshPermissionModeGatesAfterAuth } from './bootstrap/permissionModeGateRefresh.js'
 import { spawnTeammate } from './bootstrap/teammateSpawning.js'
 import { stopTask } from './bootstrap/taskStopping.js'
 import { userPromptSubmitHookRuntime } from './bootstrap/userPromptSubmitHooks.js'
@@ -372,6 +373,8 @@ export class QueryEngine {
       },
       onChangeAPIKey: () => {},
       refreshRemoteManagedSettings,
+      refreshPermissionModeGatesAfterAuth: () =>
+        refreshPermissionModeGatesAfterAuth(getAppState, setAppState),
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,
@@ -532,6 +535,8 @@ export class QueryEngine {
       setMessages: () => {},
       onChangeAPIKey: () => {},
       refreshRemoteManagedSettings,
+      refreshPermissionModeGatesAfterAuth: () =>
+        refreshPermissionModeGatesAfterAuth(getAppState, setAppState),
       handleElicitation: this.config.handleElicitation,
       options: {
         commands,

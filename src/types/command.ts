@@ -98,6 +98,8 @@ export type LocalJSXCommandContext = ToolUseContext & {
   onChangeAPIKey: () => void
   /** Refresh auth-scoped managed settings after a successful login. */
   refreshRemoteManagedSettings: () => Promise<void>
+  /** Re-evaluate auth-scoped permission gates after a successful login. */
+  refreshPermissionModeGatesAfterAuth: () => void
   onChangeDynamicMcpConfig?: (
     config: Record<string, ScopedMcpServerConfig>,
   ) => void

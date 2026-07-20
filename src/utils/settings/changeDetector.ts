@@ -1,4 +1,5 @@
 import { getIsRemoteMode } from '../../bootstrap/state.js'
+import { executeConfigChangeHooks } from '../../bootstrap/configChangeHooks.js'
 import {
   dispose,
   initialize as initializeDetector,
@@ -6,7 +7,6 @@ import {
   resetForTesting,
   subscribe,
 } from '../../infrastructure/settings/changeDetector.js'
-import { executeConfigChangeHooks } from '../hooks.js'
 
 export {
   dispose,

@@ -1,6 +1,7 @@
 import chokidar, { type FSWatcher } from 'chokidar'
 import * as platformPath from 'path'
 import { getAdditionalDirectoriesForClaudeMd } from '../../bootstrap/state.js'
+import { executeConfigChangeHooks } from '../../bootstrap/configChangeHooks.js'
 import {
   clearCommandMemoizationCaches,
   clearCommandsCache,
@@ -18,7 +19,7 @@ import { resetSentSkillNames } from '../attachments.js'
 import { registerCleanup } from '../cleanupRegistry.js'
 import { logForDebugging } from '../debug.js'
 import { getFsImplementation } from '../fsOperations.js'
-import { executeConfigChangeHooks, hasBlockingResult } from '../hooks.js'
+import { hasBlockingResult } from '../hooks.js'
 import { createSignal } from '../signal.js'
 
 /**

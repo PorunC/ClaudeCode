@@ -7,6 +7,8 @@ export type ConfigChangeSource =
   | 'policy_settings'
   | 'skills'
 
+export type ConfigChangeBlockingResult = Readonly<{ blocked: boolean }>
+
 export function getConfigChangeSource(
   source: SettingSource,
 ): ConfigChangeSource {
@@ -21,4 +23,12 @@ export function getConfigChangeSource(
     case 'policySettings':
       return 'policy_settings'
   }
+}
+
+/** Ensure enterprise-managed policy changes cannot be blocked by Hooks. */
+export function applyConfigChangeBlockingPolicy<
+  Result extends ConfigChangeBlockingResult,
+>(source: ConfigChangeSource, results: Result[]): Result[] {
+  if (source !== 'policy_settings') return results
+  return results.map(result => ({ ...result, blocked: false }))
 }

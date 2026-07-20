@@ -26,6 +26,8 @@ import { shouldSkipHookDueToTrust } from '../bootstrap/hookTrust.js'
 export { shouldSkipHookDueToTrust }
 import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.js'
 export { getSessionEndHookTimeoutMs }
+import { executeConfigChangeHooks } from '../bootstrap/configChangeHooks.js'
+export { executeConfigChangeHooks }
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import {
   executeCwdChangedHooks,
@@ -93,7 +95,6 @@ import type {
   TeammateIdleHookInput,
   TaskCreatedHookInput,
   TaskCompletedHookInput,
-  ConfigChangeHookInput,
   UserPromptSubmitHookInput,
   PermissionRequestHookInput,
   ElicitationHookInput,
@@ -109,7 +110,6 @@ import type { ToolUseContext } from '../Tool.js'
 import type { Message, AssistantMessage } from '../types/message.js'
 import { clearSessionHooks } from './hooks/sessionHooks.js'
 import type { AppState } from '../state/AppStateStore.js'
-import type { ConfigChangeSource } from '../domain/settings/configChange.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
 const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
@@ -1087,46 +1087,6 @@ export async function* executePermissionRequestHooks<ToolInput>(
     requestPrompt,
     toolInputSummary,
   })
-}
-
-/**
- * Execute config change hooks when configuration files change during a session.
- * Fired by file watchers when settings, skills, or commands change on disk.
- * Enables enterprise admins to audit/log configuration changes for security.
- *
- * Policy settings are enterprise-managed and must never be blockable by hooks.
- * Hooks still fire (for audit logging) but blocking results are ignored — callers
- * will always see an empty result for policy sources.
- *
- * @param source The type of config that changed
- * @param filePath Optional path to the changed file
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- */
-export async function executeConfigChangeHooks(
-  source: ConfigChangeSource,
-  filePath?: string,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<HookOutsideReplResult[]> {
-  const hookInput: ConfigChangeHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'ConfigChange',
-    source,
-    file_path: filePath,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    hookInput,
-    timeoutMs,
-    matchQuery: source,
-  })
-
-  // Policy settings are enterprise-managed — hooks fire for audit logging
-  // but must never block policy changes from being applied
-  if (source === 'policy_settings') {
-    return results.map(r => ({ ...r, blocked: false }))
-  }
-
-  return results
 }
 
 /** Result of an elicitation hook execution (non-REPL path). */

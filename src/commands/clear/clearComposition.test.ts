@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import clearCommand from './index.js'
 
 describe('clear command composition', () => {
-  test('preserves the restored lazy loader compatibility path', async () => {
-    await expect(clearCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the command registry loader to be composed', async () => {
+    await expect(clearCommand.load()).rejects.toThrow(
+      'Clear command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -24,7 +24,7 @@ describe('clear command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './clear.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

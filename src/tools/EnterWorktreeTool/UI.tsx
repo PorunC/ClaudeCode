@@ -3,7 +3,7 @@ import { Box, Text } from '../../ink.js';
 import type { ToolProgressData } from '../../Tool.js';
 import type { ProgressMessage } from '../../types/message.js';
 import type { ThemeName } from '../../utils/theme.js';
-import type { Output } from './EnterWorktreeTool.js';
+import type { Output } from '../../presentation/worktree/enterWorktreeToolOutput.js';
 export function renderToolUseMessage(): React.ReactNode {
   return 'Creating worktree…';
 }

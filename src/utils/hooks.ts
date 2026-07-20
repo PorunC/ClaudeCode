@@ -46,6 +46,7 @@ import {
   parseHttpHookOutput,
 } from '../bootstrap/hookOutputParsing.js'
 import { processHookJSONOutput } from '../bootstrap/hookOutputProcessing.js'
+import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -91,7 +92,6 @@ import {
   isBetaTracingEnabled,
 } from './telemetry/sessionTracing.js'
 import {
-  hookJSONOutputSchema,
   promptRequestSchema,
   type HookCallback,
   type HookCallbackMatcher,
@@ -3935,93 +3935,6 @@ export type ElicitationHookResult = {
 export type ElicitationResultHookResult = {
   elicitationResultResponse?: ElicitationResponse
   blockingError?: HookBlockingError
-}
-
-/**
- * Parse elicitation-specific fields from a HookOutsideReplResult.
- * Mirrors the relevant branches of processHookJSONOutput for Elicitation
- * and ElicitationResult hook events.
- */
-function parseElicitationHookOutput(
-  result: HookOutsideReplResult,
-  expectedEventName: 'Elicitation' | 'ElicitationResult',
-): {
-  response?: ElicitationResponse
-  blockingError?: HookBlockingError
-} {
-  // Exit code 2 = blocking (same as executeHooks path)
-  if (result.blocked && !result.succeeded) {
-    return {
-      blockingError: {
-        blockingError: result.output || `Elicitation blocked by hook`,
-        command: result.command,
-      },
-    }
-  }
-
-  if (!result.output.trim()) {
-    return {}
-  }
-
-  // Try to parse JSON output for structured elicitation response
-  const trimmed = result.output.trim()
-  if (!trimmed.startsWith('{')) {
-    return {}
-  }
-
-  try {
-    const parsed = hookJSONOutputSchema().parse(JSON.parse(trimmed))
-    if (isAsyncHookJSONOutput(parsed)) {
-      return {}
-    }
-    if (!isSyncHookJSONOutput(parsed)) {
-      return {}
-    }
-
-    // Check for top-level decision: 'block' (exit code 0 + JSON block)
-    if (parsed.decision === 'block' || result.blocked) {
-      return {
-        blockingError: {
-          blockingError: parsed.reason || 'Elicitation blocked by hook',
-          command: result.command,
-        },
-      }
-    }
-
-    const specific = parsed.hookSpecificOutput
-    if (!specific || specific.hookEventName !== expectedEventName) {
-      return {}
-    }
-
-    if (!specific.action) {
-      return {}
-    }
-
-    const response: ElicitationResponse = {
-      action: specific.action,
-      content: specific.content as ElicitationResponse['content'] | undefined,
-    }
-
-    const out: {
-      response?: ElicitationResponse
-      blockingError?: HookBlockingError
-    } = { response }
-
-    if (specific.action === 'decline') {
-      out.blockingError = {
-        blockingError:
-          parsed.reason ||
-          (expectedEventName === 'Elicitation'
-            ? 'Elicitation denied by hook'
-            : 'Elicitation result blocked by hook'),
-        command: result.command,
-      }
-    }
-
-    return out
-  } catch {
-    return {}
-  }
 }
 
 export async function executeElicitationHooks({

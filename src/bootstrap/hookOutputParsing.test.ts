@@ -36,7 +36,7 @@ test('hook output parser composition preserves behavior and boundaries', async (
   expect(hooksSource).not.toContain('function validateHookJson(')
   expect(hooksSource).not.toContain('function parseHookOutput(')
   expect(hooksSource).not.toContain('function parseHttpHookOutput(')
-  expect(hooksSource.match(/hookJSONOutputSchema\(\)/g)).toHaveLength(1)
+  expect(hooksSource).not.toContain('hookJSONOutputSchema')
   expect(hooksSource.match(/parseHookOutput\(/g)).toHaveLength(2)
   expect(hooksSource.match(/parseHttpHookOutput\(/g)).toHaveLength(2)
 })

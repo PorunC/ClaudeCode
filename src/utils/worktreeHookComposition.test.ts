@@ -7,6 +7,13 @@ import {
 } from './worktree.js'
 
 describe('worktree hook composition', () => {
+  test('preserves the public agent worktree facade signatures', () => {
+    expect(createAgentWorktree.name).toBe('createAgentWorktree')
+    expect(createAgentWorktree.length).toBe(2)
+    expect(removeAgentWorktree.name).toBe('removeAgentWorktree')
+    expect(removeAgentWorktree.length).toBe(5)
+  })
+
   test('uses an injected hook backend for agent worktree creation and removal', async () => {
     const calls: string[] = []
     const runtime: WorktreeHookRuntime = {

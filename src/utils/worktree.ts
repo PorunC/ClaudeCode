@@ -1,8 +1,13 @@
 import chalk from 'chalk'
 import { spawnSync } from 'child_process'
-import { readdir, stat, utimes } from 'fs/promises'
+import { readdir, stat } from 'fs/promises'
 import { basename, join } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
+import {
+  createAgentWorktree as createAgentWorktreeUseCase,
+  removeAgentWorktree as removeAgentWorktreeUseCase,
+  type AgentWorktree,
+} from '../application/worktree/agentWorktreeLifecycle.js'
 import {
   worktreeSessionState,
   type WorktreeSessionState,
@@ -10,8 +15,14 @@ import {
 import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
 import { isEphemeralWorktreeSlug } from '../domain/worktree/ephemeralWorktreePolicy.js'
 import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
+import { createAgentWorktreeLifecycleDependencies } from '../infrastructure/worktree/agentWorktreeLifecycleAdapters.js'
 import { createOrResumeGitWorktree } from '../infrastructure/worktree/gitWorktreeRepository.js'
 import { performWorktreePostCreationSetup } from '../infrastructure/worktree/worktreePostCreation.js'
+import {
+  worktreeBranchName,
+  worktreePathFor,
+  worktreesDir,
+} from '../infrastructure/worktree/worktreePaths.js'
 import {
   keepWorktree,
   removeWorktreeSession,
@@ -43,6 +54,7 @@ export {
   killTmuxSession,
 } from '../infrastructure/session/tmuxClient.js'
 export { copyWorktreeIncludeFiles } from '../infrastructure/worktree/worktreePostCreation.js'
+export { worktreeBranchName } from '../infrastructure/worktree/worktreePaths.js'
 export { keepWorktree }
 
 type WorktreeHookModule = {
@@ -66,31 +78,6 @@ export function generateTmuxSessionName(
   const repoName = basename(repoPath)
   const combined = `${repoName}_${branch}`
   return combined.replace(/[/.]/g, '_')
-}
-
-function worktreesDir(repoRoot: string): string {
-  return join(repoRoot, '.claude', 'worktrees')
-}
-
-// Flatten nested slugs (`user/feature` → `user+feature`) for both the branch
-// name and the directory path. Nesting in either location is unsafe:
-//   - git refs: `worktree-user` (file) vs `worktree-user/feature` (needs dir)
-//     is a D/F conflict that git rejects.
-//   - directory: `.claude/worktrees/user/feature/` lives inside the `user`
-//     worktree; `git worktree remove` on the parent deletes children with
-//     uncommitted work.
-// `+` is valid in git branch names and filesystem paths but NOT in the
-// slug-segment allowlist ([a-zA-Z0-9._-]), so the mapping is injective.
-function flattenSlug(slug: string): string {
-  return slug.replaceAll('/', '+')
-}
-
-export function worktreeBranchName(slug: string): string {
-  return `worktree-${flattenSlug(slug)}`
-}
-
-function worktreePathFor(repoRoot: string, slug: string): string {
-  return join(worktreesDir(repoRoot), flattenSlug(slug))
 }
 
 function getOrCreateWorktree(
@@ -238,57 +225,13 @@ export async function cleanupWorktree(
 export async function createAgentWorktree(
   slug: string,
   hookRuntime?: WorktreeHookRuntime,
-): Promise<{
-  worktreePath: string
-  worktreeBranch?: string
-  headCommit?: string
-  gitRoot?: string
-  hookBased?: boolean
-}> {
-  validateWorktreeSlug(slug)
-
-  // Try hook-based worktree creation first (allows user-configured VCS)
-  const hooks = resolveWorktreeHookRuntime(hookRuntime)
-  if (hooks.hasWorktreeCreateHook()) {
-    const hookResult = await hooks.executeWorktreeCreateHook(slug)
-    logForDebugging(
-      `Created hook-based agent worktree at: ${hookResult.worktreePath}`,
-    )
-
-    return { worktreePath: hookResult.worktreePath, hookBased: true }
-  }
-
-  // Fall back to git worktree
-  // findCanonicalGitRoot (not findGitRoot) so agent worktrees always land in
-  // the main repo's .claude/worktrees/ even when spawned from inside a session
-  // worktree — otherwise they nest at <worktree>/.claude/worktrees/ and the
-  // periodic cleanup (which scans the canonical root) never finds them.
-  const gitRoot = findCanonicalGitRoot(getCwd())
-  if (!gitRoot) {
-    throw new Error(
-      'Cannot create agent worktree: not in a git repository and no WorktreeCreate hooks are configured. ' +
-        'Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VCS systems.',
-    )
-  }
-
-  const { worktreePath, worktreeBranch, headCommit, existed } =
-    await getOrCreateWorktree(gitRoot, slug)
-
-  if (!existed) {
-    logForDebugging(
-      `Created agent worktree at: ${worktreePath} on branch: ${worktreeBranch}`,
-    )
-    await performWorktreePostCreationSetup(gitRoot, worktreePath)
-  } else {
-    // Bump mtime so the periodic stale-worktree cleanup doesn't consider this
-    // worktree stale — the fast-resume path is read-only and leaves the original
-    // creation-time mtime intact, which can be past the 30-day cutoff.
-    const now = new Date()
-    await utimes(worktreePath, now, now)
-    logForDebugging(`Resuming existing agent worktree at: ${worktreePath}`)
-  }
-
-  return { worktreePath, worktreeBranch, headCommit, gitRoot }
+): Promise<AgentWorktree> {
+  return createAgentWorktreeUseCase(
+    createAgentWorktreeLifecycleDependencies(() =>
+      resolveWorktreeHookRuntime(hookRuntime),
+    ),
+    slug,
+  )
 }
 
 /**
@@ -305,61 +248,12 @@ export async function removeAgentWorktree(
   hookBased?: boolean,
   hookRuntime?: WorktreeHookRuntime,
 ): Promise<boolean> {
-  if (hookBased) {
-    const hookRan = await resolveWorktreeHookRuntime(
-      hookRuntime,
-    ).executeWorktreeRemoveHook(worktreePath)
-    if (hookRan) {
-      logForDebugging(`Removed hook-based agent worktree at: ${worktreePath}`)
-    } else {
-      logForDebugging(
-        `No WorktreeRemove hook configured, hook-based agent worktree left at: ${worktreePath}`,
-        { level: 'warn' },
-      )
-    }
-    return hookRan
-  }
-
-  if (!gitRoot) {
-    logForDebugging('Cannot remove agent worktree: no git root provided', {
-      level: 'error',
-    })
-    return false
-  }
-
-  // Run from the main repo root, not the worktree (which we're about to delete)
-  const { code: removeCode, stderr: removeError } =
-    await execFileNoThrowWithCwd(
-      gitExe(),
-      ['worktree', 'remove', '--force', worktreePath],
-      { cwd: gitRoot },
-    )
-
-  if (removeCode !== 0) {
-    logForDebugging(`Failed to remove agent worktree: ${removeError}`, {
-      level: 'error',
-    })
-    return false
-  }
-  logForDebugging(`Removed agent worktree at: ${worktreePath}`)
-
-  if (!worktreeBranch) {
-    return true
-  }
-
-  // Delete the temporary worktree branch from the main repo
-  const { code: deleteBranchCode, stderr: deleteBranchError } =
-    await execFileNoThrowWithCwd(gitExe(), ['branch', '-D', worktreeBranch], {
-      cwd: gitRoot,
-    })
-
-  if (deleteBranchCode !== 0) {
-    logForDebugging(
-      `Could not delete agent worktree branch: ${deleteBranchError}`,
-      { level: 'error' },
-    )
-  }
-  return true
+  return removeAgentWorktreeUseCase(
+    createAgentWorktreeLifecycleDependencies(() =>
+      resolveWorktreeHookRuntime(hookRuntime),
+    ),
+    { worktreePath, worktreeBranch, gitRoot, hookBased },
+  )
 }
 
 /**

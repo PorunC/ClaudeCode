@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test'
+import { processHookJSONOutput } from './hookOutputProcessing.js'
+
+test('hook output processing composition preserves messages and boundaries', async () => {
+  expect(processHookJSONOutput.length).toBe(1)
+
+  const success = processHookJSONOutput({
+    json: { continue: false, stopReason: 'stop' },
+    command: 'check.sh',
+    hookName: 'Stop',
+    toolUseID: 'tool-1',
+    hookEvent: 'Stop',
+    stdout: 'stdout',
+    stderr: 'stderr',
+    exitCode: 0,
+    durationMs: 42,
+  })
+  expect(success.preventContinuation).toBe(true)
+  expect(success.stopReason).toBe('stop')
+  expect(success.message.type).toBe('attachment')
+  expect(success.message.attachment).toEqual({
+    type: 'hook_success',
+    hookName: 'Stop',
+    toolUseID: 'tool-1',
+    hookEvent: 'Stop',
+    content: '',
+    stdout: 'stdout',
+    stderr: 'stderr',
+    exitCode: 0,
+    command: 'check.sh',
+    durationMs: 42,
+  })
+
+  const blocked = processHookJSONOutput({
+    json: { decision: 'block' },
+    command: 'check.sh',
+    hookName: 'PreToolUse:Bash',
+    toolUseID: 'tool-2',
+    hookEvent: 'PreToolUse',
+  })
+  expect(blocked.message.attachment).toEqual({
+    type: 'hook_blocking_error',
+    hookName: 'PreToolUse:Bash',
+    toolUseID: 'tool-2',
+    hookEvent: 'PreToolUse',
+    blockingError: {
+      blockingError: 'Blocked by hook',
+      command: 'check.sh',
+    },
+  })
+
+  const [domainSource, applicationSource, bootstrapSource, hooksSource] =
+    await Promise.all([
+      Bun.file(
+        new URL(
+          '../domain/hooks/hookOutputInterpretation.ts',
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(
+        new URL('../application/hooks/processHookOutput.ts', import.meta.url),
+      ).text(),
+      Bun.file(new URL('./hookOutputProcessing.ts', import.meta.url)).text(),
+      Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+    ])
+
+  expect(domainSource).not.toContain('from ')
+  expect(domainSource).not.toContain('process.')
+  expect(domainSource).not.toContain('Bun.')
+  expect(applicationSource).toContain('/domain/hooks/hookOutputInterpretation.js')
+  expect(applicationSource).not.toContain('/bootstrap/')
+  expect(applicationSource).not.toContain('/entrypoints/')
+  expect(applicationSource).not.toContain('/infrastructure/')
+  expect(applicationSource).not.toContain('createAttachmentMessage')
+  expect(bootstrapSource).toContain('/application/hooks/processHookOutput.js')
+  expect(bootstrapSource).toContain(
+    '/infrastructure/messages/createAttachmentMessage.js',
+  )
+  expect(hooksSource).toContain("from '../bootstrap/hookOutputProcessing.js'")
+  expect(hooksSource).not.toContain('function processHookJSONOutput(')
+  expect(hooksSource.match(/processHookJSONOutput\(/g)).toHaveLength(3)
+})

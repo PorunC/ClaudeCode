@@ -3,11 +3,9 @@
  * bootstrap state — gates, cwd, session ID, git context, OAuth, title
  * derivation — then delegates to the bootstrap-free core.
  *
- * Split out of replBridge.ts because the sessionStorage import
- * (getCurrentSessionTitle) transitively pulls in src/commands.ts → the
- * entire slash command + React component tree (~1300 modules). Keeping
- * initBridgeCore in a file that doesn't touch sessionStorage lets
- * daemonBridge.ts import the core without bloating the Agent SDK bundle.
+ * Split out of replBridge.ts so the bootstrap-state and interactive title
+ * dependencies stay out of the daemon-safe core. Active title reads come
+ * from Application state and do not pull transcript storage into this path.
  *
  * Called via dynamic import by useReplBridge (auto-start) and print.ts
  * (SDK -p mode via query.enableRemoteControl).
@@ -15,6 +13,7 @@
 
 import { feature } from 'bun:bundle'
 import { hostname } from 'os'
+import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js'
 import { getOriginalCwd, getSessionId } from '../bootstrap/state.js'
 import type { SDKMessage } from '../entrypoints/agentSdkTypes.js'
 import type { SDKControlResponse } from '../entrypoints/sdk/controlTypes.js'
@@ -41,7 +40,6 @@ import { errorMessage } from '../utils/errors.js'
 import { getBranch, getRemoteUrl } from '../utils/git.js'
 import { toSDKMessages } from '../utils/messages/mappers.js'
 import type { PermissionMode } from '../utils/permissions/PermissionMode.js'
-import { getCurrentSessionTitle } from '../utils/sessionStorage.js'
 import { generateSessionTitle } from '../utils/sessionTitle.js'
 import { generateShortWordSlug } from '../utils/words.js'
 import {
@@ -261,7 +259,7 @@ export async function initReplBridge(
   } else {
     const sessionId = getSessionId()
     const customTitle = sessionId
-      ? getCurrentSessionTitle(sessionId)
+      ? getActiveSessionTitle()
       : undefined
     if (customTitle) {
       title = customTitle
@@ -300,7 +298,7 @@ export async function initReplBridge(
   // generateSessionTitle (Haiku, sentence-case) fire-and-forget upgrade. At
   // count 3: re-generate over the full conversation. Skips entirely if the
   // title is explicit (/remote-control <name> or /rename) — re-checks
-  // sessionStorage at call time so /rename between messages isn't clobbered.
+  // active metadata at call time so /rename between messages isn't clobbered.
   // Skips count 1 if initialMessages already derived (that title is fresh);
   // still refreshes at count 3. v2 passes cse_*; updateBridgeSessionTitle
   // retags internally.
@@ -323,7 +321,7 @@ export async function initReplBridge(
     }).catch(() => {})
   }
   // Fire-and-forget Haiku generation with post-await guards. Re-checks /rename
-  // (sessionStorage), v1 env-lost (lastBridgeSessionId), and same-session
+  // (active metadata), v1 env-lost (lastBridgeSessionId), and same-session
   // out-of-order resolution (genSeq — count-1's Haiku resolving after count-3
   // would clobber the richer title). generateSessionTitle never rejects.
   const generateAndPatch = (input: string, bridgeSessionId: string): void => {
@@ -335,7 +333,7 @@ export async function initReplBridge(
           generated &&
           gen === genSeq &&
           lastBridgeSessionId === bridgeSessionId &&
-          !getCurrentSessionTitle(getSessionId())
+          !getActiveSessionTitle()
         ) {
           patch(generated, bridgeSessionId, atCount)
         }
@@ -343,7 +341,7 @@ export async function initReplBridge(
     )
   }
   const onUserMessage = (text: string, bridgeSessionId: string): boolean => {
-    if (hasExplicitTitle || getCurrentSessionTitle(getSessionId())) {
+    if (hasExplicitTitle || getActiveSessionTitle()) {
       return true
     }
     // v1 env-lost re-creates the session with a new ID. Reset the count so
@@ -519,9 +517,9 @@ export async function initReplBridge(
         )
       }),
     // getCurrentTitle is read on reconnect-after-env-lost to re-title the new
-    // session. /rename writes to session storage; onUserMessage mutates
+    // session. /rename updates active metadata; onUserMessage mutates
     // `title` directly — both paths are picked up here.
-    getCurrentTitle: () => getCurrentSessionTitle(getSessionId()) ?? title,
+    getCurrentTitle: () => getActiveSessionTitle() ?? title,
     onUserMessage,
     toSDKMessages,
     onAuth401: handleOAuth401Error,

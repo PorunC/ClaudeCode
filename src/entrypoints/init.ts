@@ -5,6 +5,7 @@ import type { Attributes, MetricOptions } from '@opentelemetry/api'
 import memoize from 'lodash-es/memoize.js'
 import { getIsNonInteractiveSession } from 'src/bootstrap/state.js'
 import { setGrowthBookExposurePort } from '../application/ports/growthBookExposure.js'
+import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js'
 import { configureLineNumberFormatting } from '../bootstrap/fileFormatting.js'
 import { configureMemoryExtractionPolicy } from '../bootstrap/memoryExtraction.js'
 import { configureRemoteControlStartupPolicy } from '../bootstrap/remoteControlStartup.js'
@@ -38,10 +39,7 @@ import {
   isShuttingDown,
   setupGracefulShutdown,
 } from '../utils/gracefulShutdown.js'
-import {
-  getCurrentSessionTitle,
-  sessionIdExists,
-} from '../utils/sessionStorage.js'
+import { sessionIdExists } from '../utils/sessionStorage.js'
 import {
   applyConfigEnvironmentVariables,
   applySafeConfigEnvironmentVariables,
@@ -103,7 +101,7 @@ export const init = memoize(async (): Promise<void> => {
     })
     setupGracefulShutdown(
       {
-        getCurrentSessionTitle,
+        getCurrentSessionTitle: getActiveSessionTitle,
         sessionIdExists,
       },
       () => import('../utils/hooks.js'),

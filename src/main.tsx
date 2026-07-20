@@ -1887,8 +1887,8 @@ async function run(): Promise<CommanderCommand> {
 
     // Apply --name: cache-only so no orphan file is created before the
     // session ID is finalized by --continue/--resume. materializeSessionFile
-    // persists it on the first user message; REPL's useTerminalTitle reads it
-    // via getCurrentSessionTitle.
+    // persists it on the first user message; REPL reads it from active
+    // Application metadata state.
     const sessionNameArg = options.name?.trim();
     if (sessionNameArg) {
       cacheSessionTitle(sessionNameArg);

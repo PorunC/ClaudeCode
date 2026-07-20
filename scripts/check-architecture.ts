@@ -52,6 +52,8 @@ const SHELL_PREFIX_FACADE = 'src/utils/shell/prefix.ts'
 const SPAWN_MULTI_AGENT_FACADE = 'src/tools/shared/spawnMultiAgent.ts'
 const TEAMMATE_LAYOUT_FACADE = 'src/utils/swarm/teammateLayoutManager.ts'
 const STOP_TASK_FACADE = 'src/tasks/stopTask.ts'
+const LOCAL_MAIN_SESSION_TASK_FACADE =
+  'src/tasks/LocalMainSessionTask.ts'
 const SHELL_FACADE = 'src/utils/Shell.ts'
 const RENAME_COMMAND_FACADE = 'src/commands/rename/rename.ts'
 const TOOL_SEARCH_UTIL_FACADE = 'src/utils/toolSearch.ts'
@@ -555,6 +557,9 @@ const STOP_TASK_FACADE_EXPORT_OWNERS = new Map([
   ['StopTaskError', 'application/tasks/stopTask.ts'],
   ['stopTask', 'bootstrap/taskStopping.ts'],
 ])
+const LOCAL_MAIN_SESSION_TASK_FACADE_EXPORT_OWNERS = new Map([
+  ['isMainSessionTask', 'domain/tasks/mainSession.ts'],
+])
 const SHELL_FACADE_EXPORT_OWNERS = new Map([['setCwd', 'utils/cwd.ts']])
 const RENAME_COMMAND_FACADE_EXPORT_OWNERS = new Map([
   ['call', 'compatibility/commands/rename.ts'],
@@ -890,6 +895,10 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [SPAWN_MULTI_AGENT_FACADE, SPAWN_MULTI_AGENT_FACADE_EXPORT_OWNERS],
   [TEAMMATE_LAYOUT_FACADE, TEAMMATE_LAYOUT_FACADE_EXPORT_OWNERS],
   [STOP_TASK_FACADE, STOP_TASK_FACADE_EXPORT_OWNERS],
+  [
+    LOCAL_MAIN_SESSION_TASK_FACADE,
+    LOCAL_MAIN_SESSION_TASK_FACADE_EXPORT_OWNERS,
+  ],
   [SHELL_FACADE, SHELL_FACADE_EXPORT_OWNERS],
   [RENAME_COMMAND_FACADE, RENAME_COMMAND_FACADE_EXPORT_OWNERS],
   [TOOL_SEARCH_UTIL_FACADE, TOOL_SEARCH_UTIL_FACADE_EXPORT_OWNERS],

@@ -19,6 +19,7 @@ import {
   TASK_NOTIFICATION_TAG,
   TOOL_USE_ID_TAG,
 } from '../constants/xml.js'
+import { isMainSessionTask as hasMainSessionTaskIdentity } from '../domain/tasks/mainSession.js'
 import {
   type QueryRuntimeParams,
   query,
@@ -308,22 +309,9 @@ export function foregroundMainSessionTask(
 /**
  * Check if a task is a main session task (vs a regular agent task).
  */
-export function isMainSessionTask(
+export const isMainSessionTask = hasMainSessionTaskIdentity as (
   task: unknown,
-): task is LocalMainSessionTaskState {
-  if (
-    typeof task !== 'object' ||
-    task === null ||
-    !('type' in task) ||
-    !('agentType' in task)
-  ) {
-    return false
-  }
-  return (
-    task.type === 'local_agent' &&
-    (task as LocalMainSessionTaskState).agentType === 'main-session'
-  )
-}
+) => task is LocalMainSessionTaskState
 
 // Max recent activities to keep for display
 const MAX_RECENT_ACTIVITIES = 5

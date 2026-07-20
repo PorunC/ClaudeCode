@@ -5,7 +5,7 @@ import { executeConfigChangeHooks } from '../../bootstrap/configChangeHooks.js'
 import {
   clearCommandMemoizationCaches,
   clearCommandsCache,
-} from '../../commands.js'
+} from '../../bootstrap/commandCatalogCache.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,

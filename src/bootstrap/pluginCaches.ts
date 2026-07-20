@@ -14,7 +14,7 @@ import {
   removeOrphanedPluginMarker,
   removePluginCacheTree,
 } from '../infrastructure/plugins/orphanedVersionStorage.js'
-import { clearCommandsCache } from '../commands.js'
+import { clearCommandsCache } from './commandCatalogCache.js'
 import { clearAllOutputStylesCache } from '../constants/outputStyles.js'
 import { clearAgentDefinitionsCache } from '../tools/AgentTool/loadAgentsDir.js'
 import { clearPromptCache } from '../tools/SkillTool/skillPromptRuntime.js'

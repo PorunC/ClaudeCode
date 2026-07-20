@@ -3,8 +3,8 @@ import type { Command } from '../commands.js'
 import {
   clearCommandMemoizationCaches,
   clearCommandsCache,
-  getCommands,
-} from '../commands.js'
+} from '../bootstrap/commandCatalogCache.js'
+import { getCommands } from '../commands.js'
 import { onGrowthBookRefresh } from '../services/analytics/growthbook.js'
 import { logError } from '../utils/log.js'
 import { skillChangeDetector } from '../utils/skills/skillChangeDetector.js'

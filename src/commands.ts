@@ -93,11 +93,6 @@ const webCmd = feature('CCR_REMOTE_SETUP')
       require('./commands/remote-setup/index.js') as typeof import('./commands/remote-setup/index.js')
     ).default
   : null
-const clearSkillIndexCache = feature('EXPERIMENTAL_SKILL_SEARCH')
-  ? (
-      require('./services/skillSearch/localSearch.js') as typeof import('./services/skillSearch/localSearch.js')
-    ).clearSkillIndexCache
-  : null
 const subscribePr = feature('KAIROS_GITHUB_WEBHOOKS')
   ? require('./commands/subscribe-pr.js').default
   : null
@@ -153,18 +148,16 @@ import advisor from './commands/advisor.js'
 import { logError } from './utils/log.js'
 import { toError } from './utils/errors.js'
 import { logForDebugging } from './utils/debug.js'
+import { memoizeCommandCatalogLoader } from './bootstrap/commandCatalogCache.js'
 import {
   getSkillDirCommands,
-  clearSkillCaches,
   getDynamicSkills,
 } from './skills/loadSkillsDir.js'
 import { getBundledSkills } from './skills/bundledSkills.js'
 import { getBuiltinPluginSkillCommands } from './plugins/builtinPlugins.js'
 import {
   getPluginCommands,
-  clearPluginCommandCache,
   getPluginSkills,
-  clearPluginSkillsCache,
 } from './utils/plugins/loadPluginCommands.js'
 import memoize from 'lodash-es/memoize.js'
 import { isUsing3PServices, isClaudeAISubscriber } from './utils/auth.js'
@@ -455,27 +448,30 @@ export function meetsAvailabilityRequirement(cmd: Command): boolean {
  * Loads all command sources (skills, plugins, workflows). Memoized by cwd
  * because loading is expensive (disk I/O, dynamic imports).
  */
-const loadAllCommands = memoize(async (cwd: string): Promise<Command[]> => {
-  const [
-    { skillDirCommands, pluginSkills, bundledSkills, builtinPluginSkills },
-    pluginCommands,
-    workflowCommands,
-  ] = await Promise.all([
-    getSkills(cwd),
-    getPluginCommands(),
-    getWorkflowCommands ? getWorkflowCommands(cwd) : Promise.resolve([]),
-  ])
+const loadAllCommands = memoizeCommandCatalogLoader(
+  'loadAllCommands',
+  async (cwd: string): Promise<Command[]> => {
+    const [
+      { skillDirCommands, pluginSkills, bundledSkills, builtinPluginSkills },
+      pluginCommands,
+      workflowCommands,
+    ] = await Promise.all([
+      getSkills(cwd),
+      getPluginCommands(),
+      getWorkflowCommands ? getWorkflowCommands(cwd) : Promise.resolve([]),
+    ])
 
-  return [
-    ...bundledSkills,
-    ...builtinPluginSkills,
-    ...skillDirCommands,
-    ...workflowCommands,
-    ...pluginCommands,
-    ...pluginSkills,
-    ...COMMANDS(),
-  ]
-})
+    return [
+      ...bundledSkills,
+      ...builtinPluginSkills,
+      ...skillDirCommands,
+      ...workflowCommands,
+      ...pluginCommands,
+      ...pluginSkills,
+      ...COMMANDS(),
+    ]
+  },
+)
 
 /**
  * Returns commands available to the current user. The expensive loading is
@@ -525,27 +521,10 @@ export async function getCommands(cwd: string): Promise<Command[]> {
   ]
 }
 
-/**
- * Clears only the memoization caches for commands, WITHOUT clearing skill caches.
- * Use this when dynamic skills are added to invalidate cached command lists.
- */
-export function clearCommandMemoizationCaches(): void {
-  loadAllCommands.cache?.clear?.()
-  getSkillToolCommands.cache?.clear?.()
-  getSlashCommandToolSkills.cache?.clear?.()
-  // getSkillIndex in skillSearch/localSearch.ts is a separate memoization layer
-  // built ON TOP of getSkillToolCommands/getCommands. Clearing only the inner
-  // caches is a no-op for the outer — lodash memoize returns the cached result
-  // without ever reaching the cleared inners. Must clear it explicitly.
-  clearSkillIndexCache?.()
-}
-
-export function clearCommandsCache(): void {
-  clearCommandMemoizationCaches()
-  clearPluginCommandCache()
-  clearPluginSkillsCache()
-  clearSkillCaches()
-}
+export {
+  clearCommandMemoizationCaches,
+  clearCommandsCache,
+} from './bootstrap/commandCatalogCache.js'
 
 /**
  * Filter AppState.mcp.commands to MCP-provided skills (prompt-type,
@@ -569,7 +548,8 @@ export function getMcpSkillCommands(
 
 // SkillTool shows ALL prompt-based commands that the model can invoke
 // This includes both skills (from /skills/) and commands (from /commands/)
-export const getSkillToolCommands = memoize(
+export const getSkillToolCommands = memoizeCommandCatalogLoader(
+  'getSkillToolCommands',
   async (cwd: string): Promise<Command[]> => {
     const allCommands = await getCommands(cwd)
     return allCommands.filter(
@@ -597,7 +577,8 @@ setSkillAvailabilityProvider(async cwd => {
 // Filters commands to include only skills. Skills are commands that provide
 // specialized capabilities for the model to use. They are identified by
 // loadedFrom being 'skills', 'plugin', or 'bundled', or having disableModelInvocation set.
-export const getSlashCommandToolSkills = memoize(
+export const getSlashCommandToolSkills = memoizeCommandCatalogLoader(
+  'getSlashCommandToolSkills',
   async (cwd: string): Promise<Command[]> => {
     try {
       const allCommands = await getCommands(cwd)

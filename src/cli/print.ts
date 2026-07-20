@@ -327,7 +327,8 @@ import {
 import { asSessionId } from 'src/types/ids.js'
 import { jsonStringify } from '../utils/slowOperations.js'
 import { skillChangeDetector } from '../utils/skills/skillChangeDetector.js'
-import { getCommands, clearCommandsCache } from '../commands.js'
+import { clearCommandsCache } from '../bootstrap/commandCatalogCache.js'
+import { getCommands } from '../commands.js'
 import {
   isBareMode,
   isEnvTruthy,

@@ -205,10 +205,16 @@ describe('concrete REPL Hook Bootstrap execution', () => {
 
   test('keeps concrete Hook execution outside the compatibility facade', async () => {
     expect(createReplHookResultStreams.length).toBe(1)
-    const [bootstrapSource, batchSource, facadeSource] = await Promise.all([
+    const [
+      bootstrapSource,
+      batchSource,
+      facadeSource,
+      stopBootstrapSource,
+    ] = await Promise.all([
       Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
     expect(bootstrapSource).toContain("from './executeCommandHook.js'")
@@ -219,7 +225,7 @@ describe('concrete REPL Hook Bootstrap execution', () => {
     expect(bootstrapSource).toContain('createCombinedAbortSignal')
     expect(batchSource).toContain("from './replHookExecution.js'")
     expect(batchSource).toContain('requestPrompt: boundRequestPrompt')
-    expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
+    expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
     expect(facadeSource).not.toContain(
       "from '../bootstrap/replHookExecution.js'",
     )

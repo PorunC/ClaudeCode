@@ -76,6 +76,7 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
     batchSource,
     facadeSource,
     sessionSource,
+    stopBootstrapSource,
   ] = await Promise.all([
       Bun.file(
         new URL(
@@ -89,6 +90,7 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
       Bun.file(
         new URL('../utils/hooks/sessionHooks.ts', import.meta.url),
       ).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
   expect(applicationSource).not.toContain('/bootstrap/')
@@ -102,7 +104,7 @@ test('Hook result aggregation is composed outside its compatibility caller', asy
   expect(bootstrapSource).toContain('/infrastructure/messages/')
   expect(bootstrapSource).toContain('/utils/hooks/sessionHooks.js')
   expect(batchSource).toContain("from './hookResultAggregation.js'")
-  expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
+  expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
   expect(facadeSource).not.toContain(
     "from '../bootstrap/hookResultAggregation.js'",
   )

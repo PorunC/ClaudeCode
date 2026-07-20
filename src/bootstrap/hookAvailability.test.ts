@@ -21,9 +21,9 @@ test('Hook availability gate preserves source precedence and facade boundaries',
   expect(hasHookForEvent('StopFailure', sessionState, 'session-1')).toBe(true)
   expect(hasHookForEvent('StopFailure', sessionState, 'missing')).toBe(false)
 
-  const [bootstrapSource, hooksSource] = await Promise.all([
+  const [bootstrapSource, compositionSource] = await Promise.all([
     Bun.file(new URL('./hookAvailability.ts', import.meta.url)).text(),
-    Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+    Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
   ])
 
   expect(bootstrapSource).toContain(
@@ -34,7 +34,9 @@ test('Hook availability gate preserves source precedence and facade boundaries',
   expect(bootstrapSource).not.toContain('/infrastructure/')
   expect(bootstrapSource).not.toContain('process.')
   expect(bootstrapSource).not.toContain('Bun.')
-  expect(hooksSource).toContain("from '../bootstrap/hookAvailability.js'")
-  expect(hooksSource).not.toContain('function hasHookForEvent(')
-  expect(hooksSource).not.toContain('getHooksConfigFromSnapshot()?.[hookEvent]')
+  expect(compositionSource).toContain("from './hookAvailability.js'")
+  expect(compositionSource).not.toContain('function hasHookForEvent(')
+  expect(compositionSource).not.toContain(
+    'getHooksConfigFromSnapshot()?.[hookEvent]',
+  )
 })

@@ -23,7 +23,13 @@ test('Hook telemetry composition protects marketplace identity at Bootstrap', as
     },
   })
 
-  const [domainSource, bootstrapSource, batchSource, facadeSource] =
+  const [
+    domainSource,
+    bootstrapSource,
+    batchSource,
+    facadeSource,
+    stopBootstrapSource,
+  ] =
     await Promise.all([
       Bun.file(
         new URL('../domain/hooks/runTelemetry.ts', import.meta.url),
@@ -31,6 +37,7 @@ test('Hook telemetry composition protects marketplace identity at Bootstrap', as
       Bun.file(new URL('./hookRunTelemetry.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
   expect(domainSource).not.toContain('/bootstrap/')
@@ -41,7 +48,7 @@ test('Hook telemetry composition protects marketplace identity at Bootstrap', as
   expect(bootstrapSource).toContain('/domain/hooks/runTelemetry.js')
   expect(bootstrapSource).toContain('/utils/plugins/schemas.js')
   expect(batchSource).toContain("from './hookRunTelemetry.js'")
-  expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
+  expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
   expect(facadeSource).not.toContain(
     "from '../bootstrap/hookRunTelemetry.js'",
   )

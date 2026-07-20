@@ -20,7 +20,8 @@ test('hook output parser composition preserves behavior and boundaries', async (
     outsideReplSource,
     replExecutionSource,
     replBatchSource,
-    hooksSource,
+    facadeSource,
+    stopBootstrapSource,
   ] = await Promise.all([
       Bun.file(
         new URL('../application/hooks/hookOutputParsing.ts', import.meta.url),
@@ -30,6 +31,7 @@ test('hook output parser composition preserves behavior and boundaries', async (
       Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
   expect(applicationSource).not.toContain('/bootstrap/')
@@ -45,14 +47,14 @@ test('hook output parser composition preserves behavior and boundaries', async (
   expect(outsideReplSource).toContain("from './hookOutputParsing.js'")
   expect(replExecutionSource).toContain("from './hookOutputParsing.js'")
   expect(replBatchSource).toContain("from './replHookExecution.js'")
-  expect(hooksSource).toContain("from '../bootstrap/hooksInRepl.js'")
-  expect(hooksSource).not.toContain("from '../bootstrap/hookOutputParsing.js'")
-  expect(hooksSource).not.toContain('function validateHookJson(')
-  expect(hooksSource).not.toContain('function parseHookOutput(')
-  expect(hooksSource).not.toContain('function parseHttpHookOutput(')
-  expect(hooksSource).not.toContain('hookJSONOutputSchema')
-  expect(hooksSource).not.toContain('parseHookOutput(')
-  expect(hooksSource).not.toContain('parseHttpHookOutput(')
+  expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
+  expect(facadeSource).not.toContain("from '../bootstrap/hookOutputParsing.js'")
+  expect(facadeSource).not.toContain('function validateHookJson(')
+  expect(facadeSource).not.toContain('function parseHookOutput(')
+  expect(facadeSource).not.toContain('function parseHttpHookOutput(')
+  expect(facadeSource).not.toContain('hookJSONOutputSchema')
+  expect(facadeSource).not.toContain('parseHookOutput(')
+  expect(facadeSource).not.toContain('parseHttpHookOutput(')
   expect(replExecutionSource.match(/parseHookOutput\(/g)).toHaveLength(1)
   expect(replExecutionSource.match(/parseHttpHookOutput\(/g)).toHaveLength(1)
   expect(outsideReplSource.match(/parseHookOutput\(/g)).toHaveLength(1)

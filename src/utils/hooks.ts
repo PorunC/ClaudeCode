@@ -3,18 +3,13 @@
  * Hooks are user-defined shell commands that can be executed at various points
  * in Claude Code's lifecycle.
  */
-import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 export type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 import type { HookOutsideReplResult } from '../application/hooks/runHooksOutsideRepl.js'
 export type { HookOutsideReplResult } from '../application/hooks/runHooksOutsideRepl.js'
-import {
-  DEFAULT_HOOK_EXECUTION_TIMEOUT_MS as TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-} from '../application/hooks/prepareHookCommandExecution.js'
 export type {
   InstructionsLoadReason,
   InstructionsMemoryType,
 } from '../application/hooks/instructionsLoaded.js'
-import { randomUUID } from 'crypto'
 import {
   createProductionAgentHookExecutor,
   type AgentHookModuleLoader,
@@ -80,13 +75,12 @@ export {
 }
 import { getMatchingHooks } from '../bootstrap/hookMatching.js'
 export { getMatchingHooks }
-import { hasHookForEvent } from '../bootstrap/hookAvailability.js'
 import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
 export { executeStopFailureHooks }
 import { createCollaborationLifecycleHookRuntime } from '../bootstrap/collaborationLifecycleHooks.js'
+import { createStopHookRuntime } from '../bootstrap/stopHooks.js'
 import { createToolLifecycleHookRuntime } from '../bootstrap/toolLifecycleHooks.js'
 import { createUserPromptSubmitHookRuntime } from '../bootstrap/userPromptSubmitHooks.js'
-import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
 export type { HookResult } from '../application/ports/agentHook.js'
 export type { HookBlockingError } from '../domain/hooks/hookBlockingError.js'
@@ -106,21 +100,7 @@ export {
   getTeammateIdleHookMessage,
   getUserPromptSubmitHookBlockingMessage,
 }
-import { getSessionId } from '../bootstrap/state.js'
-import { getAgentTranscriptPath } from './sessionStorage.js'
-import type { AgentId } from '../types/ids.js'
-import type { PromptRequest, PromptResponse } from '../types/hooks.js'
-import type {
-  HookEvent,
-  HookInput,
-  StopHookInput,
-  SubagentStopHookInput,
-} from 'src/entrypoints/agentSdkTypes.js'
-import { logForDebugging } from './debug.js'
-import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
-import { extractTextContent } from '../domain/conversation/messageText.js'
 import type { ToolUseContext } from '../Tool.js'
-import type { Message, AssistantMessage } from '../types/message.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
 const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
@@ -152,143 +132,8 @@ export const {
 } = createCollaborationLifecycleHookRuntime(agentHookExecutor)
 export const executeUserPromptSubmitHooks =
   createUserPromptSubmitHookRuntime(agentHookExecutor)
-
-/**
- * Lightweight existence check for hooks on a given event. Mirrors the sources
- * assembled by Bootstrap Hook matching but stops at the first hit without
- * building the full merged config.
- *
- * Intentionally over-approximates: returns true if any matcher exists for the
- * event, even if managed-only filtering or pattern matching would later
- * discard it. A false positive just means we proceed to the full matching
- * path; a false negative would skip a hook, so we err on the side of true.
- *
- * Used to skip createBaseHookInput (getTranscriptPathForSession path joins)
- * and getMatchingHooks on hot paths where hooks are typically unconfigured.
- * See hasInstructionsLoadedHook / hasWorktreeCreateHook for the same pattern.
- */
-/**
- * Common logic for executing hooks
- * @param hookInput The structured hook input that will be validated and converted to JSON
- * @param toolUseID The ID for tracking this hook execution
- * @param matchQuery The query to match against hook matchers
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @param toolUseContext Optional ToolUseContext for prompt-based hooks (required if using prompt hooks)
- * @param messages Optional conversation history for prompt/function hooks
- * @returns Async generator that yields progress messages and hook results
- */
-async function* executeHooks({
-  hookInput,
-  toolUseID,
-  matchQuery,
-  signal,
-  timeoutMs = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  toolUseContext,
-  messages,
-  forceSyncExecution,
-  requestPrompt,
-  toolInputSummary,
-}: {
-  hookInput: HookInput
-  toolUseID: string
-  matchQuery?: string
-  signal?: AbortSignal
-  timeoutMs?: number
-  toolUseContext?: ToolUseContext
-  messages?: Message[]
-  forceSyncExecution?: boolean
-  requestPrompt?: (
-    sourceName: string,
-    toolInputSummary?: string | null,
-  ) => (request: PromptRequest) => Promise<PromptResponse>
-  toolInputSummary?: string | null
-}): AsyncGenerator<AggregatedHookResult> {
-  yield* executeHooksInRepl({
-    hookInput,
-    toolUseID,
-    matchQuery,
-    signal,
-    timeoutMs,
-    toolUseContext,
-    messages,
-    forceSyncExecution,
-    requestPrompt,
-    toolInputSummary,
-    agentHookExecutor,
-  })
-}
+export const executeStopHooks = createStopHookRuntime(agentHookExecutor)
 
 export function hasBlockingResult(results: HookOutsideReplResult[]): boolean {
   return results.some(r => r.blocked)
-}
-
-/**
- * Execute stop hooks if configured
- * @param toolUseContext ToolUseContext for prompt-based hooks
- * @param permissionMode permission mode from toolPermissionContext
- * @param signal AbortSignal to cancel hook execution
- * @param stopHookActive Whether this call is happening within another stop hook
- * @param isSubagent Whether the current execution context is a subagent
- * @param messages Optional conversation history for prompt/function hooks
- * @returns Async generator that yields progress messages and blocking errors
- */
-export async function* executeStopHooks(
-  permissionMode?: string,
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  stopHookActive: boolean = false,
-  subagentId?: AgentId,
-  toolUseContext?: ToolUseContext,
-  messages?: Message[],
-  agentType?: string,
-  requestPrompt?: (
-    sourceName: string,
-    toolInputSummary?: string | null,
-  ) => (request: PromptRequest) => Promise<PromptResponse>,
-): AsyncGenerator<AggregatedHookResult> {
-  const hookEvent = subagentId ? 'SubagentStop' : 'Stop'
-  const appState = toolUseContext?.getAppState()
-  const sessionId = toolUseContext?.agentId ?? getSessionId()
-  if (!hasHookForEvent(hookEvent, appState, sessionId)) {
-    return
-  }
-
-  // Extract text content from the last assistant message so hooks can
-  // inspect the final response without reading the transcript file.
-  const lastAssistantMessage = messages
-    ? getLastAssistantMessage(messages)
-    : undefined
-  const lastAssistantText = lastAssistantMessage
-    ? extractTextContent(lastAssistantMessage.message.content, '\n').trim() ||
-      undefined
-    : undefined
-
-  const hookInput: StopHookInput | SubagentStopHookInput = subagentId
-    ? {
-        ...createBaseHookInput(permissionMode),
-        hook_event_name: 'SubagentStop',
-        stop_hook_active: stopHookActive,
-        agent_id: subagentId,
-        agent_transcript_path: getAgentTranscriptPath(subagentId),
-        agent_type: agentType ?? '',
-        last_assistant_message: lastAssistantText,
-      }
-    : {
-        ...createBaseHookInput(permissionMode),
-        hook_event_name: 'Stop',
-        stop_hook_active: stopHookActive,
-        last_assistant_message: lastAssistantText,
-      }
-
-  // Trust check is now centralized in executeHooks()
-  yield* executeHooks({
-    hookInput,
-    toolUseID: randomUUID(),
-    signal,
-    timeoutMs,
-    toolUseContext,
-    messages,
-    requestPrompt,
-  })
 }

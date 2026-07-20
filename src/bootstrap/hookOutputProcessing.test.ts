@@ -55,7 +55,8 @@ test('hook output processing composition preserves messages and boundaries', asy
     bootstrapSource,
     replExecutionSource,
     replBatchSource,
-    hooksSource,
+    facadeSource,
+    stopBootstrapSource,
   ] = await Promise.all([
       Bun.file(
         new URL(
@@ -70,6 +71,7 @@ test('hook output processing composition preserves messages and boundaries', asy
       Bun.file(new URL('./replHookExecution.ts', import.meta.url)).text(),
       Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
   expect(domainSource).toContain('./hookBlockingError.js')
@@ -90,10 +92,10 @@ test('hook output processing composition preserves messages and boundaries', asy
   expect(replExecutionSource).toContain("from './hookOutputProcessing.js'")
   expect(replExecutionSource.match(/processHookJSONOutput\(/g)).toHaveLength(3)
   expect(replBatchSource).toContain("from './replHookExecution.js'")
-  expect(hooksSource).toContain("from '../bootstrap/hooksInRepl.js'")
-  expect(hooksSource).not.toContain(
+  expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
+  expect(facadeSource).not.toContain(
     "from '../bootstrap/hookOutputProcessing.js'",
   )
-  expect(hooksSource).not.toContain('function processHookJSONOutput(')
-  expect(hooksSource).not.toContain('processHookJSONOutput(')
+  expect(facadeSource).not.toContain('function processHookJSONOutput(')
+  expect(facadeSource).not.toContain('processHookJSONOutput(')
 })

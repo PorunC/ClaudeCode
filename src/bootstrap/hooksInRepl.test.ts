@@ -43,13 +43,19 @@ test('REPL Hook batch composition keeps gates lazy and orchestration layered', a
     }
   }
 
-  const [applicationSource, bootstrapSource, facadeSource] =
+  const [
+    applicationSource,
+    bootstrapSource,
+    facadeSource,
+    stopBootstrapSource,
+  ] =
     await Promise.all([
       Bun.file(
         new URL('../application/hooks/runHooksInRepl.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hooksInRepl.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+      Bun.file(new URL('./stopHooks.ts', import.meta.url)).text(),
     ])
 
   expect(applicationSource).not.toContain('/bootstrap/')
@@ -65,8 +71,9 @@ test('REPL Hook batch composition keeps gates lazy and orchestration layered', a
   expect(bootstrapSource).toContain('process.env.CLAUDE_CODE_SIMPLE')
   expect(bootstrapSource).toContain("'tengu_repl_hook_finished'")
   expect(bootstrapSource).toContain("'hook_execution_start'")
-  expect(facadeSource).toContain("from '../bootstrap/hooksInRepl.js'")
-  expect(facadeSource).toContain('agentHookExecutor,')
+  expect(stopBootstrapSource).toContain("from './hooksInRepl.js'")
+  expect(stopBootstrapSource).toContain('agentHookExecutor')
+  expect(facadeSource).toContain('agentHookExecutor')
   expect(facadeSource).not.toContain('tengu_repl_hook_finished')
   expect(facadeSource).not.toContain('hook_execution_start')
   expect(facadeSource).not.toContain('getHookDefinitionsForTelemetry')

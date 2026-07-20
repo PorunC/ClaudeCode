@@ -147,6 +147,7 @@ import { configureTasksCommandLoader } from 'src/commands/tasks/index.js';
 import { configureClearCommandLoader } from 'src/commands/clear/index.js';
 import { configurePermissionsCommandLoader } from 'src/commands/permissions/index.js';
 import { configureMcpCommandLoader } from 'src/commands/mcp/index.js';
+import { configurePluginCommandLoader } from 'src/commands/plugin/index.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
 import { clearServerCache } from 'src/services/mcp/client.js';
@@ -525,6 +526,7 @@ export async function main() {
   configureClearCommandLoader(() => import('./commands/clear/clear.js'));
   configurePermissionsCommandLoader(() => import('./commands/permissions/permissions.js'));
   configureMcpCommandLoader(() => import('./commands/mcp/mcp.js'));
+  configurePluginCommandLoader(() => import('./commands/plugin/plugin.js'));
 
   // Preserve the restored debug alias without registering an invalid
   // multi-character short flag in Commander.

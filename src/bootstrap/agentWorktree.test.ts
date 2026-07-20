@@ -76,7 +76,7 @@ describe('agent worktree Bootstrap composition', () => {
     )
     for (const expectedPath of [
       '../../bootstrap/agentWorktree.js',
-      '../../utils/hooks.js',
+      '../../bootstrap/worktreeHooks.js',
     ]) {
       expect(
         agentToolImports.some(

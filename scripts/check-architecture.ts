@@ -401,6 +401,7 @@ const ATTACHMENTS_FACADE_EXPORT_OWNERS = new Map([
 ])
 const HOOKS_FACADE_EXPORT_OWNERS = new Map([
   ['hasBlockingResult', 'application/hooks/hasBlockingResult.ts'],
+  ['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts'],
 ])
 const ADVISOR_FACADE_EXPORT_OWNERS = new Map([
   ['AdvisorBlock', 'domain/conversation/advisorBlocks.ts'],

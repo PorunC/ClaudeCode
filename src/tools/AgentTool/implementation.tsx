@@ -30,7 +30,7 @@ import { logForDebugging } from '../../utils/debug.js';
 import { isEnvTruthy } from '../../utils/envUtils.js';
 import { AbortError, errorMessage, toError } from '../../utils/errors.js';
 import type { CacheSafeParams } from '../../utils/forkedAgent.js';
-import { worktreeHookRuntime } from '../../utils/hooks.js';
+import { worktreeHookRuntime } from '../../bootstrap/worktreeHooks.js';
 import { lazySchema } from '../../utils/lazySchema.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';

@@ -67,7 +67,7 @@ describe('worktree hook composition', () => {
       imports.some(
         imported =>
           imported.kind === 'require-call' &&
-          imported.path === './hooks.js',
+          imported.path === '../bootstrap/worktreeHooks.js',
       ),
     ).toBe(true)
   })

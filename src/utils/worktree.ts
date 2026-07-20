@@ -45,7 +45,8 @@ function resolveWorktreeHookRuntime(
 ): WorktreeHookRuntime {
   if (runtime) return runtime
   /* eslint-disable-next-line @typescript-eslint/no-require-imports */
-  return (require('./hooks.js') as WorktreeHookModule).worktreeHookRuntime
+  return (require('../bootstrap/worktreeHooks.js') as WorktreeHookModule)
+    .worktreeHookRuntime
 }
 
 /**

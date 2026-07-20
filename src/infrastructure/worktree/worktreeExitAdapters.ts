@@ -2,6 +2,7 @@ import type {
   WorktreeExitDependencies,
   WorktreeExitSession,
 } from '../../application/worktree/exitWorktree.js'
+import type { WorktreeHookRuntime } from '../../application/ports/worktreeHooks.js'
 import {
   getCurrentWorktreeSession,
   worktreeSessionState,
@@ -12,7 +13,6 @@ import { logEvent } from '../../services/analytics/index.js'
 import { setCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
 import { execFileNoThrow } from '../../utils/execFileNoThrow.js'
-import { worktreeHookRuntime } from '../../utils/hooks.js'
 import { getPlansDirectory } from '../../utils/plans.js'
 import { saveWorktreeState } from '../../utils/sessionStorage.js'
 import {
@@ -50,26 +50,31 @@ export type WorktreeExitSystem = {
   reportCleanupFailure(error: unknown): void
 }
 
-const productionSystem: WorktreeExitSystem = {
-  getCurrentSession: getCurrentWorktreeSession,
-  execute: (command, args) => execFileNoThrow(command, args),
-  keepWorktree: () => keepWorktree(worktreeSessionState),
-  removeWorktree: () =>
-    removeWorktreeSession(
-      path => worktreeHookRuntime.executeWorktreeRemoveHook(path),
-      worktreeSessionState,
-    ),
-  terminateTmux: killTmuxSession,
-  changeProcessCwd: cwd => process.chdir(cwd),
-  setApplicationCwd: setCwd,
-  clearPersistedWorktree: () => saveWorktreeState(null),
-  clearPlansCache: () => getPlansDirectory.cache.clear?.(),
-  logExitEvent: logEvent,
-  reportCleanupFailure: error => {
-    logForDebugging(`Failed to clean up worktree: ${error}`, {
-      level: 'error',
-    })
-  },
+/** Bind worktree exit I/O to the Hook runtime supplied by composition. */
+export function createProductionWorktreeExitSystem(
+  hookRuntime: WorktreeHookRuntime,
+): WorktreeExitSystem {
+  return {
+    getCurrentSession: getCurrentWorktreeSession,
+    execute: (command, args) => execFileNoThrow(command, args),
+    keepWorktree: () => keepWorktree(worktreeSessionState),
+    removeWorktree: () =>
+      removeWorktreeSession(
+        path => hookRuntime.executeWorktreeRemoveHook(path),
+        worktreeSessionState,
+      ),
+    terminateTmux: killTmuxSession,
+    changeProcessCwd: cwd => process.chdir(cwd),
+    setApplicationCwd: setCwd,
+    clearPersistedWorktree: () => saveWorktreeState(null),
+    clearPlansCache: () => getPlansDirectory.cache.clear?.(),
+    logExitEvent: logEvent,
+    reportCleanupFailure: error => {
+      logForDebugging(`Failed to clean up worktree: ${error}`, {
+        level: 'error',
+      })
+    },
+  }
 }
 
 function countChangedFiles(statusOutput: string): number {
@@ -80,7 +85,7 @@ function countChangedFiles(statusOutput: string): number {
 }
 
 export function createWorktreeExitDependencies(
-  system: WorktreeExitSystem = productionSystem,
+  system: WorktreeExitSystem,
 ): WorktreeExitDependencies {
   return {
     getCurrentSession: system.getCurrentSession,
@@ -120,5 +125,3 @@ export function createWorktreeExitDependencies(
     reportCleanupFailure: system.reportCleanupFailure,
   }
 }
-
-export const worktreeExitDependencies = createWorktreeExitDependencies()

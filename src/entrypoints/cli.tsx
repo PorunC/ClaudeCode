@@ -270,7 +270,7 @@ async function main(): Promise<void> {
       } = await import('../presentation/worktree/tmuxWorktreeOutput.js');
       const {
         worktreeHookRuntime
-      } = await import('../utils/hooks.js');
+      } = await import('../bootstrap/worktreeHooks.js');
       const result = await composeTmuxWorktreeFastPath(
         () => worktreeHookRuntime,
         {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { WorktreeExitSession } from '../../application/worktree/exitWorktree.js'
 import {
+  createProductionWorktreeExitSystem,
   createWorktreeExitDependencies,
   type WorktreeExitSystem,
 } from './worktreeExitAdapters.js'
@@ -45,6 +46,17 @@ function createSystem(events: unknown[]): WorktreeExitSystem {
 }
 
 describe('worktree exit infrastructure adapters', () => {
+  test('requires the Hook runtime from composition', async () => {
+    expect(createProductionWorktreeExitSystem.length).toBe(1)
+    const source = await Bun.file(
+      new URL('./worktreeExitAdapters.ts', import.meta.url),
+    ).text()
+
+    expect(source).toContain('/application/ports/worktreeHooks.js')
+    expect(source).toContain('hookRuntime.executeWorktreeRemoveHook')
+    expect(source).not.toContain('/utils/hooks.js')
+  })
+
   test('reads Git status before the worktree commit count', async () => {
     const events: unknown[] = []
     const dependencies = createWorktreeExitDependencies(createSystem(events))

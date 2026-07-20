@@ -18,7 +18,7 @@ import { logForDiagnosticsNoPII } from '../utils/diagLogs.js'
 import { isEnvTruthy, isInProtectedNamespace } from '../utils/envUtils.js'
 import { errorMessage } from '../utils/errors.js'
 import { truncateToWidth } from '../utils/format.js'
-import { worktreeHookRuntime } from '../utils/hooks.js'
+import { worktreeHookRuntime } from '../bootstrap/worktreeHooks.js'
 import { logError } from '../utils/log.js'
 import { sleep } from '../utils/sleep.js'
 import {

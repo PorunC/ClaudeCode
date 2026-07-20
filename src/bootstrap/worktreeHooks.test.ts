@@ -40,6 +40,38 @@ test('worktree hook facade preserves signatures and production composition', asy
       Bun.file(new URL('./worktreeHooks.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
+  const [
+    enterSource,
+    exitSource,
+    startupSource,
+    worktreeExitSource,
+    bridgeSource,
+    cliSource,
+    agentToolSource,
+    worktreeCompatibilitySource,
+    exitAdapterSource,
+    architectureSource,
+  ] = await Promise.all([
+    Bun.file(new URL('./enterWorktreeTool.ts', import.meta.url)).text(),
+    Bun.file(new URL('./exitWorktreeTool.ts', import.meta.url)).text(),
+    Bun.file(new URL('./startupWorktree.ts', import.meta.url)).text(),
+    Bun.file(new URL('./worktreeExit.ts', import.meta.url)).text(),
+    Bun.file(new URL('../bridge/bridgeMain.ts', import.meta.url)).text(),
+    Bun.file(new URL('../entrypoints/cli.tsx', import.meta.url)).text(),
+    Bun.file(
+      new URL('../tools/AgentTool/implementation.tsx', import.meta.url),
+    ).text(),
+    Bun.file(new URL('../utils/worktree.ts', import.meta.url)).text(),
+    Bun.file(
+      new URL(
+        '../infrastructure/worktree/worktreeExitAdapters.ts',
+        import.meta.url,
+      ),
+    ).text(),
+    Bun.file(
+      new URL('../../scripts/check-architecture.ts', import.meta.url),
+    ).text(),
+  ])
 
   expect(domainSource).not.toContain('/application/')
   expect(domainSource).not.toContain('/bootstrap/')
@@ -79,4 +111,34 @@ test('worktree hook facade preserves signatures and production composition', asy
   )
   expect(facadeSource).not.toContain('shouldAllowManagedHooksOnly')
   expect(facadeSource).not.toContain('WorktreeHookRuntime')
+
+  for (const consumerSource of [
+    enterSource,
+    exitSource,
+    startupSource,
+    worktreeExitSource,
+    bridgeSource,
+    cliSource,
+    agentToolSource,
+    worktreeCompatibilitySource,
+  ]) {
+    expect(consumerSource).toContain('worktreeHooks.js')
+    expect(consumerSource).not.toContain('utils/hooks.js')
+    expect(consumerSource).not.toContain(
+      'require(' + "'./hooks.js'",
+    )
+  }
+  expect(exitAdapterSource).toContain(
+    '/application/ports/worktreeHooks.js',
+  )
+  expect(exitAdapterSource).toContain(
+    'hookRuntime.executeWorktreeRemoveHook',
+  )
+  expect(exitAdapterSource).not.toContain('/utils/hooks.js')
+  expect(worktreeExitSource).toContain(
+    'createProductionWorktreeExitSystem(worktreeHookRuntime)',
+  )
+  expect(architectureSource).toContain(
+    "['worktreeHookRuntime', 'bootstrap/worktreeHooks.ts']",
+  )
 })

@@ -40,6 +40,7 @@ import {
   type MatchedHook,
 } from '../bootstrap/hookMatching.js'
 export { getMatchingHooks }
+import { summarizeHookRunTelemetry } from '../bootstrap/hookRunTelemetry.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -71,7 +72,6 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from 'src/services/analytics/index.js'
 import { logOTelEvent } from './telemetry/events.js'
-import { ALLOWED_OFFICIAL_MARKETPLACE_NAMES } from './plugins/schemas.js'
 import {
   startHookSpan,
   endHookSpan,
@@ -185,45 +185,6 @@ export type AggregatedHookResult = {
   elicitationResponse?: ElicitationResponse
   elicitationResultResponse?: ElicitationResponse
   retry?: boolean
-}
-
-function isInternalHook(matched: MatchedHook): boolean {
-  return matched.hook.type === 'callback' && matched.hook.internal === true
-}
-
-/**
- * Build a map of {sanitizedPluginName: hookCount} from matched hooks.
- * Only logs actual names for official marketplace plugins; others become 'third-party'.
- */
-function getPluginHookCounts(
-  hooks: MatchedHook[],
-): Record<string, number> | undefined {
-  const pluginHooks = hooks.filter(h => h.pluginId)
-  if (pluginHooks.length === 0) {
-    return undefined
-  }
-  const counts: Record<string, number> = {}
-  for (const h of pluginHooks) {
-    const atIndex = h.pluginId!.lastIndexOf('@')
-    const isOfficial =
-      atIndex > 0 &&
-      ALLOWED_OFFICIAL_MARKETPLACE_NAMES.has(h.pluginId!.slice(atIndex + 1))
-    const key = isOfficial ? h.pluginId! : 'third-party'
-    counts[key] = (counts[key] || 0) + 1
-  }
-  return counts
-}
-
-
-/**
- * Build a map of {hookType: count} from matched hooks.
- */
-function getHookTypeCounts(hooks: MatchedHook[]): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const h of hooks) {
-    counts[h.hook.type] = (counts[h.hook.type] || 0) + 1
-  }
-  return counts
 }
 
 /**
@@ -396,20 +357,18 @@ async function* executeHooks({
     return
   }
 
-  const userHooks = matchingHooks.filter(h => !isInternalHook(h))
-  if (userHooks.length > 0) {
-    const pluginHookCounts = getPluginHookCounts(userHooks)
-    const hookTypeCounts = getHookTypeCounts(userHooks)
+  const hookTelemetry = summarizeHookRunTelemetry(matchingHooks)
+  if (hookTelemetry.userHookCount > 0) {
     logEvent(`tengu_run_hook`, {
       hookName:
         hookName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      numCommands: userHooks.length,
+      numCommands: hookTelemetry.userHookCount,
       hookTypeCounts: jsonStringify(
-        hookTypeCounts,
+        hookTelemetry.hookTypeCounts,
       ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      ...(pluginHookCounts && {
+      ...(hookTelemetry.pluginHookCounts && {
         pluginHookCounts: jsonStringify(
-          pluginHookCounts,
+          hookTelemetry.pluginHookCounts,
         ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       }),
     })
@@ -1432,20 +1391,18 @@ async function executeHooksOutsideREPL({
     return []
   }
 
-  const userHooks = matchingHooks.filter(h => !isInternalHook(h))
-  if (userHooks.length > 0) {
-    const pluginHookCounts = getPluginHookCounts(userHooks)
-    const hookTypeCounts = getHookTypeCounts(userHooks)
+  const hookTelemetry = summarizeHookRunTelemetry(matchingHooks)
+  if (hookTelemetry.userHookCount > 0) {
     logEvent(`tengu_run_hook`, {
       hookName:
         hookName as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      numCommands: userHooks.length,
+      numCommands: hookTelemetry.userHookCount,
       hookTypeCounts: jsonStringify(
-        hookTypeCounts,
+        hookTelemetry.hookTypeCounts,
       ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      ...(pluginHookCounts && {
+      ...(hookTelemetry.pluginHookCounts && {
         pluginHookCounts: jsonStringify(
-          pluginHookCounts,
+          hookTelemetry.pluginHookCounts,
         ) as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       }),
     })

@@ -59,6 +59,8 @@ import { executePostCompactHooks } from '../bootstrap/postCompactHooks.js'
 export { executePostCompactHooks }
 import { executePreCompactHooks } from '../bootstrap/preCompactHooks.js'
 export { executePreCompactHooks }
+import { executeSessionEndHooks } from '../bootstrap/sessionEndHooks.js'
+export { executeSessionEndHooks }
 import {
   executeWorktreeCreateHook,
   executeWorktreeRemoveHook,
@@ -76,7 +78,6 @@ export { getMatchingHooks }
 import { hasHookForEvent } from '../bootstrap/hookAvailability.js'
 import { executeStopFailureHooks } from '../bootstrap/stopFailureHooks.js'
 export { executeStopFailureHooks }
-import { executeHooksOutsideRepl as executeHooksOutsideREPL } from '../bootstrap/hooksOutsideRepl.js'
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type {
   AgentHookQuery,
@@ -98,7 +99,6 @@ import type {
   PermissionDeniedHookInput,
   PreToolUseHookInput,
   SessionStartHookInput,
-  SessionEndHookInput,
   SetupHookInput,
   StopHookInput,
   SubagentStartHookInput,
@@ -109,15 +109,12 @@ import type {
   UserPromptSubmitHookInput,
   PermissionRequestHookInput,
   PermissionUpdate,
-  ExitReason,
 } from 'src/entrypoints/agentSdkTypes.js'
 import { logForDebugging } from './debug.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { Message, AssistantMessage } from '../types/message.js'
-import { clearSessionHooks } from './hooks/sessionHooks.js'
-import type { AppState } from '../state/AppStateStore.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
 const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
@@ -774,58 +771,6 @@ export async function* executeSubagentStartHooks(
     signal,
     timeoutMs,
   })
-}
-
-/**
- * Execute session end hooks if configured
- * @param reason The reason for ending the session
- * @param options Optional parameters including app state functions and signal
- * @returns Promise that resolves when all hooks complete
- */
-export async function executeSessionEndHooks(
-  reason: ExitReason,
-  options?: {
-    getAppState?: () => AppState
-    setAppState?: (updater: (prev: AppState) => AppState) => void
-    signal?: AbortSignal
-    timeoutMs?: number
-  },
-): Promise<void> {
-  const {
-    getAppState,
-    setAppState,
-    signal,
-    timeoutMs = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-  } = options || {}
-
-  const hookInput: SessionEndHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'SessionEnd',
-    reason,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    getAppState,
-    hookInput,
-    matchQuery: reason,
-    signal,
-    timeoutMs,
-  })
-
-  // During shutdown, Ink is unmounted so we can write directly to stderr
-  for (const result of results) {
-    if (!result.succeeded && result.output) {
-      process.stderr.write(
-        `SessionEnd hook [${result.command}] failed: ${result.output}\n`,
-      )
-    }
-  }
-
-  // Clear session hooks after execution
-  if (setAppState) {
-    const sessionId = getSessionId()
-    clearSessionHooks(setAppState, sessionId)
-  }
 }
 
 /**

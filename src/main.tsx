@@ -531,7 +531,7 @@ export async function main() {
   profileCheckpoint('main_function_start');
   configureAgentTeamTools();
   configureTeleportMessageDeserializer(deserializeMessages);
-  configureSessionEndHookRuntime(() => import('./utils/hooks.js'));
+  configureSessionEndHookRuntime(() => import('./bootstrap/sessionEndHooks.js'));
   configureInstructionsLoadedHookRuntime(() => import('./utils/hooks.js'));
   configureAgentsCommandLoader(async () => {
     const { createAgentsCommandCall } = await import('./commands/agents/agents.js');

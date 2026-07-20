@@ -105,7 +105,12 @@ describe('non-REPL Hook Bootstrap composition', () => {
     expect(executeHooksOutsideRepl.length).toBe(1)
     expect(executeOutsideReplHook.length).toBe(1)
 
-    const [applicationSource, bootstrapSource, facadeSource] =
+    const [
+      applicationSource,
+      bootstrapSource,
+      facadeSource,
+      sessionEndBootstrapSource,
+    ] =
       await Promise.all([
         Bun.file(
           new URL(
@@ -115,6 +120,7 @@ describe('non-REPL Hook Bootstrap composition', () => {
         ).text(),
         Bun.file(new URL('./hooksOutsideRepl.ts', import.meta.url)).text(),
         Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
+        Bun.file(new URL('./sessionEndHooks.ts', import.meta.url)).text(),
       ])
 
     expect(applicationSource).toContain('/domain/hooks/runTelemetry.js')
@@ -131,8 +137,11 @@ describe('non-REPL Hook Bootstrap composition', () => {
     expect(bootstrapSource).toContain('/utils/hooks/execHttpHook.js')
     expect(bootstrapSource).toContain('process.env.CLAUDE_CODE_SIMPLE')
 
-    expect(facadeSource).toContain(
+    expect(facadeSource).not.toContain(
       "from '../bootstrap/hooksOutsideRepl.js'",
+    )
+    expect(sessionEndBootstrapSource).toContain(
+      "from './hooksOutsideRepl.js'",
     )
     expect(facadeSource).toContain(
       "from '../application/hooks/runHooksOutsideRepl.js'",

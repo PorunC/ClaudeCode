@@ -39,9 +39,16 @@ describe('graceful shutdown hook composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === '../utils/hooks.js',
       ),
+    ).toBe(false)
+    expect(
+      initImports.some(
+        imported =>
+          imported.kind === 'dynamic-import' &&
+          imported.path === '../bootstrap/sessionEndHooks.js',
+      ),
     ).toBe(true)
     expect(initSource.replace(/\s+/g, ' ')).toContain(
-      "}, () => import('../utils/hooks.js'), )",
+      "}, () => import('../bootstrap/sessionEndHooks.js'), )",
     )
 
     const mainSource = readFileSync(
@@ -55,11 +62,11 @@ describe('graceful shutdown hook composition', () => {
       mainImports.some(
         imported =>
           imported.kind === 'dynamic-import' &&
-          imported.path === './utils/hooks.js',
+          imported.path === './bootstrap/sessionEndHooks.js',
       ),
     ).toBe(true)
     expect(mainSource.replace(/\s+/g, ' ')).toContain(
-      "configureSessionEndHookRuntime(() => import('./utils/hooks.js'))",
+      "configureSessionEndHookRuntime(() => import('./bootstrap/sessionEndHooks.js'))",
     )
   })
 })

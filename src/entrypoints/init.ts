@@ -104,7 +104,7 @@ export const init = memoize(async (): Promise<void> => {
         getCurrentSessionTitle: getActiveSessionTitle,
         sessionIdExists,
       },
-      () => import('../utils/hooks.js'),
+      () => import('../bootstrap/sessionEndHooks.js'),
     )
     profileCheckpoint('init_after_graceful_shutdown')
 

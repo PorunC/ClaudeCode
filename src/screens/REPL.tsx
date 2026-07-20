@@ -173,7 +173,7 @@ import type { ScopedMcpServerConfig } from '../services/mcp/types.js';
 import { randomUUID, type UUID } from 'crypto';
 import { processSessionStartHooks } from '../bootstrap/sessionLifecycleHooks.js';
 import { getActiveSessionTitle } from '../application/session/sessionMetadataStore.js';
-import { executeSessionEndHooks, getSessionEndHookTimeoutMs } from '../utils/hooks.js';
+import { executeSessionEndHooks, getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHooks.js';
 import { type IDESelection, useIdeSelection } from '../hooks/useIdeSelection.js';
 import { getTools, assembleToolPool } from '../tools.js';
 import type { AgentDefinition } from '../tools/AgentTool/loadAgentsDir.js';

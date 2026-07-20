@@ -14,8 +14,6 @@ export type {
 } from '../application/hooks/instructionsLoaded.js'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import { pathExists } from './file.js'
-import { wrapSpawn } from './ShellCommand.js'
-import { TaskOutput } from './task/TaskOutput.js'
 import { getCwd } from './cwd.js'
 import { randomUUID } from 'crypto'
 import { formatShellPrefixCommand } from './bash/shellPrefix.js'
@@ -46,6 +44,10 @@ import { processHookJSONOutput } from '../bootstrap/hookOutputProcessing.js'
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
 import { launchHookProcess } from '../bootstrap/hookProcess.js'
 import { composeHookProcessIO } from '../bootstrap/hookProcessIO.js'
+import {
+  composeHookShellCommand,
+  runHookProcessLifecycle,
+} from '../bootstrap/hookProcessLifecycle.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -144,7 +146,6 @@ import type {
 } from './settings/types.js'
 import { getHookDisplayText } from './hooks/hooksSettings.js'
 import { logForDebugging } from './debug.js'
-import { logForDiagnosticsNoPII } from './diagLogs.js'
 import {
   normalizeLegacyToolName,
   getLegacyToolNames,
@@ -161,7 +162,6 @@ import { enqueuePendingNotification } from './messageQueueManager.js'
 import {
   emitHookStarted,
   emitHookResponse,
-  startHookProgressInterval,
 } from './hooks/hookEvents.js'
 import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
 import { all } from './generators.js'
@@ -181,7 +181,7 @@ import {
 import type { AppState } from '../state/AppStateStore.js'
 import { jsonStringify } from './slowOperations.js'
 import { isEnvTruthy } from './envUtils.js'
-import { errorMessage, getErrnoCode } from './errors.js'
+import { errorMessage } from './errors.js'
 import type { ConfigChangeSource } from '../domain/settings/configChange.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
@@ -335,16 +335,8 @@ async function execCommandHook(
   aborted?: boolean
   backgrounded?: boolean
 }> {
-  // Gated to once-per-session events to keep diag_log volume bounded.
-  // started/completed live inside the try/finally so setup-path throws
-  // don't orphan a started marker — that'd be indistinguishable from a hang.
-  const shouldEmitDiag =
-    hookEvent === 'SessionStart' ||
-    hookEvent === 'Setup' ||
-    hookEvent === 'SessionEnd'
-  const diagStartMs = Date.now()
-  let diagExitCode: number | undefined
-  let diagAborted = false
+  // Capture before setup so completed diagnostics retain the historical duration.
+  const diagnosticStartTimeMs = Date.now()
 
   const isWindows = getPlatform() === 'windows'
 
@@ -516,10 +508,11 @@ async function execCommandHook(
     isWindows,
   })
 
-  // Hooks use pipe mode — stdout must be streamed into JS so we can parse
-  // the first response line to detect async hooks ({"async": true}).
-  const hookTaskOutput = new TaskOutput(`hook_${child.pid}`, null)
-  const shellCommand = wrapSpawn(child, signal, hookTimeoutMs, hookTaskOutput)
+  const shellCommand = composeHookShellCommand(
+    child,
+    signal,
+    hookTimeoutMs,
+  )
   const processIO = composeHookProcessIO(child)
 
   const shouldBackgroundConfigured =
@@ -583,88 +576,15 @@ async function execCommandHook(
     },
   })
 
-  const stopProgressInterval = startHookProgressInterval({
+  return runHookProcessLifecycle({
+    session: streamingSession,
+    cleanup: () => shellCommand.cleanup(),
     hookId,
     hookName,
     hookEvent,
-    getOutput: async () => streamingSession.getOutput(),
+    hookIndex,
+    diagnosticStartTimeMs,
   })
-
-  const stdinWritePromise = streamingSession.writeInitialInput()
-
-  // Race between stdin write, async detection, and process completion
-  try {
-    if (shouldEmitDiag) {
-      logForDiagnosticsNoPII('info', 'hook_spawn_started', {
-        hook_event_name: hookEvent,
-        index: hookIndex,
-      })
-    }
-    await Promise.race([stdinWritePromise, streamingSession.error])
-
-    // Wait for any pending prompt responses before resolving
-    const result = await Promise.race([
-      streamingSession.asyncResult,
-      streamingSession.closeResult,
-      streamingSession.error,
-    ])
-    // Ensure all queued prompt responses have been sent
-    await streamingSession.waitForPromptResponses()
-    diagExitCode = result.status
-    diagAborted = result.aborted ?? false
-    return result
-  } catch (error) {
-    // Handle errors from stdin write or child process
-    const code = getErrnoCode(error)
-    diagExitCode = 1
-
-    if (code === 'EPIPE') {
-      logForDebugging(
-        'EPIPE error while writing to hook stdin (hook command likely closed early)',
-      )
-      const errMsg =
-        'Hook command closed stdin before hook input was fully written (EPIPE)'
-      return {
-        stdout: '',
-        stderr: errMsg,
-        output: errMsg,
-        status: 1,
-      }
-    } else if (code === 'ABORT_ERR') {
-      diagAborted = true
-      return {
-        stdout: '',
-        stderr: 'Hook cancelled',
-        output: 'Hook cancelled',
-        status: 1,
-        aborted: true,
-      }
-    } else {
-      const errorMsg = errorMessage(error)
-      const errOutput = `Error occurred while executing hook command: ${errorMsg}`
-      return {
-        stdout: '',
-        stderr: errOutput,
-        output: errOutput,
-        status: 1,
-      }
-    }
-  } finally {
-    if (shouldEmitDiag) {
-      logForDiagnosticsNoPII('info', 'hook_spawn_completed', {
-        hook_event_name: hookEvent,
-        index: hookIndex,
-        duration_ms: Date.now() - diagStartMs,
-        exit_code: diagExitCode,
-        aborted: diagAborted,
-      })
-    }
-    stopProgressInterval()
-    // Clean up stream resources unless ownership was transferred (e.g., to async hook registry)
-    if (!streamingSession.isOwnershipTransferred()) {
-      shellCommand.cleanup()
-    }
-  }
 }
 
 /**

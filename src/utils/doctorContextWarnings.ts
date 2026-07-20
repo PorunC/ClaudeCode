@@ -1,7 +1,7 @@
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { Tool, ToolPermissionContext } from '../Tool.js'
 import type { AgentDefinitionsResult } from '../tools/AgentTool/loadAgentsDir.js'
-import { countMcpToolTokens } from './analyzeContext.js'
+import { countMcpToolTokens } from './contextUsageAnalysis.js'
 import {
   getLargeMemoryFiles,
   getMemoryFiles,

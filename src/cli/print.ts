@@ -263,7 +263,7 @@ import {
   toSDKRateLimitInfo,
 } from 'src/utils/messages/mappers.js'
 import { createModelSwitchBreadcrumbs } from 'src/infrastructure/messages/userInputMessages.js'
-import { collectContextData } from 'src/commands/context/context-noninteractive.js'
+import { collectContextData } from 'src/commands/context/contextNonInteractiveCommand.js'
 import { LOCAL_COMMAND_STDOUT_TAG } from 'src/constants/xml.js'
 import {
   type ClaudeAILimits,
@@ -328,7 +328,7 @@ import { asSessionId } from 'src/types/ids.js'
 import { jsonStringify } from '../utils/slowOperations.js'
 import { skillChangeDetector } from '../utils/skills/skillChangeDetector.js'
 import { clearCommandsCache } from '../bootstrap/commandCatalogCache.js'
-import { getCommands } from '../commands.js'
+import { getCommands, getSkillToolCommands } from '../commands.js'
 import {
   isBareMode,
   isEnvTruthy,
@@ -2980,17 +2980,20 @@ function runHeadlessStreaming(
         } else if (message.request.subtype === 'get_context_usage') {
           try {
             const appState = getAppState()
-            const data = await collectContextData({
-              messages: mutableMessages,
-              getAppState,
-              options: {
-                mainLoopModel: getMainLoopModel(),
-                tools: buildAllTools(appState),
-                agentDefinitions: appState.agentDefinitions,
-                customSystemPrompt: options.systemPrompt,
-                appendSystemPrompt: options.appendSystemPrompt,
+            const data = await collectContextData(
+              {
+                messages: mutableMessages,
+                getAppState,
+                options: {
+                  mainLoopModel: getMainLoopModel(),
+                  tools: buildAllTools(appState),
+                  agentDefinitions: appState.agentDefinitions,
+                  customSystemPrompt: options.systemPrompt,
+                  appendSystemPrompt: options.appendSystemPrompt,
+                },
               },
-            })
+              { getSkillToolCommands },
+            )
             sendControlResponseSuccess(message, { ...data })
           } catch (error) {
             sendControlResponseError(message, errorMessage(error))

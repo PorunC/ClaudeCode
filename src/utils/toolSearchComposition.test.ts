@@ -136,8 +136,8 @@ describe('tool search token-count composition', () => {
     const boundaries = [
       ['../services/api/claude.ts', "'query'"],
       ['../services/compact/compact.ts', "'compact'"],
-      ['./analyzeContext.ts', "'analyzeBuiltIn'"],
-      ['./analyzeContext.ts', "'analyzeMcp'"],
+      ['./contextUsageAnalysis.ts', "'analyzeBuiltIn'"],
+      ['./contextUsageAnalysis.ts', "'analyzeMcp'"],
     ] as const
     for (const [path, source] of boundaries) {
       const caller = readFileSync(new URL(path, import.meta.url), 'utf8')

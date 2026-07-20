@@ -89,6 +89,10 @@ const EXIT_PLAN_PERMISSION_FACADE =
   'src/components/permissions/ExitPlanModePermissionRequest/ExitPlanModePermissionRequest.tsx'
 const TOOL_REGISTRY_FACADE = 'src/tools.ts'
 const COMMANDS_FACADE = 'src/commands.ts'
+const CONTEXT_COMMANDS_FACADE = 'src/commands/context/index.ts'
+const CONTEXT_INTERACTIVE_FACADE = 'src/commands/context/context.tsx'
+const CONTEXT_NON_INTERACTIVE_FACADE =
+  'src/commands/context/context-noninteractive.ts'
 
 export function isMcpConfigFacadeImportAllowed(importer: string): boolean {
   return importer.endsWith('.test.ts') || importer.endsWith('.test.tsx')
@@ -572,6 +576,8 @@ const VCR_FACADE_EXPORT_OWNERS = new Map([
   ['withTokenCountVCR', 'infrastructure/context/tokenCountVcr.ts'],
 ])
 const ANALYZE_CONTEXT_FACADE_EXPORT_OWNERS = new Map([
+  ['analyzeContextUsage', 'utils/contextUsageAnalysis.ts'],
+  ['countMcpToolTokens', 'utils/contextUsageAnalysis.ts'],
   ['countToolDefinitionTokens', 'bootstrap/apiToolSchemas.ts'],
   ['TOOL_TOKEN_COUNT_OVERHEAD', 'domain/tools/tokenCounting.ts'],
 ])
@@ -879,6 +885,19 @@ const COMMANDS_FACADE_EXPORT_OWNERS = new Map([
   ],
   ['clearCommandsCache', 'bootstrap/commandCatalogCache.ts'],
 ])
+const CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS = new Map([
+  ['createContextCommands', 'commands/context/commandDefinitions.ts'],
+])
+const CONTEXT_INTERACTIVE_FACADE_EXPORT_OWNERS = new Map([
+  ['call', 'commands/context/contextCommand.tsx'],
+])
+const CONTEXT_NON_INTERACTIVE_FACADE_EXPORT_OWNERS = new Map([
+  ['call', 'commands/context/contextNonInteractiveCommand.ts'],
+  [
+    'collectContextData',
+    'commands/context/contextNonInteractiveCommand.ts',
+  ],
+])
 const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [APP_STATE_FACADE, APP_STATE_FACADE_EXPORT_OWNERS],
   [APP_STATE_STORE_FACADE, APP_STATE_STORE_FACADE_EXPORT_OWNERS],
@@ -958,6 +977,12 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [EXIT_PLAN_PERMISSION_FACADE, EXIT_PLAN_PERMISSION_FACADE_EXPORT_OWNERS],
   [TOOL_REGISTRY_FACADE, TOOL_REGISTRY_FACADE_EXPORT_OWNERS],
   [COMMANDS_FACADE, COMMANDS_FACADE_EXPORT_OWNERS],
+  [CONTEXT_COMMANDS_FACADE, CONTEXT_COMMANDS_FACADE_EXPORT_OWNERS],
+  [CONTEXT_INTERACTIVE_FACADE, CONTEXT_INTERACTIVE_FACADE_EXPORT_OWNERS],
+  [
+    CONTEXT_NON_INTERACTIVE_FACADE,
+    CONTEXT_NON_INTERACTIVE_FACADE_EXPORT_OWNERS,
+  ],
   [
     CLAUDE_AI_LIMITS_HOOK_FACADE,
     CLAUDE_AI_LIMITS_HOOK_FACADE_EXPORT_OWNERS,

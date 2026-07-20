@@ -14,7 +14,7 @@ import desktop from './commands/desktop/index.js'
 import commitPushPr from './commands/commit-push-pr.js'
 import compact from './commands/compact/index.js'
 import config from './commands/config/index.js'
-import { context, contextNonInteractive } from './commands/context/index.js'
+import { createContextCommands } from './commands/context/commandDefinitions.js'
 import cost from './commands/cost/index.js'
 import diff from './commands/diff/index.js'
 import ctx_viz from './commands/ctx_viz/index.js'
@@ -220,6 +220,14 @@ export {
   getCommand,
   hasCommand,
 } from './application/commands/commandLookup.js'
+
+function getContextSkillToolCommands(cwd: string): Promise<Command[]> {
+  return getSkillToolCommands(cwd)
+}
+
+const { context, contextNonInteractive } = createContextCommands({
+  getSkillToolCommands: getContextSkillToolCommands,
+})
 
 // Commands that get eliminated from the external build
 export const INTERNAL_ONLY_COMMANDS = [

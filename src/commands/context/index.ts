@@ -1,24 +1,8 @@
-import { getIsNonInteractiveSession } from '../../bootstrap/state.js'
-import type { Command } from '../../commands.js'
+import { getSkillToolCommands } from '../../commands.js'
+import { createContextCommands } from './commandDefinitions.js'
 
-export const context: Command = {
-  name: 'context',
-  description: 'Visualize current context usage as a colored grid',
-  isEnabled: () => !getIsNonInteractiveSession(),
-  type: 'local-jsx',
-  load: () => import('./context.js'),
-}
+export { createContextCommands } from './commandDefinitions.js'
 
-export const contextNonInteractive: Command = {
-  type: 'local',
-  name: 'context',
-  supportsNonInteractive: true,
-  description: 'Show current context usage',
-  get isHidden() {
-    return !getIsNonInteractiveSession()
-  },
-  isEnabled() {
-    return getIsNonInteractiveSession()
-  },
-  load: () => import('./context-noninteractive.js'),
-}
+export const { context, contextNonInteractive } = createContextCommands({
+  getSkillToolCommands,
+})

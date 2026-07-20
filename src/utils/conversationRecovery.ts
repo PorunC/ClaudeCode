@@ -25,6 +25,7 @@ import {
   getSessionIdFromLog,
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
+import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
@@ -47,7 +48,6 @@ import {
   loadFullLog,
   loadMessageLogs,
   loadTranscriptFile,
-  removeExtraFields,
 } from './sessionStorage.js'
 import type { ContentReplacementRecord } from './toolResultStorage.js'
 
@@ -404,7 +404,7 @@ export function restoreSkillStateFromMessages(messages: Message[]): void {
 /**
  * Chain-walk a transcript jsonl by path.  Same sequence loadFullLog
  * runs internally — loadTranscriptFile → find newest non-sidechain
- * leaf → buildConversationChain → removeExtraFields — just starting
+ * leaf → buildConversationChain → serializeTranscriptMessages — just starting
  * from an arbitrary path instead of the sid-derived one.
  *
  * leafUuids is populated by loadTranscriptFile as "uuids that no
@@ -430,7 +430,7 @@ export async function loadMessagesFromJsonlPath(path: string): Promise<{
   if (!tip) return { messages: [], sessionId: undefined }
   const chain = buildConversationChain(byUuid, tip)
   return {
-    messages: removeExtraFields(chain),
+    messages: serializeTranscriptMessages(chain),
     // Leaf's sessionId — forked sessions copy chain[0] from the source
     // transcript, so the root retains the source session's ID. Matches
     // loadFullLog's mostRecentLeaf.sessionId.

@@ -54,7 +54,6 @@ import {
   type FileHistorySnapshotMessage,
   type LogOption,
   type PersistedWorktreeSession,
-  type SerializedMessage,
   sortLogs,
   type TranscriptMessage,
 } from '../types/logs.js'
@@ -75,6 +74,7 @@ import {
   getSessionIdFromLog,
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
+import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractTag } from '../shared/text/extractTag.js'
 import type { QueueOperationMessage } from '../types/messageQueueTypes.js'
@@ -115,6 +115,9 @@ export {
   getSessionIdFromLog,
   isLiteLog,
 } from '../domain/session/sessionLogIdentity.js'
+export {
+  serializeTranscriptMessages as removeExtraFields,
+} from '../domain/session/transcriptSerialization.js'
 export { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 
 // Cache MACRO.VERSION at module level to work around bun --define bug in async contexts
@@ -1041,9 +1044,9 @@ class Project {
           ...message,
           // Session-stamp fields MUST come after the spread. On --fork-session
           // and --resume, messages arrive as SerializedMessage (carries source
-          // sessionId/cwd/etc. because removeExtraFields only strips parentUuid
-          // and isSidechain). If sessionId isn't re-stamped, FRESH.jsonl ends up
-          // with messages stamped sessionId=A but content-replacement entries
+          // sessionId/cwd/etc. because transcript serialization only strips
+          // parentUuid and isSidechain). If sessionId isn't re-stamped,
+          // FRESH.jsonl ends up with messages stamped sessionId=A but content-replacement entries
           // stamped sessionId=FRESH (from insertContentReplacement), and
           // loadFullLog's sessionId-keyed contentReplacements lookup misses →
           // replacement records lost → FROZEN misclassification.
@@ -1804,15 +1807,6 @@ export function getFirstMeaningfulUserMessageTextContent<T extends Message>(
   return undefined
 }
 
-export function removeExtraFields(
-  transcript: TranscriptMessage[],
-): SerializedMessage[] {
-  return transcript.map(m => {
-    const { isSidechain, parentUuid, ...serializedMessage } = m
-    return serializedMessage
-  })
-}
-
 /**
  * Splice the preserved segment back into the chain after compaction.
  *
@@ -2348,7 +2342,7 @@ function convertToLogOption(
 
   return {
     date: lastMessage.timestamp,
-    messages: removeExtraFields(transcript),
+    messages: serializeTranscriptMessages(transcript),
     fullPath,
     value,
     created,
@@ -2833,7 +2827,7 @@ export async function loadFullLog(log: LogOption): Promise<LogOption> {
     const sessionId = mostRecentLeaf.sessionId as UUID | undefined
     return {
       ...log,
-      messages: removeExtraFields(transcript),
+      messages: serializeTranscriptMessages(transcript),
       firstPrompt: extractFirstPrompt(transcript),
       messageCount: countVisibleMessages(transcript),
       summary: mostRecentLeaf
@@ -4487,7 +4481,7 @@ export async function loadAllLogsFromSessionFile(
 
     logs.push({
       date: leafMessage.timestamp,
-      messages: removeExtraFields(chain),
+      messages: serializeTranscriptMessages(chain),
       fullPath: sessionFile,
       value: 0,
       created: new Date(firstMessage.timestamp),

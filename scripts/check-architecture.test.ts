@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   classifyLocalImport,
   getCycleMetricRegressions,
+  getUnexpectedUnresolvedImports,
   isMcpConfigFacadeImportAllowed,
 } from './check-architecture.js'
 
@@ -129,6 +130,33 @@ describe('architecture cycle regression policy', () => {
     ).toEqual([
       'static cyclic nodes: 120 -> 121',
       'largest all-import cycle: 342 -> 343',
+    ])
+  })
+})
+
+describe('known restoration import gaps', () => {
+  test('allows registered gaps and gaps that have been restored', () => {
+    expect(
+      getUnexpectedUnresolvedImports(
+        ['src/a.ts -> ./missing.js'],
+        ['src/a.ts -> ./missing.js', 'src/b.ts -> ./restored.js'],
+      ),
+    ).toEqual([])
+  })
+
+  test('reports each unregistered gap once in stable order', () => {
+    expect(
+      getUnexpectedUnresolvedImports(
+        [
+          'src/z.ts -> ./missing.js',
+          'src/a.ts -> ./missing.js',
+          'src/z.ts -> ./missing.js',
+        ],
+        [],
+      ),
+    ).toEqual([
+      'src/a.ts -> ./missing.js',
+      'src/z.ts -> ./missing.js',
     ])
   })
 })

@@ -13,6 +13,7 @@ type Baseline = {
   allCycleComponents: number
   allCyclicNodes: number
   allLargestCycle: number
+  knownUnresolvedLocalImports: string[]
 }
 
 type GraphStats = {
@@ -1273,6 +1274,7 @@ async function buildGraph(): Promise<{
   stats: GraphStats
   layerViolations: string[]
   compatibilityFacadeImports: string[]
+  unresolvedLocalImports: string[]
 }> {
   const sourceFiles = [
     ...new Bun.Glob(SOURCE_GLOB).scanSync({ cwd: ROOT, absolute: false }),
@@ -1286,6 +1288,7 @@ async function buildGraph(): Promise<{
   )
   const layerViolations: string[] = []
   const compatibilityFacadeImports: string[] = []
+  const unresolvedLocalImportEdges = new Set<string>()
   let nonSourceLocalImports = 0
   let unresolvedLocalImports = 0
 
@@ -1330,7 +1333,10 @@ async function buildGraph(): Promise<{
       )
       if (resolution.kind !== 'source') {
         if (resolution.kind === 'non-source') nonSourceLocalImports += 1
-        if (resolution.kind === 'unresolved') unresolvedLocalImports += 1
+        if (resolution.kind === 'unresolved') {
+          unresolvedLocalImports += 1
+          unresolvedLocalImportEdges.add(`${importer} -> ${imported.path}`)
+        }
         continue
       }
       const target = resolution.target
@@ -1391,6 +1397,7 @@ async function buildGraph(): Promise<{
     },
     layerViolations,
     compatibilityFacadeImports,
+    unresolvedLocalImports: [...unresolvedLocalImportEdges].sort(),
   }
 }
 
@@ -1425,6 +1432,16 @@ export function getCycleMetricRegressions(
   return regressions
 }
 
+export function getUnexpectedUnresolvedImports(
+  unresolvedImports: readonly string[],
+  knownUnresolvedImports: readonly string[],
+): string[] {
+  const known = new Set(knownUnresolvedImports)
+  return [...new Set(unresolvedImports)]
+    .filter(importPath => !known.has(importPath))
+    .sort()
+}
+
 function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
   console.log(`architecture source files: ${stats.sourceFiles}`)
   console.log(`architecture static edges: ${stats.staticEdges}`)
@@ -1443,10 +1460,24 @@ function reportAndValidate(stats: GraphStats, baseline: Baseline): void {
 }
 
 async function main(): Promise<void> {
-  const { stats, layerViolations, compatibilityFacadeImports } =
-    await buildGraph()
+  const {
+    stats,
+    layerViolations,
+    compatibilityFacadeImports,
+    unresolvedLocalImports,
+  } = await buildGraph()
   const baseline = loadBaseline()
   reportAndValidate(stats, baseline)
+
+  const unexpectedUnresolvedImports = getUnexpectedUnresolvedImports(
+    unresolvedLocalImports,
+    baseline.knownUnresolvedLocalImports,
+  )
+  if (unexpectedUnresolvedImports.length > 0) {
+    throw new Error(
+      `unregistered unresolved local imports:\n- ${unexpectedUnresolvedImports.join('\n- ')}`,
+    )
+  }
 
   if (layerViolations.length > 0) {
     throw new Error(

@@ -31,12 +31,7 @@ import type {
   SystemMessage,
   UserMessage,
 } from '../../types/message.js'
-import {
-  generateFileAttachment,
-  getAgentListingDeltaAttachment,
-  getDeferredToolsDeltaAttachment,
-  getMcpInstructionsDeltaAttachment,
-} from '../../utils/attachments.js'
+import type * as CompactAttachmentModule from '../../utils/attachments.js'
 import { getMemoryPath } from '../../utils/config.js'
 import { COMPACT_MAX_OUTPUT_TOKENS } from '../../utils/context.js'
 import { countToolDefinitionTokens } from '../../bootstrap/apiToolSchemas.js'
@@ -338,12 +333,32 @@ export type CompactForkRunner = (
   >,
 ) => Promise<ForkedAgentResult>
 
+export type CompactAttachmentServices = Pick<
+  typeof CompactAttachmentModule,
+  | 'generateFileAttachment'
+  | 'getAgentListingDeltaAttachment'
+  | 'getDeferredToolsDeltaAttachment'
+  | 'getMcpInstructionsDeltaAttachment'
+>
+
 // Preserve the exported compact function signatures for callers that have not
 // moved to composition-root injection yet.
 const compatibilityCompactForkRunner: CompactForkRunner = async params => {
   const { runForkedAgent } = await import('../../utils/forkedAgent.js')
   return runForkedAgent(params)
 }
+
+async function loadCompatibilityCompactAttachmentServices(): Promise<
+  CompactAttachmentServices
+> {
+  return import('../../utils/attachments.js')
+}
+
+const compatibilityGenerateFileAttachment: CompactAttachmentServices['generateFileAttachment'] =
+  async (...args) => {
+    const attachments = await loadCompatibilityCompactAttachmentServices()
+    return attachments.generateFileAttachment(...args)
+  }
 
 /**
  * Build the base post-compact messages array from a CompactionResult.
@@ -416,11 +431,16 @@ export async function compactConversation(
   isAutoCompact: boolean = false,
   recompactionInfo?: RecompactionInfo,
   runCompactFork: CompactForkRunner = compatibilityCompactForkRunner,
+  attachmentServices?: CompactAttachmentServices,
 ): Promise<CompactionResult> {
   try {
     if (messages.length === 0) {
       throw new Error(ERROR_MESSAGE_NOT_ENOUGH_MESSAGES)
     }
+
+    const compactAttachments =
+      attachmentServices ??
+      (await loadCompatibilityCompactAttachmentServices())
 
     const preCompactTokenCount = tokenCountWithEstimation(messages)
 
@@ -559,6 +579,8 @@ export async function compactConversation(
         preCompactReadFileState,
         context,
         POST_COMPACT_MAX_FILES_TO_RESTORE,
+        [],
+        compactAttachments.generateFileAttachment,
       ),
       createAsyncAgentAttachmentsIfNeeded(context),
     ])
@@ -589,7 +611,7 @@ export async function compactConversation(
     // state so the model has tool/instruction context on the first
     // post-compact turn. Empty message history → diff against nothing →
     // announces the full set.
-    for (const att of getDeferredToolsDeltaAttachment(
+    for (const att of compactAttachments.getDeferredToolsDeltaAttachment(
       context.options.tools,
       context.options.mainLoopModel,
       [],
@@ -597,10 +619,13 @@ export async function compactConversation(
     )) {
       postCompactFileAttachments.push(createAttachmentMessage(att))
     }
-    for (const att of getAgentListingDeltaAttachment(context, [])) {
+    for (const att of compactAttachments.getAgentListingDeltaAttachment(
+      context,
+      [],
+    )) {
       postCompactFileAttachments.push(createAttachmentMessage(att))
     }
-    for (const att of getMcpInstructionsDeltaAttachment(
+    for (const att of compactAttachments.getMcpInstructionsDeltaAttachment(
       context.options.mcpClients,
       context.options.tools,
       context.options.mainLoopModel,
@@ -802,6 +827,7 @@ export async function partialCompactConversation(
   userFeedback?: string,
   direction: PartialCompactDirection = 'from',
   runCompactFork: CompactForkRunner = compatibilityCompactForkRunner,
+  attachmentServices?: CompactAttachmentServices,
 ): Promise<CompactionResult> {
   try {
     const messagesToSummarize =
@@ -832,6 +858,10 @@ export async function partialCompactConversation(
           : 'Nothing to summarize after the selected message.',
       )
     }
+
+    const compactAttachments =
+      attachmentServices ??
+      (await loadCompatibilityCompactAttachmentServices())
 
     const preCompactTokenCount = tokenCountWithEstimation(allMessages)
 
@@ -955,6 +985,7 @@ export async function partialCompactConversation(
         context,
         POST_COMPACT_MAX_FILES_TO_RESTORE,
         messagesToKeep,
+        compactAttachments.generateFileAttachment,
       ),
       createAsyncAgentAttachmentsIfNeeded(context),
     ])
@@ -981,7 +1012,7 @@ export async function partialCompactConversation(
 
     // Re-announce only what was in the summarized portion — messagesToKeep
     // is scanned, so anything already announced there is skipped.
-    for (const att of getDeferredToolsDeltaAttachment(
+    for (const att of compactAttachments.getDeferredToolsDeltaAttachment(
       context.options.tools,
       context.options.mainLoopModel,
       messagesToKeep,
@@ -989,10 +1020,13 @@ export async function partialCompactConversation(
     )) {
       postCompactFileAttachments.push(createAttachmentMessage(att))
     }
-    for (const att of getAgentListingDeltaAttachment(context, messagesToKeep)) {
+    for (const att of compactAttachments.getAgentListingDeltaAttachment(
+      context,
+      messagesToKeep,
+    )) {
       postCompactFileAttachments.push(createAttachmentMessage(att))
     }
-    for (const att of getMcpInstructionsDeltaAttachment(
+    for (const att of compactAttachments.getMcpInstructionsDeltaAttachment(
       context.options.mcpClients,
       context.options.tools,
       context.options.mainLoopModel,
@@ -1440,6 +1474,7 @@ async function streamCompactSummary({
  * @param toolUseContext The tool use context for calling FileReadTool
  * @param maxFiles Maximum number of files to restore (default: 5)
  * @param preservedMessages Messages kept post-compact; Read results here are skipped
+ * @param generateFileAttachment Injected file attachment implementation
  * @returns Array of attachment messages for the most recently accessed files that fit within token budget
  */
 export async function createPostCompactFileAttachments(
@@ -1447,6 +1482,8 @@ export async function createPostCompactFileAttachments(
   toolUseContext: ToolUseContext,
   maxFiles: number,
   preservedMessages: Message[] = [],
+  generateFileAttachment: CompactAttachmentServices['generateFileAttachment'] =
+    compatibilityGenerateFileAttachment,
 ): Promise<AttachmentMessage[]> {
   const preservedReadPaths = collectReadToolFilePaths(preservedMessages)
   const recentFiles = Object.entries(readFileState)

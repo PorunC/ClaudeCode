@@ -301,7 +301,7 @@ import { ScrollKeybindingHandler } from '../components/ScrollKeybindingHandler.j
 import { useMessageActions, MessageActionsKeybindings, MessageActionsBar, type MessageActionsState, type MessageActionsNav, type MessageActionCaps } from '../components/messageActions.js';
 import { setClipboard } from '../ink/termio/osc.js';
 import type { ScrollBoxHandle } from '../ink/components/ScrollBox.js';
-import { getQueuedCommandAttachments } from '../utils/attachments.js';
+import { generateFileAttachment, getAgentListingDeltaAttachment, getDeferredToolsDeltaAttachment, getMcpInstructionsDeltaAttachment, getQueuedCommandAttachments } from '../utils/attachments.js';
 import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js';
 
 // Stable empty array for hooks that accept MCPServerConnection[] — avoids
@@ -5019,7 +5019,12 @@ export function REPL({
               systemContext,
               toolUseContext: context,
               forkContextMessages: compactMessages
-            }, feedback, direction, runForkedAgent);
+            }, feedback, direction, runForkedAgent, {
+              generateFileAttachment,
+              getAgentListingDeltaAttachment,
+              getDeferredToolsDeltaAttachment,
+              getMcpInstructionsDeltaAttachment
+            });
             const kept = result.messagesToKeep ?? [];
             const ordered = direction === 'up_to' ? [...result.summaryMessages, ...kept] : [...kept, ...result.summaryMessages];
             const postCompact = [result.boundaryMarker, ...ordered, ...result.attachments, ...result.hookResults];

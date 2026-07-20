@@ -69,6 +69,12 @@ import { tokenCountWithEstimation } from '../../bootstrap/conversationTokens.js'
 import { createAbortController } from '../abortController.js'
 import { type AgentContext, runWithAgentContext } from '../agentContext.js'
 import { count } from '../array.js'
+import {
+  generateFileAttachment,
+  getAgentListingDeltaAttachment,
+  getDeferredToolsDeltaAttachment,
+  getMcpInstructionsDeltaAttachment,
+} from '../attachments.js'
 import { logForDebugging } from '../debug.js'
 import { cloneFileStateCache } from '../fileStateCache.js'
 import { runForkedAgent } from '../forkedAgent.js'
@@ -1101,6 +1107,12 @@ export async function runInProcessTeammate(
           true, // isAutoCompact
           undefined, // recompactionInfo
           runForkedAgent,
+          {
+            generateFileAttachment,
+            getAgentListingDeltaAttachment,
+            getDeferredToolsDeltaAttachment,
+            getMcpInstructionsDeltaAttachment,
+          },
         )
         contextMessages = buildPostCompactMessages(compactedSummary)
         // Reset microcompact state since full compact replaces all

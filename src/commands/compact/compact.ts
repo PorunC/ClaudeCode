@@ -25,6 +25,12 @@ import type { ToolUseContext } from '../../Tool.js'
 import type { LocalCommandCall } from '../../types/command.js'
 import type { Message } from '../../types/message.js'
 import { getMessagesAfterCompactBoundary } from '../../bootstrap/compactBoundary.js'
+import {
+  generateFileAttachment,
+  getAgentListingDeltaAttachment,
+  getDeferredToolsDeltaAttachment,
+  getMcpInstructionsDeltaAttachment,
+} from '../../utils/attachments.js'
 import { hasExactErrorMessage } from '../../utils/errors.js'
 import { runForkedAgent } from '../../utils/forkedAgent.js'
 import { executePreCompactHooks } from '../../utils/hooks.js'
@@ -111,6 +117,12 @@ export const call: LocalCommandCall = async (args, context) => {
       false,
       undefined,
       runForkedAgent,
+      {
+        generateFileAttachment,
+        getAgentListingDeltaAttachment,
+        getDeferredToolsDeltaAttachment,
+        getMcpInstructionsDeltaAttachment,
+      },
     )
 
     // Reset lastSummarizedMessageId since legacy compaction replaces all messages

@@ -5,6 +5,12 @@ import { microcompactMessages } from '../services/compact/microCompact.js'
 import { mcpElicitationHookRuntime } from '../services/mcp/elicitationHandler.js'
 import { findToolByName, type Tool } from '../Tool.js'
 import { getAllBaseTools } from '../tools.js'
+import {
+  generateFileAttachment,
+  getAgentListingDeltaAttachment,
+  getDeferredToolsDeltaAttachment,
+  getMcpInstructionsDeltaAttachment,
+} from '../utils/attachments.js'
 import { runForkedAgent } from '../utils/forkedAgent.js'
 import type {
   AutoCompactCall,
@@ -31,7 +37,12 @@ const productionStopHookHandler = createLazyStopHookHandler(() =>
 )
 
 const productionAutoCompact: AutoCompactCall = (...args) =>
-  autoCompactIfNeeded(...args, runForkedAgent)
+  autoCompactIfNeeded(...args, runForkedAgent, {
+    generateFileAttachment,
+    getAgentListingDeltaAttachment,
+    getDeferredToolsDeltaAttachment,
+    getMcpInstructionsDeltaAttachment,
+  })
 
 export function productionDeps(): QueryDeps<Tool> {
   return {

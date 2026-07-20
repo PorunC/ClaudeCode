@@ -18,7 +18,7 @@ import { saveCurrentProjectConfig } from './config.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
 import { errorMessage, getErrnoCode } from './errors.js'
-import { execFileNoThrow, execFileNoThrowWithCwd } from './execFileNoThrow.js'
+import { execFileNoThrowWithCwd } from './execFileNoThrow.js'
 import { parseGitConfigValue } from './git/gitConfigParser.js'
 import {
   getCommonDir,
@@ -34,7 +34,6 @@ import {
   gitExe,
 } from './git.js'
 import { containsPathTraversal } from './path.js'
-import { getPlatform } from './platform.js'
 import {
   getInitialSettings,
   getRelativeSettingsFilePathForSource,
@@ -43,6 +42,12 @@ import { sleep } from './sleep.js'
 import { isInITerm2 } from './swarm/backends/detection.js'
 
 export { validateWorktreeSlug }
+export {
+  createTmuxSessionForWorktree,
+  getTmuxInstallInstructions,
+  isTmuxAvailable,
+  killTmuxSession,
+} from '../infrastructure/session/tmuxClient.js'
 
 type WorktreeHookModule = {
   worktreeHookRuntime: WorktreeHookRuntime
@@ -620,55 +625,6 @@ export function parsePRReference(input: string): number | null {
   }
 
   return null
-}
-
-export async function isTmuxAvailable(): Promise<boolean> {
-  const { code } = await execFileNoThrow('tmux', ['-V'])
-  return code === 0
-}
-
-export function getTmuxInstallInstructions(): string {
-  const platform = getPlatform()
-  switch (platform) {
-    case 'macos':
-      return 'Install tmux with: brew install tmux'
-    case 'linux':
-    case 'wsl':
-      return 'Install tmux with: sudo apt install tmux (Debian/Ubuntu) or sudo dnf install tmux (Fedora/RHEL)'
-    case 'windows':
-      return 'tmux is not natively available on Windows. Consider using WSL or Cygwin.'
-    default:
-      return 'Install tmux using your system package manager.'
-  }
-}
-
-export async function createTmuxSessionForWorktree(
-  sessionName: string,
-  worktreePath: string,
-): Promise<{ created: boolean; error?: string }> {
-  const { code, stderr } = await execFileNoThrow('tmux', [
-    'new-session',
-    '-d',
-    '-s',
-    sessionName,
-    '-c',
-    worktreePath,
-  ])
-
-  if (code !== 0) {
-    return { created: false, error: stderr }
-  }
-
-  return { created: true }
-}
-
-export async function killTmuxSession(sessionName: string): Promise<boolean> {
-  const { code } = await execFileNoThrow('tmux', [
-    'kill-session',
-    '-t',
-    sessionName,
-  ])
-  return code === 0
 }
 
 export async function createWorktreeForSession(

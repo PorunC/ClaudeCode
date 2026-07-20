@@ -3,6 +3,7 @@ import type {
   WorktreeExitSession,
 } from '../../application/worktree/exitWorktree.js'
 import type { WorktreeChangeSummary } from '../../domain/worktree/worktreeExitPolicy.js'
+import { killTmuxSession } from '../session/tmuxClient.js'
 import { logEvent } from '../../services/analytics/index.js'
 import { setCwd } from '../../utils/cwd.js'
 import { logForDebugging } from '../../utils/debug.js'
@@ -14,7 +15,6 @@ import {
   cleanupWorktree,
   getCurrentWorktreeSession,
   keepWorktree,
-  killTmuxSession,
 } from '../../utils/worktree.js'
 
 type WorktreeExitEventName =

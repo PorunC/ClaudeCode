@@ -3,6 +3,7 @@ import {
   type MidSessionWorktreeExitDependencies,
 } from '../application/worktree/exitMidSessionWorktree.js'
 import { clearSystemPromptSections } from '../constants/systemPromptSections.js'
+import { killTmuxSession } from '../infrastructure/session/tmuxClient.js'
 import { createMidSessionWorktreeExitInfrastructure } from '../infrastructure/worktree/midSessionWorktreeExitAdapters.js'
 import { createExitWorktreeTool } from '../presentation/worktree/ExitWorktreeTool.js'
 import { logEvent } from '../services/analytics/index.js'
@@ -17,7 +18,6 @@ import {
   cleanupWorktree,
   getCurrentWorktreeSession,
   keepWorktree,
-  killTmuxSession,
 } from '../utils/worktree.js'
 import {
   getOriginalCwd,

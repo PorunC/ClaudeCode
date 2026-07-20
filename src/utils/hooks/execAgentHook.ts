@@ -63,9 +63,7 @@ export async function execAgentHook(
   _messages: Message[],
   agentName?: string,
 ): Promise<HookResult> {
-  const { query } = (await import('../../query.js')) as {
-    query: AgentHookQuery<ToolUseContext>
-  }
+  const { queryAgentHook } = await import('../../query/agentHookQuery.js')
   return executeAgentHook(
     hook,
     hookName,
@@ -76,7 +74,7 @@ export async function execAgentHook(
     toolUseID,
     _messages,
     agentName,
-    query,
+    queryAgentHook,
   )
 }
 

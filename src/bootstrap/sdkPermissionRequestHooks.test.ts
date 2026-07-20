@@ -58,7 +58,10 @@ test('SDK PermissionRequest Hook runtime preserves its layer boundaries', async 
   expect(permissionBootstrapSource).toContain(
     "from './toolLifecycleHooks.js'",
   )
-  expect(permissionBootstrapSource).toContain("import('../query.js')")
+  expect(permissionBootstrapSource).toContain(
+    "import('../query/agentHookQuery.js')",
+  )
+  expect(permissionBootstrapSource).not.toContain("import('../query.js')")
   expect(permissionBootstrapSource).toContain(
     "import('../utils/hooks/execAgentHook.js')",
   )

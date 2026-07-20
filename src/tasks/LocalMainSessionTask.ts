@@ -19,7 +19,11 @@ import {
   TASK_NOTIFICATION_TAG,
   TOOL_USE_ID_TAG,
 } from '../constants/xml.js'
-import { type QueryParams, query } from '../query.js'
+import {
+  type QueryRuntimeParams,
+  query,
+  requireQueryDeps,
+} from '../queryRuntime.js'
 import { roughTokenCountEstimation } from '../shared/text/tokenEstimation.js'
 import type { SetAppState } from '../Task.js'
 import { createTaskStateBase } from '../Task.js'
@@ -343,7 +347,7 @@ export function startBackgroundSession({
   agentDefinition,
 }: {
   messages: Message[]
-  queryParams: Omit<QueryParams, 'messages'>
+  queryParams: Omit<QueryRuntimeParams, 'messages' | 'deps'>
   description: string
   setAppState: SetAppState
   agentDefinition?: AgentDefinition
@@ -383,6 +387,7 @@ export function startBackgroundSession({
       for await (const event of query({
         messages: bgMessages,
         ...queryParams,
+        deps: requireQueryDeps(queryParams.toolUseContext),
       })) {
         if (abortSignal.aborted) {
           // Aborted mid-stream — completeMainSessionTask won't be reached.

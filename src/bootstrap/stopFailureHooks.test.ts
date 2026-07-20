@@ -18,7 +18,7 @@ test('StopFailure Hook facade preserves signature and composition boundaries', a
       ).text(),
       Bun.file(new URL('./stopFailureHooks.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
-      Bun.file(new URL('../query.ts', import.meta.url)).text(),
+      Bun.file(new URL('../queryRuntime.ts', import.meta.url)).text(),
     ])
 
   expect(applicationSource).toContain('/domain/conversation/messageText.js')

@@ -2,6 +2,7 @@ import React from 'react';
 import type { StatsStore } from './context/stats.js';
 import type { Root } from './ink.js';
 import type { Props as REPLProps } from './screens/REPL.js';
+import type { QueryDeps } from './application/ports/queryDeps.js';
 import type { AppState } from './state/AppStateStore.js';
 import type { FpsMetrics } from './utils/fpsTracker.js';
 type AppWrapperProps = {
@@ -9,7 +10,13 @@ type AppWrapperProps = {
   stats?: StatsStore;
   initialState: AppState;
 };
-export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: REPLProps, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
+type ProductionQueryDepsModule = {
+  productionDeps(): QueryDeps;
+};
+function loadProductionQueryDeps(): QueryDeps {
+  return (require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule).productionDeps();
+}
+export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: Omit<REPLProps, 'loadQueryDeps'>, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
   const [{ App }, { REPL }, { hookHelperCommandRuntime }, {
     HookHelperCommandRuntimeProvider
   }, { permissionRequestHookRuntime }, {
@@ -25,7 +32,7 @@ export async function launchRepl(root: Root, appProps: AppWrapperProps, replProp
   await renderAndRun(root, <App {...appProps}>
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
-          <REPL {...replProps} />
+          <REPL {...replProps} loadQueryDeps={loadProductionQueryDeps} />
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>
     </App>);

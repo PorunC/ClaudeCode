@@ -64,7 +64,10 @@ test('interactive PermissionRequest Hook runtime preserves its layer boundaries'
   expect(portSource).not.toContain('Bun.')
 
   expect(bootstrapSource).toContain("from './toolLifecycleHooks.js'")
-  expect(bootstrapSource).toContain("import('../query.js')")
+  expect(bootstrapSource).toContain(
+    "import('../query/agentHookQuery.js')",
+  )
+  expect(bootstrapSource).not.toContain("import('../query.js')")
   expect(bootstrapSource).toContain(
     "import('../utils/hooks/execAgentHook.js')",
   )

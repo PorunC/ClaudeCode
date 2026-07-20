@@ -1,5 +1,4 @@
 import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
-import type { AgentHookQuery } from '../application/ports/agentHook.js'
 import type { CollaborationLifecycleHookRuntime } from '../application/ports/collaborationLifecycleHooks.js'
 import type { ToolUseContext } from '../Tool.js'
 import type {
@@ -29,10 +28,8 @@ export function createLazyCollaborationLifecycleHookRuntime<Context, Result>(
 }
 
 const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../query.js')
-  return {
-    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
-  }
+  const module = await import('../query/agentHookQuery.js')
+  return { query: module.queryAgentHook }
 }
 
 const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {

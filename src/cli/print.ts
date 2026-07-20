@@ -3876,6 +3876,9 @@ function runHeadlessStreaming(
                     appendSystemPrompt: options.appendSystemPrompt,
                     thinkingConfig: options.thinkingConfig,
                     agents: currentAgents,
+                    queryDeps: (await import(
+                      'src/bootstrap/queryDeps.js'
+                    )).productionDeps(),
                   })
               const result = await runSideQuestion({
                 question,

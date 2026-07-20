@@ -14,7 +14,7 @@ import type { PromptCommand } from '../commands.js'
 import type { QuerySource } from '../constants/querySource.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
 import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
-import { query } from '../query.js'
+import { query, requireQueryDeps } from '../queryRuntime.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -569,6 +569,7 @@ export async function runForkedAgent({
       maxOutputTokensOverride: maxOutputTokens,
       maxTurns,
       skipCacheWrite,
+      deps: requireQueryDeps(toolUseContext),
     })) {
       // Extract real usage from message_delta stream events (final usage per API call)
       if (message.type === 'stream_event') {

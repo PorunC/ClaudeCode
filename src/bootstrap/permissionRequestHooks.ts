@@ -1,7 +1,6 @@
 import type { AggregatedHookResult } from '../application/hooks/aggregateHookResults.js'
 import { createHeadlessPermissionRequestResolver } from '../application/permissions/resolveHeadlessPermissionRequest.js'
 import type { HeadlessPermissionRequestRuntime } from '../application/ports/headlessPermissionRequest.js'
-import type { AgentHookQuery } from '../application/ports/agentHook.js'
 import type { PermissionRequestHookRuntime } from '../application/ports/permissionRequestHooks.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { PermissionUpdate } from '../types/permissions.js'
@@ -19,10 +18,8 @@ import {
 import { createToolLifecycleHookRuntime } from './toolLifecycleHooks.js'
 
 const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../query.js')
-  return {
-    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
-  }
+  const module = await import('../query/agentHookQuery.js')
+  return { query: module.queryAgentHook }
 }
 
 const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {

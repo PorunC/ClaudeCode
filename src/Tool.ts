@@ -15,7 +15,10 @@ import type { RequestIt2Setup } from './application/ports/teammateSetup.js'
 import type { StopTask } from './application/ports/taskStopping.js'
 import type { Command } from './commands.js'
 import type { ToolExecutionMetrics } from './application/ports/toolExecutionMetrics.js'
-import type { McpElicitationHookRuntime } from './application/ports/queryDeps.js'
+import type {
+  McpElicitationHookRuntime,
+  QueryDeps,
+} from './application/ports/queryDeps.js'
 import type { CanUseToolFn } from './hooks/useCanUseTool.js'
 import type { ThinkingConfig } from './utils/thinking.js'
 
@@ -185,6 +188,8 @@ export type ToolUseContext = {
     querySource?: QuerySource
     /** Optional callback to get the latest tools (e.g., after MCP servers connect mid-query) */
     refreshTools?: () => Tools
+    /** Query runtime dependencies propagated to nested agents and hooks. */
+    queryDeps?: QueryDeps
   }
   abortController: AbortController
   readFileState: FileStateCache

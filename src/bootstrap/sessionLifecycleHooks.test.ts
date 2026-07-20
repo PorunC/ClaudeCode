@@ -52,7 +52,10 @@ describe('session lifecycle hook composition', () => {
     )
     expect(bootstrapSource).toContain("from './hooksInRepl.js'")
     expect(bootstrapSource).toContain("from './agentHookExecutor.js'")
-    expect(bootstrapSource).toContain("import('../query.js')")
+    expect(bootstrapSource).toContain(
+      "import('../query/agentHookQuery.js')",
+    )
+    expect(bootstrapSource).not.toContain("import('../query.js')")
     expect(bootstrapSource).toContain(
       "import('../utils/hooks/execAgentHook.js')",
     )

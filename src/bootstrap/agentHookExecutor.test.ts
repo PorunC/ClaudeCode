@@ -103,9 +103,12 @@ describe('agent hook executor composition', () => {
       executorImports.some(
         imported =>
           imported.kind === 'dynamic-import' &&
-          imported.path === '../../query.js',
+          imported.path === '../../query/agentHookQuery.js',
       ),
     ).toBe(true)
+    expect(
+      executorImports.some(imported => imported.path === '../../query.js'),
+    ).toBe(false)
     expect(
       compositionImports.some(
         imported =>

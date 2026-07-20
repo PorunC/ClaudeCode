@@ -128,6 +128,7 @@ export async function startMCPServer(
           debug,
           verbose,
           agentDefinitions: { activeAgents: [], allAgents: [] },
+          queryDeps: (await import('../bootstrap/queryDeps.js')).productionDeps(),
         },
         getAppState: () => getDefaultAppState(),
         setAppState: () => {},

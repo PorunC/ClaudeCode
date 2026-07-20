@@ -26,6 +26,7 @@ import type { Message } from '../types/message.js'
 import { createAbortController } from './abortController.js'
 import type { FileStateCache } from './fileStateCache.js'
 import type { CacheSafeParams } from './forkedAgent.js'
+import type { QueryDeps } from '../application/ports/queryDeps.js'
 import { getMainLoopModel } from './model/model.js'
 import { asSystemPrompt } from './systemPromptType.js'
 import {
@@ -103,6 +104,7 @@ export async function buildSideQuestionFallbackParams({
   appendSystemPrompt,
   thinkingConfig,
   agents,
+  queryDeps,
 }: {
   tools: Tools
   commands: Command[]
@@ -115,6 +117,7 @@ export async function buildSideQuestionFallbackParams({
   appendSystemPrompt: string | undefined
   thinkingConfig: ThinkingConfig | undefined
   agents: AgentDefinition[]
+  queryDeps: QueryDeps
 }): Promise<CacheSafeParams> {
   const mainLoopModel = getMainLoopModel()
   const appState = getAppState()
@@ -163,6 +166,7 @@ export async function buildSideQuestionFallbackParams({
       agentDefinitions: { activeAgents: agents, allAgents: [] },
       customSystemPrompt,
       appendSystemPrompt,
+      queryDeps,
     },
     abortController: createAbortController(),
     readFileState,

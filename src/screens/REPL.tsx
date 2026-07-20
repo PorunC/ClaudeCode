@@ -156,6 +156,7 @@ import { useMailboxBridge } from '../hooks/useMailboxBridge.js';
 import { queryCheckpoint, logQueryProfileReport } from '../utils/queryProfiler.js';
 import type { Message as MessageType, UserMessage, ProgressMessage, HookResultMessage, PartialCompactDirection } from '../types/message.js';
 import { query } from '../query.js';
+import type { QueryDeps } from '../application/ports/queryDeps.js';
 import { mergeClients, useMergedClients } from '../hooks/useMergedClients.js';
 import { getQuerySourceForREPL } from '../utils/promptCategory.js';
 import { useMergedTools } from '../hooks/useMergedTools.js';
@@ -616,6 +617,8 @@ export type Props = {
   sshSession?: SSHSession;
   // Thinking configuration to use when thinking is enabled
   thinkingConfig: ThinkingConfig;
+  /** Bootstrap-owned lazy provider used by root and background queries. */
+  loadQueryDeps: () => QueryDeps;
 };
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
@@ -643,7 +646,8 @@ export function REPL({
   remoteSessionConfig,
   directConnectConfig,
   sshSession,
-  thinkingConfig
+  thinkingConfig,
+  loadQueryDeps
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -2427,6 +2431,11 @@ export function REPL({
   }, [setToolPermissionContext]);
   const canUseTool = useCanUseTool(setToolUseConfirmQueue, setToolPermissionContext);
   const toolExecutionMetrics = useMemo(() => createToolExecutionMetrics(), []);
+  const queryDepsRef = useRef<QueryDeps | undefined>(undefined);
+  const getQueryDeps = useCallback(() => {
+    queryDepsRef.current ??= loadQueryDeps();
+    return queryDepsRef.current;
+  }, [loadQueryDeps]);
   const requestPrompt = useCallback((title: string, toolInputSummary?: string | null) => (request: PromptRequest): Promise<PromptResponse> => new Promise<PromptResponse>((resolve, reject) => {
     setPromptQueue(prev => [...prev, {
       request,
@@ -2481,7 +2490,8 @@ export function REPL({
         } : s.agentDefinitions,
         customSystemPrompt,
         appendSystemPrompt,
-        refreshTools: computeTools
+        refreshTools: computeTools,
+        queryDeps: getQueryDeps()
       },
       getAppState: () => store.getState(),
       setAppState,
@@ -2578,7 +2588,7 @@ export function REPL({
       requestPrompt: feature('HOOK_PROMPTS') ? requestPrompt : undefined,
       contentReplacementState: contentReplacementStateRef.current
     };
-  }, [commands, combinedInitialTools, mainThreadAgentDefinition, debug, initialMcpClients, ideInstallationStatus, dynamicMcpConfig, theme, allowedAgentTypes, store, setAppState, reverify, addNotification, setMessages, onChangeDynamicMcpConfig, resume, requestPrompt, disabled, customSystemPrompt, appendSystemPrompt, setConversationId]);
+  }, [commands, combinedInitialTools, mainThreadAgentDefinition, debug, initialMcpClients, ideInstallationStatus, dynamicMcpConfig, theme, allowedAgentTypes, store, setAppState, reverify, addNotification, setMessages, onChangeDynamicMcpConfig, resume, requestPrompt, disabled, customSystemPrompt, appendSystemPrompt, setConversationId, getQueryDeps]);
 
   // Session backgrounding (Ctrl+B to background/foreground)
   const handleBackgroundQuery = useCallback(() => {

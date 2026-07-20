@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto'
-import type { AgentHookQuery } from '../application/ports/agentHook.js'
 import type { ToolLifecycleHookRuntime } from '../application/ports/toolLifecycleHooks.js'
 import { queryModelWithStreaming } from '../services/api/claude.js'
 import { autoCompactIfNeeded } from '../services/compact/autoCompact.js'
@@ -74,10 +73,8 @@ export function createLazyToolLifecycleHookRuntime<
 }
 
 const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../query.js')
-  return {
-    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
-  }
+  const module = await import('../query/agentHookQuery.js')
+  return { query: module.queryAgentHook }
 }
 
 const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {

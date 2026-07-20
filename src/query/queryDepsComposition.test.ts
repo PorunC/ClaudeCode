@@ -215,36 +215,49 @@ describe('query dependency composition', () => {
     expect(fallbackTool?.aliases).toContain('KillShell')
   })
 
-  test('keeps the query loop independent from the stop-hook implementation', () => {
-    const querySource = readFileSync(
-      new URL('../query.ts', import.meta.url),
+  test('keeps production composition in the query facade', () => {
+    const facadeSource = readFileSync(new URL('../query.ts', import.meta.url), 'utf8')
+    const runtimeSource = readFileSync(
+      new URL('../queryRuntime.ts', import.meta.url),
       'utf8',
     )
-    const queryImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
-      querySource,
+    const facadeImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      facadeSource,
+    )
+    const runtimeImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
+      runtimeSource,
     )
 
     expect(
-      queryImports.some(
+      runtimeImports.some(
         imported =>
           imported.kind === 'import-statement' &&
           imported.path === './query/stopHooks.js',
       ),
     ).toBe(false)
     expect(
-      queryImports.some(
+      runtimeImports.some(
         imported =>
           imported.kind === 'import-statement' &&
           imported.path === './bootstrap/queryDeps.js',
       ),
     ).toBe(false)
     expect(
-      queryImports.some(
+      runtimeImports.some(
+        imported =>
+          imported.kind === 'require-call' &&
+          imported.path === './bootstrap/queryDeps.js',
+      ),
+    ).toBe(false)
+    expect(
+      facadeImports.some(
         imported =>
           imported.kind === 'require-call' &&
           imported.path === './bootstrap/queryDeps.js',
       ),
     ).toBe(true)
+    expect(runtimeSource).toContain('deps: QueryDeps')
+    expect(runtimeSource).toContain('queryDeps: deps')
 
     const depsSource = readFileSync(
       new URL('../bootstrap/queryDeps.ts', import.meta.url),
@@ -260,6 +273,61 @@ describe('query dependency composition', () => {
           imported.path === '../query/stopHooks.js',
       ),
     ).toBe(true)
+  })
+
+  test('propagates composed dependencies through nested query boundaries', () => {
+    const runtimeSource = readFileSync(
+      new URL('../queryRuntime.ts', import.meta.url),
+      'utf8',
+    )
+    expect(runtimeSource).toContain('queryDeps: deps')
+
+    for (const relativePath of [
+      '../tasks/LocalMainSessionTask.ts',
+      '../tools/AgentTool/runAgentCore.ts',
+      '../utils/forkedAgent.ts',
+    ]) {
+      const source = readFileSync(new URL(relativePath, import.meta.url), 'utf8')
+      const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)
+      expect(
+        imports.some(imported => imported.path.endsWith('/queryRuntime.js')),
+      ).toBe(true)
+      expect(imports.some(imported => imported.path.endsWith('/query.js'))).toBe(
+        false,
+      )
+      expect(source).toContain('requireQueryDeps(')
+    }
+
+    const queryEngineSource = readFileSync(
+      new URL('../QueryEngine.ts', import.meta.url),
+      'utf8',
+    )
+    const replSource = readFileSync(
+      new URL('../screens/REPL.tsx', import.meta.url),
+      'utf8',
+    )
+    const replLauncherSource = readFileSync(
+      new URL('../replLauncher.tsx', import.meta.url),
+      'utf8',
+    )
+    const dialogLauncherSource = readFileSync(
+      new URL('../dialogLaunchers.tsx', import.meta.url),
+      'utf8',
+    )
+    const resumeSource = readFileSync(
+      new URL('../screens/ResumeConversation.tsx', import.meta.url),
+      'utf8',
+    )
+
+    expect(queryEngineSource).toContain('deps: queryDeps')
+    expect(replSource).toContain('queryDeps: getQueryDeps()')
+    expect(replLauncherSource).toContain(
+      'loadQueryDeps={loadProductionQueryDeps}',
+    )
+    expect(dialogLauncherSource).toContain(
+      'loadQueryDeps={loadProductionQueryDeps}',
+    )
+    expect(resumeSource).toContain('loadQueryDeps={loadQueryDeps}')
   })
 
   test('keeps tool execution independent from the concrete tool registry', () => {

@@ -8,6 +8,7 @@
  */
 import React from 'react';
 import type { TeleportRemoteResponse } from './application/teleport/resume.js';
+import type { QueryDeps } from './application/ports/queryDeps.js';
 import type { AssistantSession } from './assistant/sessionDiscovery.js';
 import type { StatsStore } from './context/stats.js';
 import type { Root } from './ink.js';
@@ -21,6 +22,12 @@ import type { ValidationError } from './utils/settings/validation.js';
 // Type-only access to ResumeConversation's Props via the module type.
 // No runtime cost - erased at compile time.
 type ResumeConversationProps = React.ComponentProps<typeof import('./screens/ResumeConversation.js').ResumeConversation>;
+type ProductionQueryDepsModule = {
+  productionDeps(): QueryDeps;
+};
+function loadProductionQueryDeps(): QueryDeps {
+  return (require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule).productionDeps();
+}
 
 /**
  * Site ~3173: SnapshotUpdateDialog (agent memory snapshot update prompt).
@@ -118,7 +125,7 @@ export async function launchResumeChooser(root: Root, appProps: {
   getFpsMetrics: () => FpsMetrics | undefined;
   stats: StatsStore;
   initialState: AppState;
-}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths'>): Promise<void> {
+}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps'>): Promise<void> {
   const [worktreePaths, {
     ResumeConversation
   }, {
@@ -136,7 +143,7 @@ export async function launchResumeChooser(root: Root, appProps: {
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
           <KeybindingSetup>
-            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} />
+            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} />
           </KeybindingSetup>
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>

@@ -23,7 +23,8 @@ test('Stop flow composes Hook executors at the query Bootstrap boundary', async 
     stopBootstrapSource,
     facadeSource,
     stopFlowSource,
-    querySource,
+    queryFacadeSource,
+    queryRuntimeSource,
   ] = await Promise.all([
     Bun.file(
       new URL(
@@ -36,6 +37,7 @@ test('Stop flow composes Hook executors at the query Bootstrap boundary', async 
     Bun.file(new URL('../query/deps.ts', import.meta.url)).text(),
     Bun.file(new URL('../query/stopHooks.ts', import.meta.url)).text(),
     Bun.file(new URL('../query.ts', import.meta.url)).text(),
+    Bun.file(new URL('../queryRuntime.ts', import.meta.url)).text(),
   ])
 
   expect(portSource).not.toContain('/bootstrap/')
@@ -48,7 +50,10 @@ test('Stop flow composes Hook executors at the query Bootstrap boundary', async 
   expect(bootstrapSource).toContain("import('./stopHooks.js')")
   expect(bootstrapSource).toContain("import('./agentHookExecutor.js')")
   expect(bootstrapSource).toContain("import('../query/stopHooks.js')")
-  expect(bootstrapSource).toContain("import('../query.js')")
+  expect(bootstrapSource).toContain(
+    "import('../query/agentHookQuery.js')",
+  )
+  expect(bootstrapSource).not.toContain("import('../query.js')")
   expect(bootstrapSource).toContain(
     "import('../utils/hooks/execAgentHook.js')",
   )
@@ -76,8 +81,10 @@ test('Stop flow composes Hook executors at the query Bootstrap boundary', async 
   expect(stopFlowSource).not.toContain("from '../utils/hooks.js'")
   const bootstrapQueryDepsPath = './bootstrap/' + 'queryDeps.js'
   const compatibilityQueryDepsPath = './query/' + 'deps.js'
-  expect(querySource).toContain(bootstrapQueryDepsPath)
-  expect(querySource).not.toContain(compatibilityQueryDepsPath)
+  expect(queryFacadeSource).toContain(bootstrapQueryDepsPath)
+  expect(queryFacadeSource).not.toContain(compatibilityQueryDepsPath)
+  expect(queryRuntimeSource).not.toContain(bootstrapQueryDepsPath)
+  expect(queryRuntimeSource).not.toContain(compatibilityQueryDepsPath)
 })
 
 test('Stop flow forwards the complete request through its injected runtime', async () => {

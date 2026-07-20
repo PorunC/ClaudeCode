@@ -17,7 +17,7 @@ import {
   getUserContext,
 } from '../../bootstrap/conversationContext.js'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
-import { query } from '../../query.js'
+import { query, requireQueryDeps } from '../../queryRuntime.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js'
 import { cleanupAgentTracking } from '../../bootstrap/promptCacheBreakDetection.js'
@@ -696,6 +696,7 @@ export async function* runAgentWithHooks(
     agentMcpTools.length > 0
       ? uniqBy([...resolvedTools, ...agentMcpTools], 'name')
       : resolvedTools
+  const queryDeps = requireQueryDeps(toolUseContext)
 
   // Build agent-specific options
   const agentOptions: ToolUseContext['options'] = {
@@ -729,6 +730,7 @@ export async function* runAgentWithHooks(
     // reads undefined and only the message-scan fallback fires — which
     // autocompact defeats by replacing the fork-boilerplate message.
     ...(useExactTools && { querySource }),
+    queryDeps,
   }
 
   // Create subagent context using shared helper
@@ -791,6 +793,7 @@ export async function* runAgentWithHooks(
       toolUseContext: agentToolUseContext,
       querySource,
       maxTurns: maxTurns ?? agentDefinition.maxTurns,
+      deps: queryDeps,
     })) {
       onQueryProgress?.()
       // Forward subagent API request starts to parent's metrics display

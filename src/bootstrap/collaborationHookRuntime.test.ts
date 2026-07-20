@@ -86,7 +86,7 @@ test('exposes the complete lazy production collaboration runtime', () => {
 
 test('injects collaboration Hooks into every production workflow boundary', () => {
   const querySource = readFileSync(
-    new URL('../query.ts', import.meta.url),
+    new URL('../queryRuntime.ts', import.meta.url),
     'utf8',
   )
   const engineSource = readFileSync(

@@ -3,7 +3,7 @@ import { readFileSync } from 'fs'
 
 test('injects tool lifecycle hooks through every tool execution path', () => {
   const querySource = readFileSync(
-    new URL('../query.ts', import.meta.url),
+    new URL('../queryRuntime.ts', import.meta.url),
     'utf8',
   )
   const streamingSource = readFileSync(

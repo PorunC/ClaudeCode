@@ -12,7 +12,6 @@ import {
   type SessionStartSource,
   type SetupHookTrigger,
 } from '../application/hooks/sessionLifecycle.js'
-import type { AgentHookQuery } from '../application/ports/agentHook.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { HookResultMessage } from '../types/message.js'
 import { createAttachmentMessage } from '../infrastructure/messages/createAttachmentMessage.js'
@@ -35,10 +34,8 @@ import { getMainThreadAgentType } from './state.js'
 const initialUserMessageMailbox = createInitialUserMessageMailbox()
 
 const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
-  const module = await import('../query.js')
-  return {
-    query: module.query as unknown as AgentHookQuery<ToolUseContext>,
-  }
+  const module = await import('../query/agentHookQuery.js')
+  return { query: module.queryAgentHook }
 }
 const loadAgentHookExecutor: AgentHookModuleLoader<ToolUseContext> = async () => {
   const module = await import('../utils/hooks/execAgentHook.js')

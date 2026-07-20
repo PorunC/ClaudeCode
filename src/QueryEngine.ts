@@ -261,6 +261,7 @@ export class QueryEngine {
     } = this.config
 
     const toolExecutionMetrics = createToolExecutionMetrics()
+    const queryDeps = this.config.deps ?? loadProductionQueryDeps()
 
     this.discoveredSkillNames.clear()
     setCwd(cwd)
@@ -393,6 +394,7 @@ export class QueryEngine {
         agentDefinitions: { activeAgents: agents, allAgents: [] },
         theme: resolveThemeSetting(getGlobalConfig().theme),
         maxBudgetUsd,
+        queryDeps,
       },
       getAppState,
       setAppState,
@@ -431,7 +433,6 @@ export class QueryEngine {
     // Handle orphaned permission (only once per engine lifetime)
     if (orphanedPermission && !this.hasHandledOrphanedPermission) {
       this.hasHandledOrphanedPermission = true
-      const queryDeps = this.config.deps ?? loadProductionQueryDeps()
       for await (const message of handleOrphanedPermission(
         orphanedPermission,
         tools,
@@ -555,6 +556,7 @@ export class QueryEngine {
         theme: resolveThemeSetting(getGlobalConfig().theme),
         agentDefinitions: { activeAgents: agents, allAgents: [] },
         maxBudgetUsd,
+        queryDeps,
       },
       getAppState,
       setAppState,
@@ -732,7 +734,7 @@ export class QueryEngine {
       maxTurns,
       taskBudget,
       config: this.config.queryConfig,
-      deps: this.config.deps,
+      deps: queryDeps,
     })) {
       // Record assistant, user, and compact boundary messages
       if (

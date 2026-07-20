@@ -10,6 +10,7 @@ import {
 import { getDefaultAppState } from 'src/state/AppStateStore.js'
 import review from '../commands/review.js'
 import type { Command } from '../commands.js'
+import { configureAgentTeamTools } from '../bootstrap/agentTeamTools.js'
 import { createToolExecutionMetrics } from '../bootstrap/toolExecutionMetrics.js'
 import { spawnTeammate } from '../bootstrap/teammateSpawning.js'
 import { stopTask } from '../bootstrap/taskStopping.js'
@@ -40,6 +41,7 @@ export async function startMCPServer(
   debug: boolean,
   verbose: boolean,
 ): Promise<void> {
+  configureAgentTeamTools()
   // Use size-limited LRU cache for readFileState to prevent unbounded memory growth
   // 100 files and 25MB limit should be sufficient for MCP server operations
   const READ_FILE_STATE_CACHE_SIZE = 100

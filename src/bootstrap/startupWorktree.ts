@@ -8,6 +8,7 @@ import {
   type StartupWorktreeSystem,
 } from '../infrastructure/worktree/startupWorktreeAdapters.js'
 import { createTmuxSessionForWorktree } from '../infrastructure/session/tmuxClient.js'
+import { generateTmuxSessionName } from '../infrastructure/session/tmuxSessionName.js'
 import { logEvent } from '../services/analytics/index.js'
 import { clearMemoryFileCaches } from '../utils/claudemd.js'
 import { getCwd, setCwd } from '../utils/cwd.js'
@@ -17,7 +18,6 @@ import { worktreeHookRuntime } from '../utils/hooks.js'
 import { updateHooksConfigSnapshot } from '../utils/hooks/hooksConfigSnapshot.js'
 import { getPlanSlug } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
-import { generateTmuxSessionName } from '../utils/worktree.js'
 import { worktreeBranchName } from '../infrastructure/worktree/worktreePaths.js'
 import {
   getSessionId,

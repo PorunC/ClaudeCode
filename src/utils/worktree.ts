@@ -1,4 +1,3 @@
-import { basename } from 'path'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
 import {
   createAgentWorktree as createAgentWorktreeUseCase,
@@ -29,6 +28,7 @@ export {
   isTmuxAvailable,
   killTmuxSession,
 } from '../infrastructure/session/tmuxClient.js'
+export { generateTmuxSessionName } from '../infrastructure/session/tmuxSessionName.js'
 export { hasWorktreeChanges } from '../infrastructure/worktree/agentWorktreeChangeDetector.js'
 export { copyWorktreeIncludeFiles } from '../infrastructure/worktree/worktreePostCreation.js'
 export { worktreeBranchName } from '../infrastructure/worktree/worktreePaths.js'
@@ -46,15 +46,6 @@ function resolveWorktreeHookRuntime(
   if (runtime) return runtime
   /* eslint-disable-next-line @typescript-eslint/no-require-imports */
   return (require('./hooks.js') as WorktreeHookModule).worktreeHookRuntime
-}
-
-export function generateTmuxSessionName(
-  repoPath: string,
-  branch: string,
-): string {
-  const repoName = basename(repoPath)
-  const combined = `${repoName}_${branch}`
-  return combined.replace(/[/.]/g, '_')
 }
 
 /**

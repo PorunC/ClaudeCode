@@ -86,6 +86,7 @@ test('setup keeps only the gate, presentation, and exit boundary', () => {
   expect(setupSource).not.toContain('saveWorktreeState')
   expect(bootstrapSource).toContain('composeWorktreeSessionCreation')
   expect(bootstrapSource).not.toContain('createWorktreeForSession')
+  expect(bootstrapSource).not.toContain("from '../utils/worktree.js'")
   expect(applicationSource).not.toContain('process.')
   expect(applicationSource).not.toContain('chalk')
   expect(applicationSource).not.toContain('../../utils/')

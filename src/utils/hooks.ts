@@ -41,6 +41,10 @@ import { shouldSkipHookDueToTrust } from '../bootstrap/hookTrust.js'
 export { shouldSkipHookDueToTrust }
 import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.js'
 export { getSessionEndHookTimeoutMs }
+import {
+  parseHookOutput,
+  parseHttpHookOutput,
+} from '../bootstrap/hookOutputParsing.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -99,7 +103,6 @@ import {
 import type {
   HookEvent,
   HookInput,
-  HookJSONOutput,
   NotificationHookInput,
   PostToolUseHookInput,
   PostToolUseFailureHookInput,
@@ -304,117 +307,6 @@ export type AggregatedHookResult = {
   elicitationResponse?: ElicitationResponse
   elicitationResultResponse?: ElicitationResponse
   retry?: boolean
-}
-
-/**
- * Parse and validate a JSON string against the hook output Zod schema.
- * Returns the validated output or formatted validation errors.
- */
-function validateHookJson(
-  jsonString: string,
-): { json: HookJSONOutput } | { validationError: string } {
-  const parsed = jsonParse(jsonString)
-  const validation = hookJSONOutputSchema().safeParse(parsed)
-  if (validation.success) {
-    logForDebugging('Successfully parsed and validated hook JSON output')
-    return { json: validation.data }
-  }
-  const errors = validation.error.issues
-    .map(err => `  - ${err.path.join('.')}: ${err.message}`)
-    .join('\n')
-  return {
-    validationError: `Hook JSON output validation failed:\n${errors}\n\nThe hook's output was: ${jsonStringify(parsed, null, 2)}`,
-  }
-}
-
-function parseHookOutput(stdout: string): {
-  json?: HookJSONOutput
-  plainText?: string
-  validationError?: string
-} {
-  const trimmed = stdout.trim()
-  if (!trimmed.startsWith('{')) {
-    logForDebugging('Hook output does not start with {, treating as plain text')
-    return { plainText: stdout }
-  }
-
-  try {
-    const result = validateHookJson(trimmed)
-    if ('json' in result) {
-      return result
-    }
-    // For command hooks, include the schema hint in the error message
-    const errorMessage = `${result.validationError}\n\nExpected schema:\n${jsonStringify(
-      {
-        continue: 'boolean (optional)',
-        suppressOutput: 'boolean (optional)',
-        stopReason: 'string (optional)',
-        decision: '"approve" | "block" (optional)',
-        reason: 'string (optional)',
-        systemMessage: 'string (optional)',
-        permissionDecision: '"allow" | "deny" | "ask" (optional)',
-        hookSpecificOutput: {
-          'for PreToolUse': {
-            hookEventName: '"PreToolUse"',
-            permissionDecision: '"allow" | "deny" | "ask" (optional)',
-            permissionDecisionReason: 'string (optional)',
-            updatedInput: 'object (optional) - Modified tool input to use',
-          },
-          'for UserPromptSubmit': {
-            hookEventName: '"UserPromptSubmit"',
-            additionalContext: 'string (required)',
-          },
-          'for PostToolUse': {
-            hookEventName: '"PostToolUse"',
-            additionalContext: 'string (optional)',
-          },
-        },
-      },
-      null,
-      2,
-    )}`
-    logForDebugging(errorMessage)
-    return { plainText: stdout, validationError: errorMessage }
-  } catch (e) {
-    logForDebugging(`Failed to parse hook output as JSON: ${e}`)
-    return { plainText: stdout }
-  }
-}
-
-function parseHttpHookOutput(body: string): {
-  json?: HookJSONOutput
-  validationError?: string
-} {
-  const trimmed = body.trim()
-
-  if (trimmed === '') {
-    const validation = hookJSONOutputSchema().safeParse({})
-    if (validation.success) {
-      logForDebugging(
-        'HTTP hook returned empty body, treating as empty JSON object',
-      )
-      return { json: validation.data }
-    }
-  }
-
-  if (!trimmed.startsWith('{')) {
-    const validationError = `HTTP hook must return JSON, but got non-JSON response body: ${trimmed.length > 200 ? trimmed.slice(0, 200) + '\u2026' : trimmed}`
-    logForDebugging(validationError)
-    return { validationError }
-  }
-
-  try {
-    const result = validateHookJson(trimmed)
-    if ('json' in result) {
-      return result
-    }
-    logForDebugging(result.validationError)
-    return result
-  } catch (e) {
-    const validationError = `HTTP hook must return valid JSON, but parsing failed: ${e}`
-    logForDebugging(validationError)
-    return { validationError }
-  }
 }
 
 function processHookJSONOutput({

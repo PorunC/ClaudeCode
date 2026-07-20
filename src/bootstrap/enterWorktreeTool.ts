@@ -16,7 +16,7 @@ import { findCanonicalGitRoot } from '../utils/git.js'
 import { worktreeHookRuntime } from '../utils/hooks.js'
 import { getPlanSlug, getPlansDirectory } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
-import { createWorktreeForSession } from '../utils/worktree.js'
+import { composeWorktreeSessionCreation } from './worktreeSessionCreation.js'
 import { getSessionId, setOriginalCwd } from './state.js'
 
 /** Bind the EnterWorktree presentation contract to its complete runtime. */
@@ -28,6 +28,11 @@ export function composeEnterWorktreeTool(
   )
 }
 
+const worktreeSessionCreation = composeWorktreeSessionCreation(
+  () => worktreeHookRuntime,
+  worktreeSessionState,
+)
+
 const midSessionWorktreeEntryInfrastructure =
   createMidSessionWorktreeEntryInfrastructure({
     getCurrentSession: getCurrentWorktreeSession,
@@ -38,14 +43,7 @@ const midSessionWorktreeEntryInfrastructure =
     getDefaultSlug: getPlanSlug,
     getSessionId,
     createWorktree: (sessionId, slug) =>
-      createWorktreeForSession(
-        sessionId,
-        slug,
-        undefined,
-        undefined,
-        worktreeHookRuntime,
-        worktreeSessionState,
-      ),
+      worktreeSessionCreation.create({ sessionId, slug }),
     setOriginalCwd,
     persistSession: session => saveWorktreeState(session),
     clearSystemPromptSections,

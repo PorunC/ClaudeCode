@@ -43,6 +43,10 @@ test('EnterWorktree modules preserve their layer boundaries', () => {
     new URL('./EnterWorktreeTool.ts', import.meta.url),
     'utf8',
   )
+  const bootstrapSource = readFileSync(
+    new URL('../../bootstrap/enterWorktreeTool.ts', import.meta.url),
+    'utf8',
+  )
 
   expect(presentationSource).toContain(
     '../../application/worktree/enterMidSessionWorktree.js',
@@ -55,6 +59,8 @@ test('EnterWorktree modules preserve their layer boundaries', () => {
   expect(presentationSource).not.toContain('process.chdir')
   expect(presentationSource).not.toContain('createWorktreeForSession')
   expect(presentationSource).not.toContain('logEvent')
+  expect(bootstrapSource).toContain('composeWorktreeSessionCreation')
+  expect(bootstrapSource).not.toContain('createWorktreeForSession')
   expect(infrastructureSource).not.toContain('../../bootstrap/')
   expect(infrastructureSource).not.toContain('../../presentation/')
   expect(uiSource).toContain(

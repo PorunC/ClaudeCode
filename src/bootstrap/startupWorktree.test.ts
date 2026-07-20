@@ -71,6 +71,10 @@ test('setup keeps only the gate, presentation, and exit boundary', () => {
     ),
     'utf8',
   )
+  const bootstrapSource = readFileSync(
+    new URL('./startupWorktree.ts', import.meta.url),
+    'utf8',
+  )
 
   expect(setupSource).toContain('if (worktreeEnabled) {')
   expect(setupSource).toContain('startupWorktreeUseCase.enter({')
@@ -80,6 +84,8 @@ test('setup keeps only the gate, presentation, and exit boundary', () => {
   expect(setupSource).not.toContain('createWorktreeForSession')
   expect(setupSource).not.toContain('createTmuxSessionForWorktree')
   expect(setupSource).not.toContain('saveWorktreeState')
+  expect(bootstrapSource).toContain('composeWorktreeSessionCreation')
+  expect(bootstrapSource).not.toContain('createWorktreeForSession')
   expect(applicationSource).not.toContain('process.')
   expect(applicationSource).not.toContain('chalk')
   expect(applicationSource).not.toContain('../../utils/')

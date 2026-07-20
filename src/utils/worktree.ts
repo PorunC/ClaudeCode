@@ -10,26 +10,14 @@ import {
   type WorktreeSessionState,
 } from '../application/worktree/worktreeSessionState.js'
 import type { WorktreeSession } from '../domain/worktree/worktreeSession.js'
-import { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
 import { createProductionStaleAgentWorktreeCleanup } from '../bootstrap/staleAgentWorktreeCleanup.js'
 import { createAgentWorktreeLifecycleDependencies } from '../infrastructure/worktree/agentWorktreeLifecycleAdapters.js'
-import { createOrResumeGitWorktree } from '../infrastructure/worktree/gitWorktreeRepository.js'
-import { performWorktreePostCreationSetup } from '../infrastructure/worktree/worktreePostCreation.js'
-import {
-  worktreeBranchName,
-  worktreePathFor,
-} from '../infrastructure/worktree/worktreePaths.js'
 import {
   keepWorktree,
   removeWorktreeSession,
 } from '../infrastructure/worktree/worktreeSessionLifecycle.js'
-import { saveCurrentProjectConfig } from './config.js'
-import { getCwd } from './cwd.js'
-import { logForDebugging } from './debug.js'
-import { findGitRoot, getBranch } from './git.js'
-import { getInitialSettings } from './settings/settings.js'
 
-export { validateWorktreeSlug }
+export { validateWorktreeSlug } from '../domain/worktree/worktreeSlug.js'
 export type { WorktreeSession }
 export {
   getCurrentWorktreeSession,
@@ -69,19 +57,6 @@ export function generateTmuxSessionName(
   return combined.replace(/[/.]/g, '_')
 }
 
-function getOrCreateWorktree(
-  repoRoot: string,
-  slug: string,
-  options?: { prNumber?: number },
-) {
-  return createOrResumeGitWorktree(
-    repoRoot,
-    worktreePathFor(repoRoot, slug),
-    worktreeBranchName(slug),
-    options,
-  )
-}
-
 /**
  * Parses a PR reference from a string.
  * Accepts GitHub-style PR URLs (e.g., https://github.com/owner/repo/pull/123,
@@ -99,80 +74,18 @@ export async function createWorktreeForSession(
   hookRuntime?: WorktreeHookRuntime,
   sessionState: WorktreeSessionState = worktreeSessionState,
 ): Promise<WorktreeSession> {
-  // Must run before the hook branch below — hooks receive the raw slug as an
-  // argument, and the git branch builds a path from it via path.join.
-  validateWorktreeSlug(slug)
-
-  const originalCwd = getCwd()
-
-  // Try hook-based worktree creation first (allows user-configured VCS)
-  const hooks = resolveWorktreeHookRuntime(hookRuntime)
-  let session: WorktreeSession
-  if (hooks.hasWorktreeCreateHook()) {
-    const hookResult = await hooks.executeWorktreeCreateHook(slug)
-    logForDebugging(
-      `Created hook-based worktree at: ${hookResult.worktreePath}`,
-    )
-
-    session = {
-      originalCwd,
-      worktreePath: hookResult.worktreePath,
-      worktreeName: slug,
-      sessionId,
-      tmuxSessionName,
-      hookBased: true,
-    }
-  } else {
-    // Fall back to git worktree
-    const gitRoot = findGitRoot(getCwd())
-    if (!gitRoot) {
-      throw new Error(
-        'Cannot create a worktree: not in a git repository and no WorktreeCreate hooks are configured. ' +
-          'Configure WorktreeCreate/WorktreeRemove hooks in settings.json to use worktree isolation with other VCS systems.',
-      )
-    }
-
-    const originalBranch = await getBranch()
-
-    const createStart = Date.now()
-    const { worktreePath, worktreeBranch, headCommit, existed } =
-      await getOrCreateWorktree(gitRoot, slug, options)
-
-    let creationDurationMs: number | undefined
-    if (existed) {
-      logForDebugging(`Resuming existing worktree at: ${worktreePath}`)
-    } else {
-      logForDebugging(
-        `Created worktree at: ${worktreePath} on branch: ${worktreeBranch}`,
-      )
-      await performWorktreePostCreationSetup(gitRoot, worktreePath)
-      creationDurationMs = Date.now() - createStart
-    }
-
-    session = {
-      originalCwd,
-      worktreePath,
-      worktreeName: slug,
-      worktreeBranch,
-      originalBranch,
-      originalHeadCommit: headCommit,
-      sessionId,
-      tmuxSessionName,
-      creationDurationMs,
-      usedSparsePaths:
-        (getInitialSettings().worktree?.sparsePaths?.length ?? 0) > 0,
-    }
-  }
-
-  sessionState.setCurrent(session)
-
-  // Save to project config for persistence
-  saveCurrentProjectConfig(current => ({
-    ...current,
-    activeWorktreeSession: session,
-  }))
-
-  return session
+  const { composeWorktreeSessionCreation } = await import(
+    '../bootstrap/worktreeSessionCreation.js'
+  )
+  return composeWorktreeSessionCreation(
+    () => resolveWorktreeHookRuntime(hookRuntime),
+    sessionState,
+  ).create({
+    sessionId,
+    slug,
+    tmuxSessionName,
+    prNumber: options?.prNumber,
+  })
 }
 
 /** Compatibility adapter for callers that omit the composed hook runtime. */

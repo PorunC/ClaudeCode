@@ -17,16 +17,14 @@ import { worktreeHookRuntime } from '../utils/hooks.js'
 import { updateHooksConfigSnapshot } from '../utils/hooks/hooksConfigSnapshot.js'
 import { getPlanSlug } from '../utils/plans.js'
 import { saveWorktreeState } from '../utils/sessionStorage.js'
-import {
-  createWorktreeForSession,
-  generateTmuxSessionName,
-  worktreeBranchName,
-} from '../utils/worktree.js'
+import { generateTmuxSessionName } from '../utils/worktree.js'
+import { worktreeBranchName } from '../infrastructure/worktree/worktreePaths.js'
 import {
   getSessionId,
   setOriginalCwd,
   setProjectRoot,
 } from './state.js'
+import { composeWorktreeSessionCreation } from './worktreeSessionCreation.js'
 
 /** Bind startup worktree orchestration to its runtime system. */
 export function composeStartupWorktreeUseCase(
@@ -36,6 +34,11 @@ export function composeStartupWorktreeUseCase(
     createStartupWorktreeInfrastructure(system),
   )
 }
+
+const worktreeSessionCreation = composeWorktreeSessionCreation(
+  () => worktreeHookRuntime,
+  worktreeSessionState,
+)
 
 export const startupWorktreeUseCase = composeStartupWorktreeUseCase({
   hasCreateHook: () => worktreeHookRuntime.hasWorktreeCreateHook(),
@@ -51,17 +54,13 @@ export const startupWorktreeUseCase = composeStartupWorktreeUseCase({
   generateTmuxSessionName,
   worktreeBranchName,
   getSessionId,
-  // Pass process dependencies explicitly so compatibility fallbacks are not
-  // part of the production composition path.
   createWorktree: (sessionId, slug, tmuxSessionName, options) =>
-    createWorktreeForSession(
+    worktreeSessionCreation.create({
       sessionId,
       slug,
       tmuxSessionName,
-      options,
-      worktreeHookRuntime,
-      worktreeSessionState,
-    ),
+      prNumber: options?.prNumber,
+    }),
   logCreatedEvent: logEvent,
   createTmuxSession: createTmuxSessionForWorktree,
   setOriginalCwd,

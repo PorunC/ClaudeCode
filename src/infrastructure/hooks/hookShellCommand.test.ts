@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
 import { spawnHookProcess } from './spawnHookProcess.js'
-import { createHookShellCommand } from './hookShellCommand.js'
+import {
+  createHookShellCommand,
+  readSettledHookShellCommandOutput,
+} from './hookShellCommand.js'
 
 test('hook shell command owns timeout and captured process output', async () => {
   const child = spawnHookProcess(
@@ -26,6 +29,10 @@ test('hook shell command owns timeout and captured process output', async () => 
     stdout: 'stdout',
     stderr: 'stderr',
     interrupted: false,
+  })
+  await expect(readSettledHookShellCommandOutput(command)).resolves.toEqual({
+    stdout: 'stdout',
+    stderr: 'stderr',
   })
   expect(command.status).toBe('completed')
   command.cleanup()

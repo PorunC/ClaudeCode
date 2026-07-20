@@ -48,6 +48,7 @@ import {
   composeHookShellCommand,
   runHookProcessLifecycle,
 } from '../bootstrap/hookProcessLifecycle.js'
+import { transferHookProcessToBackground } from '../bootstrap/hookBackgroundTransfer.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -131,7 +132,6 @@ import type {
   ElicitationResultHookInput,
   PermissionUpdate,
   ExitReason,
-  AsyncHookJSONOutput,
 } from 'src/entrypoints/agentSdkTypes.js'
 import type { StatusLineCommandInput } from '../types/statusLine.js'
 import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js'
@@ -156,9 +156,6 @@ import { createCombinedAbortSignal } from './combinedAbortSignal.js'
 import type { PermissionResult } from './permissions/PermissionResult.js'
 import { getLastAssistantMessage } from '../domain/conversation/messageHistory.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
-import { wrapInSystemReminder } from '../domain/conversation/systemReminder.js'
-import { registerPendingAsyncHook } from './hooks/AsyncHookRegistry.js'
-import { enqueuePendingNotification } from './messageQueueManager.js'
 import {
   emitHookStarted,
   emitHookResponse,
@@ -169,7 +166,6 @@ import { findToolByName, type Tools, type ToolUseContext } from '../Tool.js'
 import { execPromptHook } from './hooks/execPromptHook.js'
 import type { Message, AssistantMessage } from '../types/message.js'
 import { execHttpHook } from './hooks/execHttpHook.js'
-import type { ShellCommand } from './ShellCommand.js'
 import {
   getSessionHooks,
   getSessionFunctionHooks,
@@ -200,89 +196,6 @@ const agentHookExecutor = createProductionAgentHookExecutor(
   loadAgentHookQuery,
   loadAgentHookExecutor,
 )
-
-function executeInBackground({
-  processId,
-  hookId,
-  shellCommand,
-  asyncResponse,
-  hookEvent,
-  hookName,
-  command,
-  asyncRewake,
-  pluginId,
-}: {
-  processId: string
-  hookId: string
-  shellCommand: ShellCommand
-  asyncResponse: AsyncHookJSONOutput
-  hookEvent: HookEvent | 'StatusLine' | 'FileSuggestion'
-  hookName: string
-  command: string
-  asyncRewake?: boolean
-  pluginId?: string
-}): boolean {
-  if (asyncRewake) {
-    // asyncRewake hooks bypass the registry entirely. On completion, if exit
-    // code 2 (blocking error), enqueue as a task-notification so it wakes the
-    // model via useQueueProcessor (idle) or gets injected mid-query via
-    // queued_command attachments (busy).
-    //
-    // NOTE: We deliberately do NOT call shellCommand.background() here, because
-    // it calls taskOutput.spillToDisk() which breaks in-memory stdout/stderr
-    // capture (getStderr() returns '' in disk mode). The StreamWrappers stay
-    // attached and pipe data into the in-memory TaskOutput buffers. The abort
-    // handler already no-ops on 'interrupt' reason (user submitted a new
-    // message), so the hook survives new prompts. A hard cancel (Escape) WILL
-    // kill the hook via the abort handler, which is the desired behavior.
-    void shellCommand.result.then(async result => {
-      // result resolves on 'exit', but stdio 'data' events may still be
-      // pending. Yield to I/O so the StreamWrapper data handlers drain into
-      // TaskOutput before we read it.
-      await new Promise(resolve => setImmediate(resolve))
-      const stdout = await shellCommand.taskOutput.getStdout()
-      const stderr = shellCommand.taskOutput.getStderr()
-      shellCommand.cleanup()
-      emitHookResponse({
-        hookId,
-        hookName,
-        hookEvent,
-        output: stdout + stderr,
-        stdout,
-        stderr,
-        exitCode: result.code,
-        outcome: result.code === 0 ? 'success' : 'error',
-      })
-      if (result.code === 2) {
-        enqueuePendingNotification({
-          value: wrapInSystemReminder(
-            `Stop hook blocking error from command "${hookName}": ${stderr || stdout}`,
-          ),
-          mode: 'task-notification',
-        })
-      }
-    })
-    return true
-  }
-
-  // TaskOutput on the ShellCommand accumulates data — no stream listeners needed
-  if (!shellCommand.background(processId)) {
-    return false
-  }
-
-  registerPendingAsyncHook({
-    processId,
-    hookId,
-    asyncResponse,
-    hookEvent,
-    hookName,
-    command,
-    shellCommand,
-    pluginId,
-  })
-
-  return true
-}
 
 /** Re-export ElicitResult from MCP SDK as ElicitationResponse for backward compat. */
 export type ElicitationResponse = ElicitResult
@@ -530,10 +443,10 @@ async function execCommandHook(
     jsonInput,
     asyncResponse: { async: true, asyncTimeout: hookTimeoutMs },
     background: asyncResponse =>
-      executeInBackground({
+      transferHookProcessToBackground({
         processId: `async_hook_${child.pid}`,
         hookId,
-        shellCommand,
+        process: shellCommand,
         asyncResponse,
         hookEvent,
         hookName,
@@ -563,10 +476,10 @@ async function execCommandHook(
       logForDebugging(
         `Hooks: Detected async hook, backgrounding process ${processId}`,
       )
-      return executeInBackground({
+      return transferHookProcessToBackground({
         processId,
         hookId,
-        shellCommand,
+        process: shellCommand,
         asyncResponse,
         hookEvent,
         hookName,

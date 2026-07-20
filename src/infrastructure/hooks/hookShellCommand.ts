@@ -18,3 +18,14 @@ export function createHookShellCommand(
     new TaskOutput(`hook_${child.pid}`, null),
   )
 }
+
+/** Read in-memory hook output after pending stream handlers have drained. */
+export async function readSettledHookShellCommandOutput(
+  command: ShellCommand,
+): Promise<{ stdout: string; stderr: string }> {
+  await new Promise(resolve => setImmediate(resolve))
+  return {
+    stdout: await command.taskOutput.getStdout(),
+    stderr: command.taskOutput.getStderr(),
+  }
+}

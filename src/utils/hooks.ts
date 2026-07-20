@@ -55,6 +55,8 @@ import {
 export { executeInstructionsLoadedHooks, hasInstructionsLoadedHook }
 import { executeNotificationHooks } from '../bootstrap/notificationHooks.js'
 export { executeNotificationHooks }
+import { executePostCompactHooks } from '../bootstrap/postCompactHooks.js'
+export { executePostCompactHooks }
 import { executePreCompactHooks } from '../bootstrap/preCompactHooks.js'
 export { executePreCompactHooks }
 import {
@@ -94,7 +96,6 @@ import type {
   PostToolUseHookInput,
   PostToolUseFailureHookInput,
   PermissionDeniedHookInput,
-  PostCompactHookInput,
   PreToolUseHookInput,
   SessionStartHookInput,
   SessionEndHookInput,
@@ -773,70 +774,6 @@ export async function* executeSubagentStartHooks(
     signal,
     timeoutMs,
   })
-}
-
-/**
- * Execute post-compact hooks if configured
- * @param compactData The compact data to pass to hooks, including the summary
- * @param signal Optional AbortSignal to cancel hook execution
- * @param timeoutMs Optional timeout in milliseconds for hook execution
- * @returns Object with optional userDisplayMessage
- */
-export async function executePostCompactHooks(
-  compactData: {
-    trigger: 'manual' | 'auto'
-    compactSummary: string
-  },
-  signal?: AbortSignal,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<{
-  userDisplayMessage?: string
-}> {
-  const hookInput: PostCompactHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'PostCompact',
-    trigger: compactData.trigger,
-    compact_summary: compactData.compactSummary,
-  }
-
-  const results = await executeHooksOutsideREPL({
-    hookInput,
-    matchQuery: compactData.trigger,
-    signal,
-    timeoutMs,
-  })
-
-  if (results.length === 0) {
-    return {}
-  }
-
-  const displayMessages: string[] = []
-  for (const result of results) {
-    if (result.succeeded) {
-      if (result.output.trim()) {
-        displayMessages.push(
-          `PostCompact [${result.command}] completed successfully: ${result.output.trim()}`,
-        )
-      } else {
-        displayMessages.push(
-          `PostCompact [${result.command}] completed successfully`,
-        )
-      }
-    } else {
-      if (result.output.trim()) {
-        displayMessages.push(
-          `PostCompact [${result.command}] failed: ${result.output.trim()}`,
-        )
-      } else {
-        displayMessages.push(`PostCompact [${result.command}] failed`)
-      }
-    }
-  }
-
-  return {
-    userDisplayMessage:
-      displayMessages.length > 0 ? displayMessages.join('\n') : undefined,
-  }
 }
 
 /**

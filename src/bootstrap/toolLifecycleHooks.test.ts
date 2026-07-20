@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'bun:test'
-import { createToolLifecycleHookRuntime } from './toolLifecycleHooks.js'
+import {
+  createToolExecutionHookRuntime,
+  createToolLifecycleHookRuntime,
+} from './toolLifecycleHooks.js'
 
 describe('tool lifecycle Hook composition', () => {
   test('preserves every historical Hook facade identity and signature', async () => {
     const facade = await import('../utils/hooks.js')
 
     expect(createToolLifecycleHookRuntime.length).toBe(1)
+    expect(createToolExecutionHookRuntime.length).toBe(1)
     expect(facade.executePreToolHooks.length).toBe(6)
     expect(facade.executePostToolHooks.length).toBe(7)
     expect(facade.executePostToolUseFailureHooks.length).toBe(8)
@@ -36,6 +40,9 @@ describe('tool lifecycle Hook composition', () => {
     expect(bootstrapSource).toContain(
       '/application/hooks/executeToolLifecycleHooks.js',
     )
+    expect(bootstrapSource).toContain(
+      '/application/ports/toolLifecycleHooks.js',
+    )
     expect(bootstrapSource).toContain("'./hooksInRepl.js'")
     expect(bootstrapSource).toContain("'./hookAvailability.js'")
     expect(bootstrapSource).toContain("'./baseHookInput.js'")
@@ -44,6 +51,10 @@ describe('tool lifecycle Hook composition', () => {
     expect(bootstrapSource).not.toContain("import('../query.js')")
     expect(bootstrapSource).not.toContain('/hooks/execAgentHook.js')
     expect(bootstrapSource).not.toContain("'../utils/hooks.js'")
+    expect(bootstrapSource).toContain('executePreToolUse(input)')
+    expect(bootstrapSource).toContain('executePostToolUse(input)')
+    expect(bootstrapSource).toContain('executePostToolUseFailure(input)')
+    expect(bootstrapSource).toContain('executePermissionDenied(input)')
 
     expect(facadeSource).toContain("'../bootstrap/toolLifecycleHooks.js'")
     expect(facadeSource).toContain(

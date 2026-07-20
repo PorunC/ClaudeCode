@@ -5,6 +5,7 @@ import {
 import { sanitizeToolNameForAnalytics } from 'src/services/analytics/metadata.js'
 import type z from 'zod/v4'
 import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
+import type { ToolLifecycleHookRuntime } from '../../application/ports/toolLifecycleHooks.js'
 import type { AnyObject, Tool, ToolUseContext } from '../../Tool.js'
 import type { HookProgress } from '../../types/hooks.js'
 import type {
@@ -16,11 +17,6 @@ import type { PermissionDecision } from '../../types/permissions.js'
 import { createAttachmentMessage } from '../messages/createAttachmentMessage.js'
 import { getPreToolHookBlockingMessage } from '../../domain/hooks/blockingFeedback.js'
 import { logForDebugging } from '../../utils/debug.js'
-import {
-  executePostToolHooks,
-  executePostToolUseFailureHooks,
-  executePreToolHooks,
-} from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import {
   getRuleBehaviorDescription,
@@ -31,6 +27,11 @@ import { checkRuleBasedPermissions } from '../../utils/permissions/permissions.j
 import { formatError } from '../../utils/toolErrors.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import type { McpServerType, MessageUpdateLazy } from './toolExecution.js'
+
+export type ToolExecutionHookRuntime = ToolLifecycleHookRuntime<
+  ToolUseContext,
+  NonNullable<ToolUseContext['requestPrompt']>
+>
 
 export type PostToolUseHooksResult<Output> =
   | MessageUpdateLazy<AttachmentMessage | ProgressMessage<HookProgress>>
@@ -46,6 +47,7 @@ export async function* runPostToolUseHooks<Input extends AnyObject, Output>(
   requestId: string | undefined,
   mcpServerType: McpServerType,
   mcpServerBaseUrl: string | undefined,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<PostToolUseHooksResult<Output>> {
   const postToolStartTime = Date.now()
   try {
@@ -53,15 +55,15 @@ export async function* runPostToolUseHooks<Input extends AnyObject, Output>(
     const permissionMode = appState.toolPermissionContext.mode
 
     let toolOutput = toolResponse
-    for await (const result of executePostToolHooks(
-      tool.name,
+    for await (const result of hookRuntime.executePostToolUse({
+      toolName: tool.name,
       toolUseID,
       toolInput,
       toolOutput,
       toolUseContext,
       permissionMode,
-      toolUseContext.abortController.signal,
-    )) {
+      signal: toolUseContext.abortController.signal,
+    })) {
       try {
         // Check if we were aborted during hook execution
         // IMPORTANT: We emit a cancelled event per hook
@@ -201,6 +203,7 @@ export async function* runPostToolUseFailureHooks<Input extends AnyObject>(
   requestId: string | undefined,
   mcpServerType: McpServerType,
   mcpServerBaseUrl: string | undefined,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<
   MessageUpdateLazy<AttachmentMessage | ProgressMessage<HookProgress>>
 > {
@@ -209,16 +212,16 @@ export async function* runPostToolUseFailureHooks<Input extends AnyObject>(
     const appState = toolUseContext.getAppState()
     const permissionMode = appState.toolPermissionContext.mode
 
-    for await (const result of executePostToolUseFailureHooks(
-      tool.name,
+    for await (const result of hookRuntime.executePostToolUseFailure({
+      toolName: tool.name,
       toolUseID,
-      processedInput,
+      toolInput: processedInput,
       error,
       toolUseContext,
       isInterrupt,
       permissionMode,
-      toolUseContext.abortController.signal,
-    )) {
+      signal: toolUseContext.abortController.signal,
+    })) {
       try {
         // Check if we were aborted during hook execution
         if (
@@ -441,6 +444,7 @@ export async function* runPreToolUseHooks(
   requestId: string | undefined,
   mcpServerType: McpServerType,
   mcpServerBaseUrl: string | undefined,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<
   | {
       type: 'message'
@@ -463,17 +467,16 @@ export async function* runPreToolUseHooks(
   try {
     const appState = toolUseContext.getAppState()
 
-    for await (const result of executePreToolHooks(
-      tool.name,
+    for await (const result of hookRuntime.executePreToolUse({
+      toolName: tool.name,
       toolUseID,
-      processedInput,
+      toolInput: processedInput,
       toolUseContext,
-      appState.toolPermissionContext.mode,
-      toolUseContext.abortController.signal,
-      undefined, // timeoutMs - use default
-      toolUseContext.requestPrompt,
-      tool.getToolUseSummary?.(processedInput),
-    )) {
+      permissionMode: appState.toolPermissionContext.mode,
+      signal: toolUseContext.abortController.signal,
+      requestPrompt: toolUseContext.requestPrompt,
+      toolInputSummary: tool.getToolUseSummary?.(processedInput),
+    })) {
       try {
         if (result.message) {
           yield { type: 'message', message: { message: result.message } }

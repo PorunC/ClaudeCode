@@ -92,6 +92,16 @@ import {
 
 // Lazy: MessageSelector.tsx pulls React/ink; only needed for message filtering at query time
 /* eslint-disable @typescript-eslint/no-require-imports */
+type ProductionQueryDepsModule = {
+  productionDeps(): QueryDeps
+}
+
+function loadProductionQueryDeps(): QueryDeps {
+  return (
+    require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule
+  ).productionDeps()
+}
+
 const messageSelector =
   (): typeof import('src/components/MessageSelector.js') =>
     require('src/components/MessageSelector.js')
@@ -415,11 +425,15 @@ export class QueryEngine {
     // Handle orphaned permission (only once per engine lifetime)
     if (orphanedPermission && !this.hasHandledOrphanedPermission) {
       this.hasHandledOrphanedPermission = true
+      const toolLifecycleHooks =
+        this.config.deps?.toolLifecycleHooks ??
+        loadProductionQueryDeps().toolLifecycleHooks
       for await (const message of handleOrphanedPermission(
         orphanedPermission,
         tools,
         this.mutableMessages,
         processUserInputContext,
+        toolLifecycleHooks,
       )) {
         yield message
       }

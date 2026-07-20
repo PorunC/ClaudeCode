@@ -1,4 +1,5 @@
 import type { FallbackToolResolver } from './toolFallback.js'
+import type { ToolLifecycleHookRuntime } from './toolLifecycleHooks.js'
 
 /** Request shape owned by the application query loop. */
 export type QueryModelRequest<
@@ -138,6 +139,7 @@ export type QueryDeps<ToolType = any> = {
   microcompact: MicrocompactCall
   autocompact: AutoCompactCall
   handleStopHooks: StopHookCall
+  toolLifecycleHooks: ToolLifecycleHookRuntime<any, any, any>
   mcpElicitationHooks: McpElicitationHookRuntime<any, any>
   resolveFallbackTool: FallbackToolResolver<ToolType>
   uuid: () => string

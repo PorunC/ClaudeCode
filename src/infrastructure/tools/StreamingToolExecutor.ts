@@ -14,6 +14,7 @@ import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
 import { createChildAbortController } from '../../utils/abortController.js'
 import { runToolUse } from './toolExecution.js'
+import type { ToolExecutionHookRuntime } from './toolHooks.js'
 
 type MessageUpdate = {
   message?: Message
@@ -59,6 +60,7 @@ export class StreamingToolExecutor {
     private readonly canUseTool: CanUseToolFn,
     toolUseContext: ToolUseContext,
     private readonly resolveFallbackTool: FallbackToolResolver<Tool>,
+    private readonly hookRuntime: ToolExecutionHookRuntime,
   ) {
     this.toolUseContext = toolUseContext
     this.siblingAbortController = createChildAbortController(
@@ -328,6 +330,7 @@ export class StreamingToolExecutor {
         this.canUseTool,
         { ...this.toolUseContext, abortController: toolAbortController },
         this.resolveFallbackTool,
+        this.hookRuntime,
       )
 
       // Track if this specific tool has produced an error result.

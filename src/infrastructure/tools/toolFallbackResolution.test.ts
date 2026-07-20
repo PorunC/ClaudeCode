@@ -3,6 +3,22 @@ import type { ToolUseBlock } from '@anthropic-ai/sdk/resources/index.mjs'
 import type { AssistantMessage } from '../../types/message.js'
 import type { ToolUseContext } from '../../Tool.js'
 import { runToolUse } from './toolExecution.js'
+import type { ToolExecutionHookRuntime } from './toolHooks.js'
+
+const unusedHookRuntime = {
+  executePreToolUse() {
+    throw new Error('unexpected PreToolUse Hook execution')
+  },
+  executePostToolUse() {
+    throw new Error('unexpected PostToolUse Hook execution')
+  },
+  executePostToolUseFailure() {
+    throw new Error('unexpected PostToolUseFailure Hook execution')
+  },
+  executePermissionDenied() {
+    throw new Error('unexpected PermissionDenied Hook execution')
+  },
+} satisfies ToolExecutionHookRuntime
 
 test('keeps the unknown-tool result contract when fallback misses', async () => {
   const toolUse = {
@@ -30,6 +46,7 @@ test('keeps the unknown-tool result contract when fallback misses', async () => 
     async () => ({ behavior: 'deny', message: 'unused' }),
     toolUseContext,
     () => undefined,
+    unusedHookRuntime,
   )) {
     updates.push(update)
   }

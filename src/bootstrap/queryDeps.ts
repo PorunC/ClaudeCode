@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto'
 import type { AgentHookQuery } from '../application/ports/agentHook.js'
+import type { ToolLifecycleHookRuntime } from '../application/ports/toolLifecycleHooks.js'
 import { queryModelWithStreaming } from '../services/api/claude.js'
 import { autoCompactIfNeeded } from '../services/compact/autoCompact.js'
 import { microcompactMessages } from '../services/compact/microCompact.js'
@@ -36,6 +37,39 @@ export function createLazyStopHookHandler(
     const implementation = await load()
     return yield* implementation.handleStopHooks(...args)
   }
+}
+
+export function createLazyToolLifecycleHookRuntime<
+  Context,
+  RequestPrompt,
+  Result,
+>(
+  load: () => Promise<{
+    toolLifecycleHooks: ToolLifecycleHookRuntime<
+      Context,
+      RequestPrompt,
+      Result
+    >
+  }>,
+): ToolLifecycleHookRuntime<Context, RequestPrompt, Result> {
+  return Object.freeze({
+    async *executePreToolUse(input) {
+      const implementation = await load()
+      yield* implementation.toolLifecycleHooks.executePreToolUse(input)
+    },
+    async *executePostToolUse(input) {
+      const implementation = await load()
+      yield* implementation.toolLifecycleHooks.executePostToolUse(input)
+    },
+    async *executePostToolUseFailure(input) {
+      const implementation = await load()
+      yield* implementation.toolLifecycleHooks.executePostToolUseFailure(input)
+    },
+    async *executePermissionDenied(input) {
+      const implementation = await load()
+      yield* implementation.toolLifecycleHooks.executePermissionDenied(input)
+    },
+  })
 }
 
 const loadQuery: QueryModuleLoader<ToolUseContext> = async () => {
@@ -85,6 +119,37 @@ const productionStopHookHandler = createLazyStopHookHandler(
   loadProductionStopFlow,
 )
 
+let productionToolLifecyclePromise:
+  | Promise<{
+      toolLifecycleHooks: ToolLifecycleHookRuntime<any, any, any>
+    }>
+  | undefined
+
+function loadProductionToolLifecycleHooks(): Promise<{
+  toolLifecycleHooks: ToolLifecycleHookRuntime<any, any, any>
+}> {
+  if (!productionToolLifecyclePromise) {
+    productionToolLifecyclePromise = Promise.all([
+      import('./agentHookExecutor.js'),
+      import('./toolLifecycleHooks.js'),
+    ]).then(
+      ([
+        { createProductionAgentHookExecutor },
+        { createToolExecutionHookRuntime },
+      ]) => ({
+        toolLifecycleHooks: createToolExecutionHookRuntime(
+          createProductionAgentHookExecutor(loadQuery, loadAgentHookExecutor),
+        ),
+      }),
+    )
+  }
+  return productionToolLifecyclePromise
+}
+
+const productionToolLifecycleHooks = createLazyToolLifecycleHookRuntime(
+  loadProductionToolLifecycleHooks,
+)
+
 const productionAutoCompact: AutoCompactCall = (...args) =>
   autoCompactIfNeeded(...args, runForkedAgent, {
     generateFileAttachment,
@@ -99,6 +164,7 @@ export function productionDeps(): QueryDeps<Tool> {
     microcompact: microcompactMessages,
     autocompact: productionAutoCompact,
     handleStopHooks: productionStopHookHandler,
+    toolLifecycleHooks: productionToolLifecycleHooks,
     mcpElicitationHooks: mcpElicitationHookRuntime,
     resolveFallbackTool: toolName =>
       findToolByName(getAllBaseTools(), toolName),

@@ -590,6 +590,7 @@ async function* queryLoop(
           canUseTool,
           toolUseContext,
           deps.resolveFallbackTool,
+          deps.toolLifecycleHooks,
         )
       : null
 
@@ -763,6 +764,7 @@ async function* queryLoop(
                   canUseTool,
                   toolUseContext,
                   deps.resolveFallbackTool,
+                  deps.toolLifecycleHooks,
                 )
               }
             }
@@ -943,6 +945,7 @@ async function* queryLoop(
                 canUseTool,
                 toolUseContext,
                 deps.resolveFallbackTool,
+                deps.toolLifecycleHooks,
               )
             }
 
@@ -1395,6 +1398,7 @@ async function* queryLoop(
           canUseTool,
           toolUseContext,
           deps.resolveFallbackTool,
+          deps.toolLifecycleHooks,
         )
 
     for await (const update of toolUpdates) {

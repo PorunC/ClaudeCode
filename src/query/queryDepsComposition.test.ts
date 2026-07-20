@@ -11,8 +11,10 @@ import {
 } from './deps.js'
 import {
   createLazyStopHookHandler as createLazyStopHookHandlerOwner,
+  createLazyToolLifecycleHookRuntime,
   productionDeps as productionDepsOwner,
 } from '../bootstrap/queryDeps.js'
+import type { ToolLifecycleHookRuntime } from '../application/ports/toolLifecycleHooks.js'
 
 describe('query dependency composition', () => {
   test('preserves the query dependency compatibility facade', () => {
@@ -89,6 +91,114 @@ describe('query dependency composition', () => {
 
   test('installs the stop-hook adapter in the production runtime', () => {
     expect(typeof productionDeps().handleStopHooks).toBe('function')
+  })
+
+  test('loads and delegates tool lifecycle hooks only when consumed', async () => {
+    const received: Array<{ method: string; input: unknown }> = []
+    const implementation: ToolLifecycleHookRuntime<
+      { context: true },
+      (request: unknown) => Promise<unknown>,
+      string
+    > = {
+      async *executePreToolUse(input) {
+        received.push({ method: 'pre', input })
+        yield 'pre-result'
+      },
+      async *executePostToolUse(input) {
+        received.push({ method: 'post', input })
+        yield 'post-result'
+      },
+      async *executePostToolUseFailure(input) {
+        received.push({ method: 'failure', input })
+        yield 'failure-result'
+      },
+      async *executePermissionDenied(input) {
+        received.push({ method: 'denied', input })
+        yield 'denied-result'
+      },
+    }
+    let loadCount = 0
+    const runtime = createLazyToolLifecycleHookRuntime(async () => {
+      loadCount += 1
+      return { toolLifecycleHooks: implementation }
+    })
+    const signal = new AbortController().signal
+    const context = { context: true as const }
+    const preInput = {
+      toolName: 'Bash',
+      toolUseID: 'tool-1',
+      toolInput: { command: 'pwd' },
+      toolUseContext: context,
+      permissionMode: 'default',
+      signal,
+      requestPrompt: undefined,
+      toolInputSummary: 'pwd',
+    }
+    const preStream = runtime.executePreToolUse(preInput)
+    const postInput = {
+      toolName: 'Bash',
+      toolUseID: 'tool-1',
+      toolInput: { command: 'pwd' },
+      toolOutput: 'output',
+      toolUseContext: context,
+      permissionMode: 'default',
+      signal,
+    }
+    const failureInput = {
+      toolName: 'Bash',
+      toolUseID: 'tool-1',
+      toolInput: { command: 'pwd' },
+      error: 'failed',
+      isInterrupt: false,
+      toolUseContext: context,
+      permissionMode: 'default',
+      signal,
+    }
+    const deniedInput = {
+      toolName: 'Bash',
+      toolUseID: 'tool-1',
+      toolInput: { command: 'pwd' },
+      reason: 'denied',
+      toolUseContext: context,
+      permissionMode: 'default',
+      signal,
+    }
+
+    expect(loadCount).toBe(0)
+
+    const collect = async (stream: AsyncIterable<string>) => {
+      const values: string[] = []
+      for await (const value of stream) values.push(value)
+      return values
+    }
+
+    expect(await collect(preStream)).toEqual(['pre-result'])
+    expect(
+      await collect(runtime.executePostToolUse(postInput)),
+    ).toEqual(['post-result'])
+    expect(
+      await collect(runtime.executePostToolUseFailure(failureInput)),
+    ).toEqual(['failure-result'])
+    expect(
+      await collect(runtime.executePermissionDenied(deniedInput)),
+    ).toEqual(['denied-result'])
+
+    expect(loadCount).toBe(4)
+    expect(received).toEqual([
+      { method: 'pre', input: preInput },
+      { method: 'post', input: postInput },
+      { method: 'failure', input: failureInput },
+      { method: 'denied', input: deniedInput },
+    ])
+  })
+
+  test('installs the tool lifecycle adapter in the production runtime', () => {
+    expect(productionDeps().toolLifecycleHooks).toMatchObject({
+      executePreToolUse: expect.any(Function),
+      executePostToolUse: expect.any(Function),
+      executePostToolUseFailure: expect.any(Function),
+      executePermissionDenied: expect.any(Function),
+    })
   })
 
   test('resolves deprecated tool aliases in the production runtime', () => {

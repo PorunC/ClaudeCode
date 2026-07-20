@@ -67,7 +67,6 @@ import {
   ShellError,
   TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from '../../utils/errors.js'
-import { executePermissionDeniedHooks } from '../../utils/hooks.js'
 import { logError } from '../../utils/log.js'
 import { createUserMessage } from '../messages/createUserMessage.js'
 import { createProgressMessage } from '../messages/createProgressMessage.js'
@@ -125,6 +124,7 @@ import {
   runPostToolUseFailureHooks,
   runPostToolUseHooks,
   runPreToolUseHooks,
+  type ToolExecutionHookRuntime,
 } from './toolHooks.js'
 
 /** Minimum total hook duration (ms) to show inline timing summary */
@@ -327,6 +327,7 @@ export async function* runToolUse(
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
   resolveFallbackTool: FallbackToolResolver<Tool>,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<MessageUpdateLazy, void> {
   const toolName = toolUse.name
   const tool = selectDeprecatedAliasFallback(
@@ -443,6 +444,7 @@ export async function* runToolUse(
       requestId,
       mcpServerType,
       mcpServerBaseUrl,
+      hookRuntime,
     )) {
       yield update
     }
@@ -480,6 +482,7 @@ function streamedCheckPermissionsAndCallTool(
   requestId: string | undefined,
   mcpServerType: McpServerType,
   mcpServerBaseUrl: ReturnType<typeof getLoggingSafeMcpBaseUrl>,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncIterable<MessageUpdateLazy> {
   // This is a bit of a hack to get progress events and final results
   // into a single async iterable.
@@ -498,6 +501,7 @@ function streamedCheckPermissionsAndCallTool(
     requestId,
     mcpServerType,
     mcpServerBaseUrl,
+    hookRuntime,
     progress => {
       logEvent('tengu_tool_use_progress', {
         messageID:
@@ -587,6 +591,7 @@ async function checkPermissionsAndCallTool(
   requestId: string | undefined,
   mcpServerType: McpServerType,
   mcpServerBaseUrl: ReturnType<typeof getLoggingSafeMcpBaseUrl>,
+  hookRuntime: ToolExecutionHookRuntime,
   onToolProgress: (
     progress: ToolProgress<ToolProgressData> | ProgressMessage<HookProgress>,
   ) => void,
@@ -786,6 +791,7 @@ async function checkPermissionsAndCallTool(
     requestId,
     mcpServerType,
     mcpServerBaseUrl,
+    hookRuntime,
   )) {
     switch (result.type) {
       case 'message':
@@ -1063,15 +1069,16 @@ async function checkPermissionsAndCallTool(
       permissionDecision.decisionReason.classifier === 'auto-mode'
     ) {
       let hookSaysRetry = false
-      for await (const result of executePermissionDeniedHooks(
-        tool.name,
+      for await (const result of hookRuntime.executePermissionDenied({
+        toolName: tool.name,
         toolUseID,
-        processedInput,
-        permissionDecision.decisionReason.reason ?? 'Permission denied',
+        toolInput: processedInput,
+        reason:
+          permissionDecision.decisionReason.reason ?? 'Permission denied',
         toolUseContext,
         permissionMode,
-        toolUseContext.abortController.signal,
-      )) {
+        signal: toolUseContext.abortController.signal,
+      })) {
         if (result.retry) hookSaysRetry = true
       }
       if (hookSaysRetry) {
@@ -1475,6 +1482,7 @@ async function checkPermissionsAndCallTool(
       requestId,
       mcpServerType,
       mcpServerBaseUrl,
+      hookRuntime,
     )) {
       if ('updatedMCPToolOutput' in hookResult) {
         if (isMcpTool(tool)) {
@@ -1693,6 +1701,7 @@ async function checkPermissionsAndCallTool(
       requestId,
       mcpServerType,
       mcpServerBaseUrl,
+      hookRuntime,
     )) {
       hookMessages.push(hookResult)
     }

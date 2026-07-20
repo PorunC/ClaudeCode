@@ -9,6 +9,7 @@ import {
   type MessageUpdateLazy,
   runToolUse,
 } from './toolExecution.js'
+import type { ToolExecutionHookRuntime } from './toolHooks.js'
 
 function getMaxToolUseConcurrency(): number {
   return (
@@ -27,6 +28,7 @@ export async function* runTools(
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
   resolveFallbackTool: FallbackToolResolver<Tool>,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<MessageUpdate, void> {
   let currentContext = toolUseContext
   for (const { isConcurrencySafe, blocks } of partitionToolCalls(
@@ -45,6 +47,7 @@ export async function* runTools(
         canUseTool,
         currentContext,
         resolveFallbackTool,
+        hookRuntime,
       )) {
         if (update.contextModifier) {
           const { toolUseID, modifyContext } = update.contextModifier
@@ -76,6 +79,7 @@ export async function* runTools(
         canUseTool,
         currentContext,
         resolveFallbackTool,
+        hookRuntime,
       )) {
         if (update.newContext) {
           currentContext = update.newContext
@@ -126,6 +130,7 @@ async function* runToolsSerially(
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
   resolveFallbackTool: FallbackToolResolver<Tool>,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<MessageUpdate, void> {
   let currentContext = toolUseContext
 
@@ -143,6 +148,7 @@ async function* runToolsSerially(
       canUseTool,
       currentContext,
       resolveFallbackTool,
+      hookRuntime,
     )) {
       if (update.contextModifier) {
         currentContext = update.contextModifier.modifyContext(currentContext)
@@ -162,6 +168,7 @@ async function* runToolsConcurrently(
   canUseTool: CanUseToolFn,
   toolUseContext: ToolUseContext,
   resolveFallbackTool: FallbackToolResolver<Tool>,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<MessageUpdateLazy, void> {
   yield* all(
     toolUseMessages.map(async function* (toolUse) {
@@ -178,6 +185,7 @@ async function* runToolsConcurrently(
         canUseTool,
         toolUseContext,
         resolveFallbackTool,
+        hookRuntime,
       )
       markToolUseAsComplete(toolUseContext, toolUse.id)
     }),

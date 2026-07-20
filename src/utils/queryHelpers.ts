@@ -7,6 +7,7 @@ import {
 import type { SDKMessage } from 'src/entrypoints/agentSdkTypes.js'
 import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
 import { runTools } from '../infrastructure/tools/toolOrchestration.js'
+import type { ToolExecutionHookRuntime } from '../infrastructure/tools/toolHooks.js'
 import { findToolByName, type Tool, type Tools } from '../Tool.js'
 import { BASH_TOOL_NAME } from '../tools/BashTool/toolName.js'
 import { FILE_EDIT_TOOL_NAME } from '../tools/FileEditTool/constants.js'
@@ -227,6 +228,7 @@ export async function* handleOrphanedPermission(
   tools: Tools,
   mutableMessages: Message[],
   processUserInputContext: ProcessUserInputContext,
+  hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<SDKMessage, void, unknown> {
   const persistSession = !isSessionPersistenceDisabled()
   const { permissionResult, assistantMessage } = orphanedPermission
@@ -326,6 +328,7 @@ export async function* handleOrphanedPermission(
     canUseTool,
     processUserInputContext,
     toolName => findToolByName(tools, toolName),
+    hookRuntime,
   )) {
     if (update.message) {
       mutableMessages.push(update.message)

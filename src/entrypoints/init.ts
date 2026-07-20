@@ -9,6 +9,7 @@ import { getActiveSessionTitle } from '../application/session/sessionMetadataSto
 import { configureLineNumberFormatting } from '../bootstrap/fileFormatting.js'
 import { configureMemoryExtractionPolicy } from '../bootstrap/memoryExtraction.js'
 import { configureRemoteControlStartupPolicy } from '../bootstrap/remoteControlStartup.js'
+import { sessionIdExists } from '../bootstrap/sessionFileExistence.js'
 import type { AttributedCounter } from '../bootstrap/state.js'
 import { getSessionCounter, setMeter } from '../bootstrap/state.js'
 import { setSessionShutdownPort } from '../application/ports/sessionShutdown.js'
@@ -39,7 +40,6 @@ import {
   isShuttingDown,
   setupGracefulShutdown,
 } from '../utils/gracefulShutdown.js'
-import { sessionIdExists } from '../utils/sessionStorage.js'
 import {
   applyConfigEnvironmentVariables,
   applySafeConfigEnvironmentVariables,

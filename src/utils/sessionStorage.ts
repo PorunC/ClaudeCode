@@ -100,6 +100,10 @@ import { getFsImplementation } from '../infrastructure/filesystem/fsProvider.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractSessionMetadataTailPatch } from '../infrastructure/session/sessionMetadataTail.js'
 import {
+  getProjectDir,
+  getProjectsDir,
+} from '../infrastructure/session/sessionPaths.js'
+import {
   appendTranscriptEntrySync,
   readTranscriptTailSync,
   type SyncTranscriptFileDependencies,
@@ -112,7 +116,7 @@ import { updateSessionName } from './concurrentSessions.js'
 import { getCwd } from './cwd.js'
 import { logForDebugging } from './debug.js'
 import { logForDiagnosticsNoPII } from './diagLogs.js'
-import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
+import { isEnvTruthy } from './envUtils.js'
 import { isFsInaccessible } from './errors.js'
 import type { FileHistorySnapshot } from './fileHistory.js'
 import { formatFileSize } from './format.js'
@@ -146,6 +150,7 @@ export {
   serializeTranscriptMessages as removeExtraFields,
 } from '../domain/session/transcriptSerialization.js'
 export { buildConversationChain } from '../infrastructure/session/conversationChain.js'
+export { sessionIdExists } from '../bootstrap/sessionFileExistence.js'
 
 // Cache MACRO.VERSION at module level to work around bun --define bug in async contexts
 // See: https://github.com/oven-sh/bun/issues/26168
@@ -267,9 +272,7 @@ export function isEphemeralToolProgress(dataType: unknown): boolean {
   return typeof dataType === 'string' && EPHEMERAL_PROGRESS_TYPES.has(dataType)
 }
 
-export function getProjectsDir(): string {
-  return join(getClaudeConfigHomeDir(), 'projects')
-}
+export { getProjectDir, getProjectsDir }
 
 export function getTranscriptPath(): string {
   const projectDir = getSessionProjectDir() ?? getProjectDir(getOriginalCwd())
@@ -470,18 +473,6 @@ export async function listRemoteAgentMetadata(): Promise<
   return results
 }
 
-export function sessionIdExists(sessionId: string): boolean {
-  const projectDir = getProjectDir(getOriginalCwd())
-  const sessionFile = join(projectDir, `${sessionId}.jsonl`)
-  const fs = getFsImplementation()
-  try {
-    fs.statSync(sessionFile)
-    return true
-  } catch {
-    return false
-  }
-}
-
 // exported for testing
 export function getNodeEnv(): string {
   return process.env.NODE_ENV || 'development'
@@ -499,15 +490,6 @@ function getEntrypoint(): string | undefined {
 export function isCustomTitleEnabled(): boolean {
   return true
 }
-
-// Memoized: called 12+ times per turn via hooks.ts createBaseHookInput
-// (PostToolUse path, 5×/turn) + various save* functions. Input is a cwd
-// string; homedir/env/regex are all session-invariant so the result is
-// stable for a given input. Worktree switches just change the key — no
-// cache clear needed.
-export const getProjectDir = memoize((projectDir: string): string => {
-  return join(getProjectsDir(), sanitizePath(projectDir))
-})
 
 let project: Project | null = null
 let cleanupRegistered = false

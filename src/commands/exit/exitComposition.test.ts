@@ -41,7 +41,7 @@ describe('exit command composition', () => {
     )
   })
 
-  test('keeps exit completion orchestration out of the worktree UI', () => {
+  test('delegates exit rendering to the Presentation owner', () => {
     const exitSource = readFileSync(
       new URL('./exit.tsx', import.meta.url),
       'utf8',
@@ -49,9 +49,13 @@ describe('exit command composition', () => {
     expect(exitSource).toContain(
       "from '../../application/session/exitSession.js'",
     )
+    expect(exitSource).toContain(
+      "from '../../presentation/commands/exit.js'",
+    )
+    expect(exitSource).not.toContain("from '../../components/ExitFlow.js'")
 
     const flowSource = readFileSync(
-      new URL('../../components/ExitFlow.tsx', import.meta.url),
+      new URL('../../presentation/commands/ExitFlow.tsx', import.meta.url),
       'utf8',
     )
     const flowImports = new Bun.Transpiler({ loader: 'tsx' })
@@ -59,6 +63,29 @@ describe('exit command composition', () => {
       .map(imported => imported.path)
 
     expect(flowImports).not.toContain('lodash-es/sample.js')
-    expect(flowImports).not.toContain('../utils/gracefulShutdown.js')
+    expect(flowImports).not.toContain('../../utils/gracefulShutdown.js')
+
+    const compatibilitySource = readFileSync(
+      new URL('../../components/ExitFlow.tsx', import.meta.url),
+      'utf8',
+    )
+    const compatibilityImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(compatibilitySource)
+      .map(imported => imported.path)
+    expect(compatibilityImports).toContain(
+      '../presentation/commands/ExitFlow.js',
+    )
+  })
+
+  test('routes REPL exits through the composed command', () => {
+    const replSource = readFileSync(
+      new URL('../../screens/REPL.tsx', import.meta.url),
+      'utf8',
+    )
+
+    expect(replSource).not.toContain("from '../components/ExitFlow.js'")
+    expect(replSource).not.toContain("spawnSync('tmux', ['detach-client']")
+    expect(replSource).not.toContain("feature('BG_SESSIONS') && isBgSession()")
+    expect(replSource).toContain('exitMod.call(onExitDone)')
   })
 })

@@ -20,6 +20,10 @@ export type ExitSessionResult =
       completeExit: CompleteSessionExit
     }
 
+export type ExitSessionUseCase = (
+  input: ExitSessionInput,
+) => Promise<ExitSessionResult>
+
 /** Coordinate session exit while keeping terminal, process, and UI I/O behind ports. */
 export async function requestSessionExit(
   dependencies: ExitSessionDependencies,

@@ -39,8 +39,13 @@ test('composed hook process I/O recognizes a real async response', async () => {
 test('hook process I/O composition preserves layer boundaries', async () => {
   expect(composeHookProcessIO.length).toBe(1)
 
-  const [applicationSource, infrastructureSource, bootstrapSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    infrastructureSource,
+    bootstrapSource,
+    compositionSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL('../application/hooks/hookProcessIO.ts', import.meta.url),
       ).text(),
@@ -48,6 +53,7 @@ test('hook process I/O composition preserves layer boundaries', async () => {
         new URL('../infrastructure/hooks/hookProcessIO.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hookProcessIO.ts', import.meta.url)).text(),
+      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -62,9 +68,15 @@ test('hook process I/O composition preserves layer boundaries', async () => {
   expect(infrastructureSource).not.toContain('/bootstrap/')
   expect(bootstrapSource).toContain('/application/hooks/hookProcessIO.js')
   expect(bootstrapSource).toContain('/infrastructure/hooks/hookProcessIO.js')
-  expect(hooksSource).toContain("from '../bootstrap/hookProcessIO.js'")
+  expect(compositionSource).toContain("from './hookProcessIO.js'")
+  expect(hooksSource).toContain(
+    "from '../bootstrap/executeCommandHook.js'",
+  )
+  expect(hooksSource).not.toContain(
+    "from '../bootstrap/hookProcessIO.js'",
+  )
   expect(hooksSource).not.toContain('child.stdout')
   expect(hooksSource).not.toContain('child.stderr')
   expect(hooksSource).not.toContain('child.stdin')
-  expect(hooksSource.match(/composeHookProcessIO\(/g)).toHaveLength(1)
+  expect(compositionSource.match(/composeHookProcessIO/g)).toHaveLength(2)
 })

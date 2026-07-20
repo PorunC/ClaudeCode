@@ -4,8 +4,13 @@ import { launchHookProcess } from './hookProcess.js'
 test('hook process composition preserves its boundary and call site', async () => {
   expect(launchHookProcess.length).toBe(1)
 
-  const [applicationSource, infrastructureSource, bootstrapSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    infrastructureSource,
+    bootstrapSource,
+    compositionSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL('../application/hooks/launchHookProcess.ts', import.meta.url),
       ).text(),
@@ -13,6 +18,7 @@ test('hook process composition preserves its boundary and call site', async () =
         new URL('../infrastructure/hooks/spawnHookProcess.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hookProcess.ts', import.meta.url)).text(),
+      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -29,10 +35,14 @@ test('hook process composition preserves its boundary and call site', async () =
   expect(infrastructureSource).not.toContain('/bootstrap/')
   expect(bootstrapSource).toContain('/application/hooks/launchHookProcess.js')
   expect(bootstrapSource).toContain('/infrastructure/hooks/spawnHookProcess.js')
-  expect(hooksSource).toContain("from '../bootstrap/hookProcess.js'")
+  expect(compositionSource).toContain("from './hookProcess.js'")
+  expect(hooksSource).toContain(
+    "from '../bootstrap/executeCommandHook.js'",
+  )
+  expect(hooksSource).not.toContain("from '../bootstrap/hookProcess.js'")
   expect(hooksSource).not.toContain("from 'child_process'")
   expect(hooksSource).not.toContain('findGitBashPath')
   expect(hooksSource).not.toContain('getCachedPowerShellPath')
   expect(hooksSource).not.toContain('buildPowerShellArgs')
-  expect(hooksSource.match(/launchHookProcess\(/g)).toHaveLength(1)
+  expect(compositionSource.match(/launchHookProcess/g)).toHaveLength(2)
 })

@@ -63,8 +63,13 @@ test('composed background transfer preserves registry fields', () => {
 test('hook background transfer composition preserves layer boundaries', async () => {
   expect(transferHookProcessToBackground.length).toBe(1)
 
-  const [applicationSource, infrastructureSource, bootstrapSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    infrastructureSource,
+    bootstrapSource,
+    compositionSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL(
           '../application/hooks/transferHookProcessToBackground.ts',
@@ -75,6 +80,7 @@ test('hook background transfer composition preserves layer boundaries', async ()
         new URL('../infrastructure/hooks/hookShellCommand.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hookBackgroundTransfer.ts', import.meta.url)).text(),
+      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -91,7 +97,13 @@ test('hook background transfer composition preserves layer boundaries', async ()
   expect(bootstrapSource).toContain("from './asyncHookRegistry.js'")
   expect(bootstrapSource).not.toContain('/utils/hooks/AsyncHookRegistry.js')
   expect(bootstrapSource).toContain('/utils/messageQueueManager.js')
+  expect(compositionSource).toContain(
+    "from './hookBackgroundTransfer.js'",
+  )
   expect(hooksSource).toContain(
+    "from '../bootstrap/executeCommandHook.js'",
+  )
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/hookBackgroundTransfer.js'",
   )
   expect(hooksSource).not.toContain('function executeInBackground')
@@ -99,6 +111,6 @@ test('hook background transfer composition preserves layer boundaries', async ()
   expect(hooksSource).not.toContain('enqueuePendingNotification')
   expect(hooksSource).not.toContain('wrapInSystemReminder')
   expect(
-    hooksSource.match(/transferHookProcessToBackground\(/g),
+    compositionSource.match(/transferHookProcessToBackground/g),
   ).toHaveLength(2)
 })

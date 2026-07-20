@@ -56,8 +56,13 @@ test('hook process lifecycle composition preserves layer boundaries', async () =
   expect(composeHookShellCommand.length).toBe(3)
   expect(runHookProcessLifecycle.length).toBe(1)
 
-  const [applicationSource, infrastructureSource, bootstrapSource, hooksSource] =
-    await Promise.all([
+  const [
+    applicationSource,
+    infrastructureSource,
+    bootstrapSource,
+    compositionSource,
+    hooksSource,
+  ] = await Promise.all([
       Bun.file(
         new URL(
           '../application/hooks/runHookProcessLifecycle.ts',
@@ -68,6 +73,7 @@ test('hook process lifecycle composition preserves layer boundaries', async () =
         new URL('../infrastructure/hooks/hookShellCommand.ts', import.meta.url),
       ).text(),
       Bun.file(new URL('./hookProcessLifecycle.ts', import.meta.url)).text(),
+      Bun.file(new URL('./executeCommandHook.ts', import.meta.url)).text(),
       Bun.file(new URL('../utils/hooks.ts', import.meta.url)).text(),
     ])
 
@@ -83,7 +89,13 @@ test('hook process lifecycle composition preserves layer boundaries', async () =
     '/application/hooks/runHookProcessLifecycle.js',
   )
   expect(bootstrapSource).toContain('/infrastructure/hooks/hookShellCommand.js')
+  expect(compositionSource).toContain(
+    "from './hookProcessLifecycle.js'",
+  )
   expect(hooksSource).toContain(
+    "from '../bootstrap/executeCommandHook.js'",
+  )
+  expect(hooksSource).not.toContain(
     "from '../bootstrap/hookProcessLifecycle.js'",
   )
   expect(hooksSource).not.toContain('wrapSpawn')
@@ -91,5 +103,5 @@ test('hook process lifecycle composition preserves layer boundaries', async () =
   expect(hooksSource).not.toContain('startHookProgressInterval')
   expect(hooksSource).not.toContain('logForDiagnosticsNoPII')
   expect(hooksSource).not.toContain('getErrnoCode')
-  expect(hooksSource.match(/runHookProcessLifecycle\(/g)).toHaveLength(1)
+  expect(compositionSource.match(/runHookProcessLifecycle/g)).toHaveLength(2)
 })

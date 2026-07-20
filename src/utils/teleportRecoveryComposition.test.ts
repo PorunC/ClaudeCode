@@ -7,6 +7,12 @@ import {
 } from './teleport.js'
 
 describe('teleport conversation recovery composition', () => {
+  test('requires the message deserializer to be composed', () => {
+    expect(() => processMessagesForTeleportResume([], null)).toThrow(
+      'Teleport recovery runtime was not configured',
+    )
+  })
+
   test('uses the injected deserializer before appending teleport notices', () => {
     const input = [{} as Message]
     const recovered = { type: 'recovered' } as unknown as Message
@@ -45,9 +51,12 @@ describe('teleport conversation recovery composition', () => {
           imported.kind === 'import-statement' &&
           imported.path === './conversationRecovery.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
     expect(teleportSource).toContain(
       "from '../application/teleport/resume.js'",
+    )
+    expect(teleportSource).toContain(
+      "throw new Error('Teleport recovery runtime was not configured')",
     )
 
     const recoverySource = readFileSync(

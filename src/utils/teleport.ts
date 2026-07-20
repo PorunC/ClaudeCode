@@ -17,7 +17,6 @@ import type { Message, SystemMessage } from '../types/message.js';
 import type { PermissionMode } from '../types/permissions.js';
 import { checkAndRefreshOAuthTokenIfNeeded, getClaudeAIOAuthTokens } from './auth.js';
 import { checkGithubAppInstalled } from './background/remote/preconditions.js';
-import { deserializeMessages } from './conversationRecovery.js';
 import { getCwd } from './cwd.js';
 import { logForDebugging } from './debug.js';
 import { detectCurrentRepositoryWithHost, parseGitHubRepository, parseGitRemote } from './detectRepository.js';
@@ -39,17 +38,20 @@ import { fetchSession, type GitRepositoryOutcome, type GitSource, getBranchFromS
 import { fetchEnvironments } from './teleport/environments.js';
 import { createAndUploadGitBundle } from './teleport/gitBundle.js';
 
-const compatibilityTeleportMessageDeserializer: TeleportMessageDeserializer =
-  deserializeMessages;
-
-let deserializeTeleportMessages: TeleportMessageDeserializer =
-  compatibilityTeleportMessageDeserializer;
+let deserializeTeleportMessages: TeleportMessageDeserializer | undefined;
 
 /** Compose teleport resume without coupling remote I/O to local recovery. */
 export function configureTeleportMessageDeserializer(
   deserializer: TeleportMessageDeserializer,
 ): void {
   deserializeTeleportMessages = deserializer;
+}
+
+function deserializeConfiguredTeleportMessages(messages: Message[]): Message[] {
+  if (!deserializeTeleportMessages) {
+    throw new Error('Teleport recovery runtime was not configured');
+  }
+  return deserializeTeleportMessages(messages);
 }
 
 export type TeleportResult = {
@@ -312,7 +314,7 @@ async function getCurrentBranch(): Promise<string> {
  */
 export function processMessagesForTeleportResume(messages: Message[], error: Error | null): Message[] {
   // Shared logic with resume for handling interruped session transcripts
-  const deserializedMessages = deserializeTeleportMessages(messages);
+  const deserializedMessages = deserializeConfiguredTeleportMessages(messages);
 
   // Add user message about teleport resume (visible to model)
   const messagesWithTeleportNotice = [...deserializedMessages, createTeleportResumeUserMessage(), createTeleportResumeSystemMessage(error)];

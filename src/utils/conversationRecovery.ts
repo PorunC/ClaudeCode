@@ -28,6 +28,7 @@ import {
 import { PERMISSION_MODES } from '../types/permissions.js'
 import { suppressNextSkillListing } from './attachments.js'
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js'
+import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import {
   copyFileHistoryForResume,
   type FileHistorySnapshot,
@@ -41,7 +42,6 @@ import {
 import { copyPlanForResume } from './plans.js'
 import { processSessionStartHooks } from '../bootstrap/sessionLifecycleHooks.js'
 import {
-  buildConversationChain,
   checkResumeConsistency,
   getLastSessionLog,
   loadFullLog,

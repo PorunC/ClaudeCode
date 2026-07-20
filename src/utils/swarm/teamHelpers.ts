@@ -13,7 +13,12 @@ import type { PermissionMode } from '../permissions/PermissionMode.js'
 import { jsonParse, jsonStringify } from '../slowOperations.js'
 import { getTasksDir, notifyTasksUpdated } from '../tasks.js'
 import { getAgentName, getTeamName, isTeammate } from '../teammate.js'
-import { type BackendType, isPaneBackend } from './backends/types.js'
+import {
+  type BackendType,
+  type PaneBackend,
+  type PaneBackendType,
+  isPaneBackend,
+} from './backends/types.js'
 import { TEAM_LEAD_NAME } from './constants.js'
 
 export const inputSchema = lazySchema(() =>
@@ -88,6 +93,16 @@ export type TeamFile = {
     mode?: PermissionMode // Current permission mode for this teammate
   }>
 }
+
+export type TeamPaneCleanupRuntime = Readonly<{
+  ensureBackendsRegistered(): Promise<void>
+  getBackendByType(
+    type: PaneBackendType,
+  ): Pick<PaneBackend, 'killPane'>
+  isInsideTmux(): Promise<boolean>
+}>
+
+export type LoadTeamPaneCleanupRuntime = () => Promise<TeamPaneCleanupRuntime>
 
 export type Input = z.infer<ReturnType<typeof inputSchema>>
 // Export SpawnTeamOutput as Output for backward compatibility
@@ -573,7 +588,9 @@ export function unregisterTeamForSessionCleanup(teamName: string): void {
  * Clean up all teams created this session that weren't explicitly deleted.
  * Registered with gracefulShutdown from init.ts.
  */
-export async function cleanupSessionTeams(): Promise<void> {
+export async function cleanupSessionTeams(
+  loadPaneCleanupRuntime: LoadTeamPaneCleanupRuntime,
+): Promise<void> {
   const sessionCreatedTeams = getSessionCreatedTeams()
   if (sessionCreatedTeams.size === 0) return
   const teams = Array.from(sessionCreatedTeams)
@@ -584,7 +601,11 @@ export async function cleanupSessionTeams(): Promise<void> {
   // deleting directories alone would orphan them in open tmux/iTerm2 panes.
   // (TeamDeleteTool's path doesn't need this — by then teammates have
   // gracefully exited and useInboxPoller has already closed their panes.)
-  await Promise.allSettled(teams.map(name => killOrphanedTeammatePanes(name)))
+  await Promise.allSettled(
+    teams.map(name =>
+      killOrphanedTeammatePanes(name, loadPaneCleanupRuntime),
+    ),
+  )
   await Promise.allSettled(teams.map(name => cleanupTeamDirectories(name)))
   sessionCreatedTeams.clear()
 }
@@ -592,14 +613,25 @@ export async function cleanupSessionTeams(): Promise<void> {
 /**
  * Best-effort kill of all pane-backed teammate panes for a team.
  * Called from cleanupSessionTeams on ungraceful leader exit (SIGINT/SIGTERM).
- * Dynamic imports avoid adding registry/detection to this module's static
- * dep graph — this only runs at shutdown, so the import cost is irrelevant.
+ * The backend runtime is loaded by the shutdown composition only when a team
+ * actually contains pane-backed members.
  */
-async function killOrphanedTeammatePanes(teamName: string): Promise<void> {
+async function killOrphanedTeammatePanes(
+  teamName: string,
+  loadPaneCleanupRuntime: LoadTeamPaneCleanupRuntime,
+): Promise<void> {
   const teamFile = readTeamFile(teamName)
   if (!teamFile) return
 
-  const paneMembers = teamFile.members.filter(
+  await cleanupTeammatePanes(teamFile.members, loadPaneCleanupRuntime)
+}
+
+/** Kill eligible pane-backed teammates through a lazily composed runtime. */
+export async function cleanupTeammatePanes(
+  members: TeamFile['members'],
+  loadPaneCleanupRuntime: LoadTeamPaneCleanupRuntime,
+): Promise<void> {
+  const paneMembers = members.filter(
     m =>
       m.name !== TEAM_LEAD_NAME &&
       m.tmuxPaneId &&
@@ -608,11 +640,8 @@ async function killOrphanedTeammatePanes(teamName: string): Promise<void> {
   )
   if (paneMembers.length === 0) return
 
-  const [{ ensureBackendsRegistered, getBackendByType }, { isInsideTmux }] =
-    await Promise.all([
-      import('./backends/registry.js'),
-      import('./backends/detection.js'),
-    ])
+  const { ensureBackendsRegistered, getBackendByType, isInsideTmux } =
+    await loadPaneCleanupRuntime()
   await ensureBackendsRegistered()
   const useExternalSession = !(await isInsideTmux())
 

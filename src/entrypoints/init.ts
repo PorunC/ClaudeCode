@@ -219,7 +219,17 @@ export const init = memoize(async (): Promise<void> => {
       const { cleanupSessionTeams } = await import(
         '../utils/swarm/teamHelpers.js'
       )
-      await cleanupSessionTeams()
+      await cleanupSessionTeams(async () => {
+        const [registry, detection] = await Promise.all([
+          import('../utils/swarm/backends/registry.js'),
+          import('../utils/swarm/backends/detection.js'),
+        ])
+        return {
+          ensureBackendsRegistered: registry.ensureBackendsRegistered,
+          getBackendByType: registry.getBackendByType,
+          isInsideTmux: detection.isInsideTmux,
+        }
+      })
     })
 
     // Initialize scratchpad directory if enabled

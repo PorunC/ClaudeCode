@@ -3,13 +3,19 @@ import { readFileSync } from 'fs'
 import helpCommand from './index.js'
 
 describe('help command composition', () => {
-  test('preserves the restored lazy loader and view input', async () => {
-    const implementation = await helpCommand.load()
+  test('requires the command registry loader to be composed', async () => {
+    await expect(helpCommand.load()).rejects.toThrow(
+      'Help command runtime was not configured',
+    )
+  })
+
+  test('preserves the help view input', async () => {
+    const { call } = await import('./help.js')
     const commands = [helpCommand]
     const onDone = () => undefined
 
     await expect(
-      implementation.call(
+      call(
         onDone,
         { options: { commands } } as never,
         '',
@@ -36,7 +42,7 @@ describe('help command composition', () => {
         imported =>
           imported.kind === 'dynamic-import' && imported.path === './help.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

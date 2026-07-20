@@ -8,7 +8,6 @@ import type { AssistantMessage } from 'src//types/message.js'
 import type {
   HookInput,
   HookJSONOutput,
-  PermissionUpdate,
   SDKMessage,
   SDKUserMessage,
 } from 'src/entrypoints/agentSdkTypes.js'
@@ -21,6 +20,7 @@ import type {
 } from 'src/entrypoints/sdk/controlTypes.js'
 import type { CanUseToolFn } from 'src/hooks/useCanUseTool.js'
 import type { Tool, ToolUseContext } from 'src/Tool.js'
+import type { SdkPermissionRequestRuntime } from '../application/ports/sdkPermissionRequest.js'
 import { type HookCallback, hookJSONOutputSchema } from 'src/types/hooks.js'
 import { logForDebugging } from 'src/utils/debug.js'
 import { logForDiagnosticsNoPII } from 'src/utils/diagLogs.js'
@@ -40,11 +40,7 @@ import { jsonStringify } from 'src/utils/slowOperations.js'
 import { z } from 'zod/v4'
 import { notifyCommandLifecycle } from '../utils/commandLifecycle.js'
 import { normalizeControlMessageKeys } from '../utils/controlMessageCompat.js'
-import { executePermissionRequestHooks } from '../utils/hooks.js'
-import {
-  applyPermissionUpdates,
-  persistPermissionUpdates,
-} from '../utils/permissions/PermissionUpdate.js'
+import type { PermissionUpdate } from '../types/permissions.js'
 import {
   notifySessionStateChanged,
   type RequiresActionDetails,
@@ -60,6 +56,9 @@ import { ndjsonSafeStringify } from './ndjsonSafeStringify.js'
  * see this as a normal tool permission prompt.
  */
 export const SANDBOX_NETWORK_ACCESS_TOOL_NAME = 'SandboxNetworkAccess'
+
+export type StructuredPermissionRequestHookRuntime =
+  SdkPermissionRequestRuntime<ToolUseContext, PermissionUpdate>
 
 function serializeDecisionReason(
   reason: PermissionDecisionReason | undefined,
@@ -163,6 +162,7 @@ export class StructuredIO {
 
   constructor(
     private readonly input: AsyncIterable<string>,
+    private readonly permissionRequestHookRuntime: StructuredPermissionRequestHookRuntime,
     private readonly replayUserMessages?: boolean,
   ) {
     this.input = input
@@ -574,13 +574,18 @@ export class StructuredIO {
 
       try {
         // Start the hook evaluation (runs in background)
-        const hookPromise = executePermissionRequestHooksForSDK(
-          tool.name,
-          toolUseID,
-          input,
-          toolUseContext,
-          mainPermissionResult.suggestions,
-        ).then(decision => ({ source: 'hook' as const, decision }))
+        const hookPromise = this.permissionRequestHookRuntime
+          .resolvePermissionRequest({
+            toolName: tool.name,
+            toolUseID,
+            input,
+            toolUseContext,
+            permissionMode:
+              toolUseContext.getAppState().toolPermissionContext.mode,
+            suggestions: mainPermissionResult.suggestions,
+            signal: parentSignal,
+          })
+          .then(decision => ({ source: 'hook' as const, decision }))
 
         // Start the SDK permission prompt immediately (don't wait for hooks)
         const requestId = randomUUID()
@@ -778,82 +783,4 @@ function exitWithMessage(message: string): never {
   console.error(message)
   // eslint-disable-next-line custom-rules/no-process-exit
   process.exit(1)
-}
-
-/**
- * Execute PermissionRequest hooks and return a decision if one is made.
- * Returns undefined if no hook made a decision.
- */
-async function executePermissionRequestHooksForSDK(
-  toolName: string,
-  toolUseID: string,
-  input: Record<string, unknown>,
-  toolUseContext: ToolUseContext,
-  suggestions: PermissionUpdate[] | undefined,
-): Promise<PermissionDecision | undefined> {
-  const appState = toolUseContext.getAppState()
-  const permissionMode = appState.toolPermissionContext.mode
-
-  // Iterate directly over the generator instead of using `all`
-  const hookGenerator = executePermissionRequestHooks(
-    toolName,
-    toolUseID,
-    input,
-    toolUseContext,
-    permissionMode,
-    suggestions,
-    toolUseContext.abortController.signal,
-  )
-
-  for await (const hookResult of hookGenerator) {
-    if (
-      hookResult.permissionRequestResult &&
-      (hookResult.permissionRequestResult.behavior === 'allow' ||
-        hookResult.permissionRequestResult.behavior === 'deny')
-    ) {
-      const decision = hookResult.permissionRequestResult
-      if (decision.behavior === 'allow') {
-        const finalInput = decision.updatedInput || input
-
-        // Apply permission updates if provided by hook ("always allow")
-        const permissionUpdates = decision.updatedPermissions ?? []
-        if (permissionUpdates.length > 0) {
-          persistPermissionUpdates(permissionUpdates)
-          const currentAppState = toolUseContext.getAppState()
-          const updatedContext = applyPermissionUpdates(
-            currentAppState.toolPermissionContext,
-            permissionUpdates,
-          )
-          // Update permission context via setAppState
-          toolUseContext.setAppState(prev => {
-            if (prev.toolPermissionContext === updatedContext) return prev
-            return { ...prev, toolPermissionContext: updatedContext }
-          })
-        }
-
-        return {
-          behavior: 'allow',
-          updatedInput: finalInput,
-          userModified: false,
-          decisionReason: {
-            type: 'hook',
-            hookName: 'PermissionRequest',
-          },
-        }
-      } else {
-        // Hook denied the permission
-        return {
-          behavior: 'deny',
-          message:
-            decision.message || 'Permission denied by PermissionRequest hook',
-          decisionReason: {
-            type: 'hook',
-            hookName: 'PermissionRequest',
-          },
-        }
-      }
-    }
-  }
-
-  return undefined
 }

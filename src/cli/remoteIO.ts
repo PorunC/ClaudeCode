@@ -22,7 +22,10 @@ import {
   setInternalEventWriter,
 } from '../utils/sessionStorage.js'
 import { ndjsonSafeStringify } from './ndjsonSafeStringify.js'
-import { StructuredIO } from './structuredIO.js'
+import {
+  StructuredIO,
+  type StructuredPermissionRequestHookRuntime,
+} from './structuredIO.js'
 import { CCRClient, CCRInitError } from './transports/ccrClient.js'
 import { SSETransport } from './transports/SSETransport.js'
 import type { Transport } from './transports/Transport.js'
@@ -43,11 +46,12 @@ export class RemoteIO extends StructuredIO {
 
   constructor(
     streamUrl: string,
+    permissionRequestHookRuntime: StructuredPermissionRequestHookRuntime,
     initialPrompt?: AsyncIterable<string>,
     replayUserMessages?: boolean,
   ) {
     const inputStream = new PassThrough({ encoding: 'utf8' })
-    super(inputStream, replayUserMessages)
+    super(inputStream, permissionRequestHookRuntime, replayUserMessages)
     this.inputStream = inputStream
     this.url = new URL(streamUrl)
 

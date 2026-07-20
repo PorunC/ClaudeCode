@@ -7,7 +7,10 @@ import {
   redownloadUserSettings,
 } from 'src/services/settingsSync/index.js'
 import { waitForRemoteManagedSettingsToLoad } from 'src/services/remoteManagedSettings/index.js'
-import { StructuredIO } from 'src/cli/structuredIO.js'
+import {
+  StructuredIO,
+  type StructuredPermissionRequestHookRuntime,
+} from 'src/cli/structuredIO.js'
 import { RemoteIO } from 'src/cli/remoteIO.js'
 import {
   type Command,
@@ -503,6 +506,7 @@ export async function runHeadless(
     sessionStartHooksPromise?: ReturnType<typeof processSessionStartHooks>
     setSDKStatus?: (status: SDKStatus) => void
     generateSessionTitle: GenerateAndPersistSessionTitleUseCase
+    permissionRequestHookRuntime: StructuredPermissionRequestHookRuntime
   },
 ): Promise<void> {
   if (
@@ -5211,6 +5215,7 @@ function getStructuredIO(
   options: {
     sdkUrl: string | undefined
     replayUserMessages?: boolean
+    permissionRequestHookRuntime: StructuredPermissionRequestHookRuntime
   },
 ): StructuredIO {
   let inputStream: AsyncIterable<string>
@@ -5238,8 +5243,17 @@ function getStructuredIO(
 
   // Use RemoteIO if sdkUrl is provided, otherwise use regular StructuredIO
   return options.sdkUrl
-    ? new RemoteIO(options.sdkUrl, inputStream, options.replayUserMessages)
-    : new StructuredIO(inputStream, options.replayUserMessages)
+    ? new RemoteIO(
+        options.sdkUrl,
+        options.permissionRequestHookRuntime,
+        inputStream,
+        options.replayUserMessages,
+      )
+    : new StructuredIO(
+        inputStream,
+        options.permissionRequestHookRuntime,
+        options.replayUserMessages,
+      )
 }
 
 /**

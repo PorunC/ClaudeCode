@@ -2725,6 +2725,9 @@ async function run(): Promise<CommanderCommand> {
       const {
         generateSdkSessionTitle
       } = await import('src/bootstrap/sdkSessionTitle.js');
+      const {
+        sdkPermissionRequestHookRuntime
+      } = await import('src/bootstrap/sdkPermissionRequestHooks.js');
       profileCheckpoint('after_print_import');
       void runHeadless(inputPrompt, () => headlessStore.getState(), headlessStore.setState, commandsHeadless, tools, sdkMcpConfigs, agentDefinitions.activeAgents, {
         continue: options.continue,
@@ -2756,7 +2759,8 @@ async function run(): Promise<CommanderCommand> {
         workload: options.workload,
         setupTrigger: setupTrigger ?? undefined,
         sessionStartHooksPromise,
-        generateSessionTitle: generateSdkSessionTitle
+        generateSessionTitle: generateSdkSessionTitle,
+        permissionRequestHookRuntime: sdkPermissionRequestHookRuntime
       });
       return;
     }

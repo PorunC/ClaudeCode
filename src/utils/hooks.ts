@@ -39,6 +39,8 @@ import { createBaseHookInput } from '../bootstrap/baseHookInput.js'
 export { createBaseHookInput }
 import { shouldSkipHookDueToTrust } from '../bootstrap/hookTrust.js'
 export { shouldSkipHookDueToTrust }
+import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.js'
+export { getSessionEndHookTimeoutMs }
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -198,22 +200,6 @@ const agentHookExecutor = createProductionAgentHookExecutor(
   loadAgentHookQuery,
   loadAgentHookExecutor,
 )
-
-/**
- * SessionEnd hooks run during shutdown/clear and need a much tighter bound
- * than TOOL_HOOK_EXECUTION_TIMEOUT_MS. This value is used by callers as both
- * the per-hook default timeout AND the overall AbortSignal cap (hooks run in
- * parallel, so one value suffices). Overridable via env var for users whose
- * teardown scripts need more time.
- */
-const SESSION_END_HOOK_TIMEOUT_MS_DEFAULT = 1500
-export function getSessionEndHookTimeoutMs(): number {
-  const raw = process.env.CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS
-  const parsed = raw ? parseInt(raw, 10) : NaN
-  return Number.isFinite(parsed) && parsed > 0
-    ? parsed
-    : SESSION_END_HOOK_TIMEOUT_MS_DEFAULT
-}
 
 function executeInBackground({
   processId,

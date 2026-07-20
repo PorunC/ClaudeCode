@@ -9,7 +9,7 @@ describe('reload plugins command composition', () => {
     )
   })
 
-  test('lets main own the production implementation edge', () => {
+  test('lets main own the lazy compatibility entrypoint', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',

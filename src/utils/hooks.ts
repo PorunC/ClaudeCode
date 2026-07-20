@@ -69,6 +69,7 @@ export {
 }
 import { getMatchingHooks } from '../bootstrap/hookMatching.js'
 export { getMatchingHooks }
+import { hasHookForEvent } from '../bootstrap/hookAvailability.js'
 import { executeHooksOutsideRepl as executeHooksOutsideREPL } from '../bootstrap/hooksOutsideRepl.js'
 import { executeHooksInRepl } from '../bootstrap/hooksInRepl.js'
 import type {
@@ -79,10 +80,7 @@ export type {
   HookBlockingError,
   HookResult,
 } from '../application/ports/agentHook.js'
-import { getSessionId, getRegisteredHooks } from '../bootstrap/state.js'
-import {
-  getHooksConfigFromSnapshot,
-} from './hooks/hooksConfigSnapshot.js'
+import { getSessionId } from '../bootstrap/state.js'
 import { getAgentTranscriptPath } from './sessionStorage.js'
 import type { AgentId } from '../types/ids.js'
 import type { PromptRequest, PromptResponse } from '../types/hooks.js'
@@ -148,19 +146,6 @@ const agentHookExecutor = createProductionAgentHookExecutor(
  * and getMatchingHooks on hot paths where hooks are typically unconfigured.
  * See hasInstructionsLoadedHook / hasWorktreeCreateHook for the same pattern.
  */
-function hasHookForEvent(
-  hookEvent: HookEvent,
-  appState: AppState | undefined,
-  sessionId: string,
-): boolean {
-  const snap = getHooksConfigFromSnapshot()?.[hookEvent]
-  if (snap && snap.length > 0) return true
-  const reg = getRegisteredHooks()?.[hookEvent]
-  if (reg && reg.length > 0) return true
-  if (appState?.sessionHooks.get(sessionId)?.hooks[hookEvent]) return true
-  return false
-}
-
 /**
  * Format a list of blocking errors from a PreTool hook's configured commands.
  * @param hookName The name of the hook (e.g., 'PreToolUse:Write', 'PreToolUse:Edit', 'PreToolUse:Bash')

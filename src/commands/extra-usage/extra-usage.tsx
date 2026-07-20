@@ -1,14 +1,10 @@
-import React from 'react';
+import type React from 'react';
 import type {
   LocalJSXCommandCall,
   LocalJSXCommandContext,
   LocalJSXCommandOnDone,
 } from '../../types/command.js';
-import { Login } from '../login/login.js';
-import {
-  type ExtraUsageResult,
-  runExtraUsage,
-} from './extra-usage-core.js';
+import type { ExtraUsageResult } from './extra-usage-core.js';
 
 export type ExtraUsageLoginRenderer = (props: {
   startingMessage: string;
@@ -40,11 +36,9 @@ export function createExtraUsageCommandCall(
   };
 }
 
-const compatibilityExtraUsageCall = createExtraUsageCommandCall({
-  runExtraUsage,
-  renderLogin: props => <Login {...props} />,
-});
-
-export async function call(onDone: LocalJSXCommandOnDone, context: LocalJSXCommandContext): Promise<React.ReactNode | null> {
-  return compatibilityExtraUsageCall(onDone, context, '');
+export async function call(
+  _onDone: LocalJSXCommandOnDone,
+  _context: LocalJSXCommandContext,
+): Promise<React.ReactNode | null> {
+  throw new Error('Extra usage command runtime was not configured');
 }

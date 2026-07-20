@@ -3,10 +3,10 @@ import { readFileSync } from 'fs'
 import { extraUsage } from './index.js'
 
 describe('extra usage command composition', () => {
-  test('preserves the restored interactive command loader', async () => {
-    await expect(extraUsage.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+  test('requires the interactive command loader to be composed', async () => {
+    await expect(extraUsage.load()).rejects.toThrow(
+      'Extra usage command runtime was not configured',
+    )
   })
 
   test('lets main compose the use case and login presentation', () => {
@@ -23,7 +23,7 @@ describe('extra usage command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './extra-usage.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const commandSource = readFileSync(
       new URL('./extra-usage.tsx', import.meta.url),
@@ -38,7 +38,11 @@ describe('extra usage command composition', () => {
           imported.kind === 'import-statement' &&
           imported.path === '../login/login.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
+    expect(commandSource).not.toContain('runExtraUsage,')
+    expect(commandSource).toContain(
+      "throw new Error('Extra usage command runtime was not configured')",
+    )
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

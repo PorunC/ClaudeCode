@@ -5,17 +5,22 @@ import { isEnvTruthy } from '../../utils/envUtils.js'
 
 export type ExtraUsageCommandLoader = () => Promise<LocalJSXCommandModule>
 
-const compatibilityExtraUsageCommandLoader: ExtraUsageCommandLoader = () =>
-  import('./extra-usage.js')
-
-let loadExtraUsageCommand: ExtraUsageCommandLoader =
-  compatibilityExtraUsageCommandLoader
+let loadExtraUsageCommand: ExtraUsageCommandLoader | undefined
 
 /** Compose interactive extra usage without coupling the registry to its UI. */
 export function configureExtraUsageCommandLoader(
   loader: ExtraUsageCommandLoader,
 ): void {
   loadExtraUsageCommand = loader
+}
+
+async function loadConfiguredExtraUsageCommand(): Promise<
+  LocalJSXCommandModule
+> {
+  if (!loadExtraUsageCommand) {
+    throw new Error('Extra usage command runtime was not configured')
+  }
+  return loadExtraUsageCommand()
 }
 
 function isExtraUsageAllowed(): boolean {
@@ -30,7 +35,7 @@ export const extraUsage = {
   name: 'extra-usage',
   description: 'Configure extra usage to keep working when limits are hit',
   isEnabled: () => isExtraUsageAllowed() && !getIsNonInteractiveSession(),
-  load: () => loadExtraUsageCommand(),
+  load: loadConfiguredExtraUsageCommand,
 } satisfies Command
 
 export const extraUsageNonInteractive = {

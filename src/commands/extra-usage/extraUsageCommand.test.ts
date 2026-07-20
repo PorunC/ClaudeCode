@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'bun:test'
-import { createExtraUsageCommandCall } from './extra-usage.js'
+import {
+  call as unconfiguredExtraUsageCall,
+  createExtraUsageCommandCall,
+} from './extra-usage.js'
 
 describe('interactive extra usage command presentation', () => {
+  test('requires the entrypoint to compose direct module calls', async () => {
+    await expect(
+      unconfiguredExtraUsageCall(() => undefined, {} as never),
+    ).rejects.toThrow('Extra usage command runtime was not configured')
+  })
+
   test('forwards terminal messages without rendering login', async () => {
     const completions: Array<string | undefined> = []
     let renderCount = 0

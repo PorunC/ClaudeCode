@@ -39,6 +39,10 @@ import {
   persistTag,
   type SessionMetadataPersistenceDependencies,
 } from '../application/session/persistSessionMetadata.js'
+import {
+  persistWorktreeState,
+  type WorktreeStatePersistenceDependencies,
+} from '../application/worktree/persistWorktreeState.js'
 import { COMMAND_NAME_TAG, TICK_TAG } from '../constants/xml.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js'
 import * as sessionIngress from '../bootstrap/sessionIngress.js'
@@ -173,6 +177,20 @@ const sessionMetadataPersistenceDependencies:
         source as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
     }),
   trackAgentColorSet: () => logEvent('tengu_agent_color_set', {}),
+}
+
+const worktreeStatePersistenceDependencies:
+  WorktreeStatePersistenceDependencies = {
+  updateCurrentSessionMetadata: metadata =>
+    getProject().updateSessionMetadata(metadata),
+  getSessionFile: () => getProject().sessionFile,
+  getCurrentSessionId: () => getSessionId() as UUID,
+  appendEntry: (fullPath, entry) =>
+    appendTranscriptEntrySync(
+      syncTranscriptFileDependencies,
+      fullPath,
+      entry,
+    ),
 }
 
 type Transcript = (
@@ -2598,38 +2616,7 @@ export function saveMode(mode: 'coordinator' | 'normal'): void {
 export function saveWorktreeState(
   worktreeSession: PersistedWorktreeSession | null,
 ): void {
-  // Strip ephemeral fields (creationDurationMs, usedSparsePaths) that callers
-  // may pass via full WorktreeSession objects — TypeScript structural typing
-  // allows this, but we don't want them serialized to the transcript.
-  const stripped: PersistedWorktreeSession | null = worktreeSession
-    ? {
-        originalCwd: worktreeSession.originalCwd,
-        worktreePath: worktreeSession.worktreePath,
-        worktreeName: worktreeSession.worktreeName,
-        worktreeBranch: worktreeSession.worktreeBranch,
-        originalBranch: worktreeSession.originalBranch,
-        originalHeadCommit: worktreeSession.originalHeadCommit,
-        sessionId: worktreeSession.sessionId,
-        tmuxSessionName: worktreeSession.tmuxSessionName,
-        hookBased: worktreeSession.hookBased,
-      }
-    : null
-  const project = getProject()
-  project.updateSessionMetadata({ worktreeSession: stripped })
-  // Write eagerly when the file already exists (mid-session enter/exit).
-  // For --worktree startup, sessionFile is null — materializeSessionFile
-  // will write it on the first message via reAppendSessionMetadata.
-  if (project.sessionFile) {
-    appendTranscriptEntrySync(
-      syncTranscriptFileDependencies,
-      project.sessionFile,
-      {
-        type: 'worktree-state',
-        worktreeSession: stripped,
-        sessionId: getSessionId(),
-      },
-    )
-  }
+  persistWorktreeState(worktreeStatePersistenceDependencies, worktreeSession)
 }
 
 /**

@@ -15,7 +15,6 @@ export type {
   InstructionsMemoryType,
 } from '../application/hooks/instructionsLoaded.js'
 import { randomUUID } from 'crypto'
-import { invalidateSessionEnvCache } from './sessionEnvironment.js'
 import {
   createProductionAgentHookExecutor,
   type AgentHookModuleLoader,
@@ -28,6 +27,11 @@ export { shouldSkipHookDueToTrust }
 import { getSessionEndHookTimeoutMs } from '../bootstrap/sessionEndHookTimeout.js'
 export { getSessionEndHookTimeoutMs }
 import { parseElicitationHookOutput } from '../bootstrap/elicitationHookOutput.js'
+import {
+  executeCwdChangedHooks,
+  executeFileChangedHooks,
+} from '../bootstrap/environmentHooks.js'
+export { executeCwdChangedHooks, executeFileChangedHooks }
 import {
   executeFileSuggestionCommand,
   executeStatusLineCommand,
@@ -90,8 +94,6 @@ import type {
   TaskCreatedHookInput,
   TaskCompletedHookInput,
   ConfigChangeHookInput,
-  CwdChangedHookInput,
-  FileChangedHookInput,
   UserPromptSubmitHookInput,
   PermissionRequestHookInput,
   ElicitationHookInput,
@@ -1125,61 +1127,6 @@ export async function executeConfigChangeHooks(
   }
 
   return results
-}
-
-async function executeEnvHooks(
-  hookInput: HookInput,
-  timeoutMs: number,
-): Promise<{
-  results: HookOutsideReplResult[]
-  watchPaths: string[]
-  systemMessages: string[]
-}> {
-  const results = await executeHooksOutsideREPL({ hookInput, timeoutMs })
-  if (results.length > 0) {
-    invalidateSessionEnvCache()
-  }
-  const watchPaths = results.flatMap(r => r.watchPaths ?? [])
-  const systemMessages = results
-    .map(r => r.systemMessage)
-    .filter((m): m is string => !!m)
-  return { results, watchPaths, systemMessages }
-}
-
-export function executeCwdChangedHooks(
-  oldCwd: string,
-  newCwd: string,
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<{
-  results: HookOutsideReplResult[]
-  watchPaths: string[]
-  systemMessages: string[]
-}> {
-  const hookInput: CwdChangedHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'CwdChanged',
-    old_cwd: oldCwd,
-    new_cwd: newCwd,
-  }
-  return executeEnvHooks(hookInput, timeoutMs)
-}
-
-export function executeFileChangedHooks(
-  filePath: string,
-  event: 'change' | 'add' | 'unlink',
-  timeoutMs: number = TOOL_HOOK_EXECUTION_TIMEOUT_MS,
-): Promise<{
-  results: HookOutsideReplResult[]
-  watchPaths: string[]
-  systemMessages: string[]
-}> {
-  const hookInput: FileChangedHookInput = {
-    ...createBaseHookInput(undefined),
-    hook_event_name: 'FileChanged',
-    file_path: filePath,
-    event,
-  }
-  return executeEnvHooks(hookInput, timeoutMs)
 }
 
 /** Result of an elicitation hook execution (non-REPL path). */

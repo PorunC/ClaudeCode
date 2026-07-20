@@ -1,10 +1,6 @@
 import { feature } from 'bun:bundle'
 import type { UUID } from 'crypto'
 import type { Dirent } from 'fs'
-// Sync fs primitives for readFileTailSync — separate from fs/promises
-// imports above. Named (not wildcard) per CLAUDE.md style; no collisions
-// with the async-suffixed names.
-import { closeSync, fstatSync, openSync, readSync } from 'fs'
 import {
   appendFile as fsAppendFile,
   open as fsOpen,
@@ -81,8 +77,14 @@ import {
   type SessionMetadataState,
 } from '../domain/session/sessionMetadataState.js'
 import { serializeTranscriptMessages } from '../domain/session/transcriptSerialization.js'
+import { getFsImplementation } from '../infrastructure/filesystem/fsProvider.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractSessionMetadataTailPatch } from '../infrastructure/session/sessionMetadataTail.js'
+import {
+  appendTranscriptEntrySync,
+  readTranscriptTailSync,
+  type SyncTranscriptFileDependencies,
+} from '../infrastructure/session/syncTranscriptFile.js'
 import { extractTag } from '../shared/text/extractTag.js'
 import type { QueueOperationMessage } from '../types/messageQueueTypes.js'
 import { uniq } from './array.js'
@@ -95,7 +97,6 @@ import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
 import { isFsInaccessible } from './errors.js'
 import type { FileHistorySnapshot } from './fileHistory.js'
 import { formatFileSize } from './format.js'
-import { getFsImplementation } from './fsOperations.js'
 import { getWorktreePaths } from './getWorktreePaths.js'
 import { getBranch } from './git.js'
 import { parseJSONL } from './json.js'
@@ -130,6 +131,11 @@ export { buildConversationChain } from '../infrastructure/session/conversationCh
 // Cache MACRO.VERSION at module level to work around bun --define bug in async contexts
 // See: https://github.com/oven-sh/bun/issues/26168
 const VERSION = typeof MACRO !== 'undefined' ? MACRO.VERSION : 'unknown'
+
+const syncTranscriptFileDependencies: SyncTranscriptFileDependencies = {
+  getFileSystem: getFsImplementation,
+  stringify: jsonStringify,
+}
 
 type Transcript = (
   | UserMessage
@@ -738,7 +744,7 @@ class Project {
     // One sync tail read to refresh SDK-mutable fields. Same
     // LITE_READ_BUF_SIZE window readLiteMetadata uses. Empty string on
     // failure → extract returns null → cache is the only source of truth.
-    const tail = readFileTailSync(this.sessionFile)
+    const tail = readTranscriptTailSync(this.sessionFile, LITE_READ_BUF_SIZE)
 
     // Absorb fresher SDK-written title/tag values before re-appending the
     // authoritative cache. Empty values are explicit clears.
@@ -753,7 +759,8 @@ class Project {
       this.currentSessionMetadata,
     )
     for (const entry of entries) {
-      appendEntryToFile(
+      appendTranscriptEntrySync(
+        syncTranscriptFileDependencies,
         this.sessionFile,
         entry.type === 'pr-link'
           ? { ...entry, timestamp: new Date().toISOString() }
@@ -898,7 +905,7 @@ class Project {
    * buffered entries. Called on the first user/assistant message.
    */
   private async materializeSessionFile(): Promise<void> {
-    // Guard here too — reAppendSessionMetadata writes via appendEntryToFile
+    // Guard here too — reAppendSessionMetadata writes via the sync adapter
     // (not appendEntry) so it would bypass the per-entry persistence check
     // and create a metadata-only file despite --no-session-persistence.
     if (this.shouldSkipPersistence()) return
@@ -2337,55 +2344,6 @@ export async function fetchLogs(limit?: number): Promise<LogOption[]> {
   return logs
 }
 
-/**
- * Append an entry to a session file. Creates the parent dir if missing.
- */
-/* eslint-disable custom-rules/no-sync-fs -- sync callers (exit cleanup, materialize) */
-function appendEntryToFile(
-  fullPath: string,
-  entry: Record<string, unknown>,
-): void {
-  const fs = getFsImplementation()
-  const line = jsonStringify(entry) + '\n'
-  try {
-    fs.appendFileSync(fullPath, line, { mode: 0o600 })
-  } catch {
-    fs.mkdirSync(dirname(fullPath), { mode: 0o700 })
-    fs.appendFileSync(fullPath, line, { mode: 0o600 })
-  }
-}
-
-/**
- * Sync tail read for reAppendSessionMetadata's external-writer check.
- * fstat on the already-open fd (no extra path lookup); reads the same
- * LITE_READ_BUF_SIZE window that readLiteMetadata scans. Returns empty
- * string on any error so callers fall through to unconditional behavior.
- */
-function readFileTailSync(fullPath: string): string {
-  let fd: number | undefined
-  try {
-    fd = openSync(fullPath, 'r')
-    const st = fstatSync(fd)
-    const tailOffset = Math.max(0, st.size - LITE_READ_BUF_SIZE)
-    const buf = Buffer.allocUnsafe(
-      Math.min(LITE_READ_BUF_SIZE, st.size - tailOffset),
-    )
-    const bytesRead = readSync(fd, buf, 0, buf.length, tailOffset)
-    return buf.toString('utf8', 0, bytesRead)
-  } catch {
-    return ''
-  } finally {
-    if (fd !== undefined) {
-      try {
-        closeSync(fd)
-      } catch {
-        // closeSync can throw; swallow to preserve return '' contract
-      }
-    }
-  }
-}
-/* eslint-enable custom-rules/no-sync-fs */
-
 export async function saveCustomTitle(
   sessionId: UUID,
   customTitle: string,
@@ -2394,7 +2352,7 @@ export async function saveCustomTitle(
 ) {
   // Fall back to computed path if fullPath is not provided
   const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendEntryToFile(resolvedPath, {
+  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
     type: 'custom-title',
     customTitle,
     sessionId,
@@ -2437,11 +2395,15 @@ export async function saveCustomTitle(
  * where the AI title lands after a mid-flight user rename.
  */
 export function saveAiGeneratedTitle(sessionId: UUID, aiTitle: string): void {
-  appendEntryToFile(getTranscriptPathForSession(sessionId), {
-    type: 'ai-title',
-    aiTitle,
-    sessionId,
-  })
+  appendTranscriptEntrySync(
+    syncTranscriptFileDependencies,
+    getTranscriptPathForSession(sessionId),
+    {
+      type: 'ai-title',
+      aiTitle,
+      sessionId,
+    },
+  )
 }
 
 /**
@@ -2451,18 +2413,26 @@ export function saveAiGeneratedTitle(sessionId: UUID, aiTitle: string): void {
  * recent one from the tail.
  */
 export function saveTaskSummary(sessionId: UUID, summary: string): void {
-  appendEntryToFile(getTranscriptPathForSession(sessionId), {
-    type: 'task-summary',
-    summary,
-    sessionId,
-    timestamp: new Date().toISOString(),
-  })
+  appendTranscriptEntrySync(
+    syncTranscriptFileDependencies,
+    getTranscriptPathForSession(sessionId),
+    {
+      type: 'task-summary',
+      summary,
+      sessionId,
+      timestamp: new Date().toISOString(),
+    },
+  )
 }
 
 export async function saveTag(sessionId: UUID, tag: string, fullPath?: string) {
   // Fall back to computed path if fullPath is not provided
   const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendEntryToFile(resolvedPath, { type: 'tag', tag, sessionId })
+  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
+    type: 'tag',
+    tag,
+    sessionId,
+  })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
     getProject().updateSessionMetadata({ tag })
@@ -2482,7 +2452,7 @@ export async function linkSessionToPR(
   fullPath?: string,
 ): Promise<void> {
   const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendEntryToFile(resolvedPath, {
+  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
     type: 'pr-link',
     sessionId,
     prNumber,
@@ -2558,7 +2528,11 @@ export async function saveAgentName(
   source: 'user' | 'auto' = 'user',
 ) {
   const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendEntryToFile(resolvedPath, { type: 'agent-name', agentName, sessionId })
+  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
+    type: 'agent-name',
+    agentName,
+    sessionId,
+  })
   // Cache for current session only (for immediate visibility)
   if (sessionId === getSessionId()) {
     getProject().updateSessionMetadata({ agentName })
@@ -2576,7 +2550,7 @@ export async function saveAgentColor(
   fullPath?: string,
 ) {
   const resolvedPath = fullPath ?? getTranscriptPathForSession(sessionId)
-  appendEntryToFile(resolvedPath, {
+  appendTranscriptEntrySync(syncTranscriptFileDependencies, resolvedPath, {
     type: 'agent-color',
     agentColor,
     sessionId,
@@ -2646,11 +2620,15 @@ export function saveWorktreeState(
   // For --worktree startup, sessionFile is null — materializeSessionFile
   // will write it on the first message via reAppendSessionMetadata.
   if (project.sessionFile) {
-    appendEntryToFile(project.sessionFile, {
-      type: 'worktree-state',
-      worktreeSession: stripped,
-      sessionId: getSessionId(),
-    })
+    appendTranscriptEntrySync(
+      syncTranscriptFileDependencies,
+      project.sessionFile,
+      {
+        type: 'worktree-state',
+        worktreeSession: stripped,
+        sessionId: getSessionId(),
+      },
+    )
   }
 }
 

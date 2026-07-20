@@ -1,9 +1,9 @@
 import { HOOK_EVENTS, type HookEvent } from 'src/entrypoints/agentSdkTypes.js'
 import type { AppState } from 'src/state/AppStateStore.js'
 import type { Message } from 'src/types/message.js'
+import type { AggregatedHookResult } from '../../application/hooks/aggregateHookResults.js'
 import { isHookEqual } from '../../domain/hooks/identity.js'
 import { logForDebugging } from '../debug.js'
-import type { AggregatedHookResult } from '../hooks.js'
 import type { HookCommand } from '../settings/types.js'
 
 type OnHookSuccess = (

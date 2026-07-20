@@ -142,6 +142,7 @@ import { validateUuid } from './utils/uuid.js';
 
 import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js';
 import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js';
+import { configureAgentsCommandLoader } from 'src/commands/agents/index.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
 import { clearServerCache } from 'src/services/mcp/client.js';
@@ -512,6 +513,10 @@ const _pendingSSH: PendingSSH | undefined = feature('SSH_REMOTE') ? {
 export async function main() {
   profileCheckpoint('main_function_start');
   configureSessionEndHookRuntime(() => import('./utils/hooks.js'));
+  configureAgentsCommandLoader(async () => {
+    const { createAgentsCommandCall } = await import('./commands/agents/agents.js');
+    return { call: createAgentsCommandCall(getTools) };
+  });
 
   // Preserve the restored debug alias without registering an invalid
   // multi-character short flag in Commander.

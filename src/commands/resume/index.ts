@@ -2,10 +2,7 @@ import type { Command, LocalJSXCommandModule } from '../../types/command.js'
 
 export type ResumeCommandLoader = () => Promise<LocalJSXCommandModule>
 
-const compatibilityResumeCommandLoader: ResumeCommandLoader = () =>
-  import('./resume.js')
-
-let loadResumeCommand: ResumeCommandLoader = compatibilityResumeCommandLoader
+let loadResumeCommand: ResumeCommandLoader | undefined
 
 /** Compose the lazy resume UI without coupling the registry to it. */
 export function configureResumeCommandLoader(
@@ -14,13 +11,20 @@ export function configureResumeCommandLoader(
   loadResumeCommand = loader
 }
 
+async function loadConfiguredResumeCommand(): Promise<LocalJSXCommandModule> {
+  if (!loadResumeCommand) {
+    throw new Error('Resume command runtime was not configured')
+  }
+  return loadResumeCommand()
+}
+
 const resume: Command = {
   type: 'local-jsx',
   name: 'resume',
   description: 'Resume a previous conversation',
   aliases: ['continue'],
   argumentHint: '[conversation id or search term]',
-  load: () => loadResumeCommand(),
+  load: loadConfiguredResumeCommand,
 }
 
 export default resume

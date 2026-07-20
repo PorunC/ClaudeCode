@@ -3,16 +3,16 @@ import { readFileSync } from 'fs'
 import resumeCommand from './index.js'
 
 describe('resume command composition', () => {
-  test('preserves CLI metadata and the restored lazy loader', async () => {
+  test('preserves CLI metadata and requires the loader to be composed', async () => {
     expect(resumeCommand).toMatchObject({
       type: 'local-jsx',
       name: 'resume',
       aliases: ['continue'],
       argumentHint: '[conversation id or search term]',
     })
-    await expect(resumeCommand.load()).resolves.toMatchObject({
-      call: expect.any(Function),
-    })
+    await expect(resumeCommand.load()).rejects.toThrow(
+      'Resume command runtime was not configured',
+    )
   })
 
   test('lets main own the production implementation edge', () => {
@@ -30,7 +30,7 @@ describe('resume command composition', () => {
           imported.kind === 'dynamic-import' &&
           imported.path === './resume.js',
       ),
-    ).toBe(true)
+    ).toBe(false)
 
     const mainSource = readFileSync(
       new URL('../../main.tsx', import.meta.url),

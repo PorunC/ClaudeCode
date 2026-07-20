@@ -8,22 +8,16 @@ import type {
   InstructionsLoadReason,
   InstructionsMemoryType,
 } from '../application/hooks/instructionsLoaded.js'
+import {
+  DEFAULT_HOOK_EXECUTION_TIMEOUT_MS as TOOL_HOOK_EXECUTION_TIMEOUT_MS,
+} from '../application/hooks/prepareHookCommandExecution.js'
 export type {
   InstructionsLoadReason,
   InstructionsMemoryType,
 } from '../application/hooks/instructionsLoaded.js'
 import type { WorktreeHookRuntime } from '../application/ports/worktreeHooks.js'
-import { pathExists } from './file.js'
-import { getCwd } from './cwd.js'
 import { randomUUID } from 'crypto'
-import { formatShellPrefixCommand } from './bash/shellPrefix.js'
-import {
-  getHookEnvFilePath,
-  invalidateSessionEnvCache,
-} from './sessionEnvironment.js'
-import { subprocessEnv } from './subprocessEnv.js'
-import { getPlatform } from './platform.js'
-import { windowsPathToPosixPath } from './windowsPaths.js'
+import { invalidateSessionEnvCache } from './sessionEnvironment.js'
 import { DEFAULT_HOOK_SHELL } from './shell/shellProvider.js'
 import {
   createProductionAgentHookExecutor,
@@ -49,6 +43,7 @@ import {
   runHookProcessLifecycle,
 } from '../bootstrap/hookProcessLifecycle.js'
 import { transferHookProcessToBackground } from '../bootstrap/hookBackgroundTransfer.js'
+import { prepareHookCommandExecution } from '../bootstrap/hookCommandPreparation.js'
 import type {
   AgentHookQuery,
   HookBlockingError,
@@ -59,17 +54,10 @@ export type {
   HookResult,
 } from '../application/ports/agentHook.js'
 import {
-  loadPluginOptions,
-  substituteUserConfigVariables,
-} from './plugins/pluginOptionsStorage.js'
-import { getPluginDataDir } from './plugins/pluginDirectories.js'
-import {
   getSessionId,
-  getProjectRoot,
   getRegisteredHooks,
   getStatsStore,
   addToTurnHookDuration,
-  getOriginalCwd,
 } from '../bootstrap/state.js'
 import {
   getHooksConfigFromSnapshot,
@@ -181,7 +169,6 @@ import { errorMessage } from './errors.js'
 import type { ConfigChangeSource } from '../domain/settings/configChange.js'
 export type { ConfigChangeSource } from '../domain/settings/configChange.js'
 
-const TOOL_HOOK_EXECUTION_TIMEOUT_MS = 10 * 60 * 1000
 const loadAgentHookQuery: QueryModuleLoader<ToolUseContext> = async () => {
   const module = await import('../query.js')
   return {
@@ -250,167 +237,24 @@ async function execCommandHook(
 }> {
   // Capture before setup so completed diagnostics retain the historical duration.
   const diagnosticStartTimeMs = Date.now()
-
-  const isWindows = getPlatform() === 'windows'
-
-  // --
-  // Per-hook shell selection (phase 1 of docs/design/ps-shell-selection.md).
-  // Resolution order: hook.shell → DEFAULT_HOOK_SHELL. The defaultShell
-  // fallback (settings.defaultShell) is phase 2 — not wired yet.
-  //
-  // The bash path is the historical default and stays unchanged. The
-  // PowerShell path deliberately skips the Windows-specific bash
-  // accommodations (cygpath conversion, .sh auto-prepend, POSIX-quoted
-  // SHELL_PREFIX).
-  const shellType = hook.shell ?? DEFAULT_HOOK_SHELL
-
-  const isPowerShell = shellType === 'powershell'
-
-  // --
-  // Windows bash path: hooks run via Git Bash (Cygwin), NOT cmd.exe.
-  //
-  // This means every path we put into env vars or substitute into the command
-  // string MUST be a POSIX path (/c/Users/foo), not a Windows path
-  // (C:\Users\foo or C:/Users/foo). Git Bash cannot resolve Windows paths.
-  //
-  // windowsPathToPosixPath() is pure-JS regex conversion (no cygpath shell-out):
-  // C:\Users\foo -> /c/Users/foo, UNC preserved, slashes flipped. Memoized
-  // (LRU-500) so repeated calls are cheap.
-  //
-  // PowerShell path: use native paths — skip the conversion entirely.
-  // PowerShell expects Windows paths on Windows (and native paths on
-  // Unix where pwsh is also available).
-  const toHookPath =
-    isWindows && !isPowerShell
-      ? (p: string) => windowsPathToPosixPath(p)
-      : (p: string) => p
-
-  // Set CLAUDE_PROJECT_DIR to the stable project root (not the worktree path).
-  // getProjectRoot() is never updated when entering a worktree, so hooks that
-  // reference $CLAUDE_PROJECT_DIR always resolve relative to the real repo root.
-  const projectDir = getProjectRoot()
-
-  // Substitute ${CLAUDE_PLUGIN_ROOT} and ${user_config.X} in the command string.
-  // Order matches MCP/LSP (plugin vars FIRST, then user config) so a user-
-  // entered value containing the literal text ${CLAUDE_PLUGIN_ROOT} is treated
-  // as opaque — not re-interpreted as a template.
-  let command = hook.command
-  let pluginOpts: ReturnType<typeof loadPluginOptions> | undefined
-  if (pluginRoot) {
-    // Plugin directory gone (orphan GC race, concurrent session deleted it):
-    // throw so callers yield a non-blocking error. Running would fail — and
-    // `python3 <missing>.py` exits 2, the hook protocol's "block" code, which
-    // bricks UserPromptSubmit/Stop until restart. The pre-check is necessary
-    // because exit-2-from-missing-script is indistinguishable from an
-    // intentional block after spawn.
-    if (!(await pathExists(pluginRoot))) {
-      throw new Error(
-        `Plugin directory does not exist: ${pluginRoot}` +
-          (pluginId ? ` (${pluginId} — run /plugin to reinstall)` : ''),
-      )
-    }
-    // Inline both ROOT and DATA substitution instead of calling
-    // substitutePluginVariables(). That helper normalizes \ → / on Windows
-    // unconditionally — correct for bash (toHookPath already produced /c/...
-    // so it's a no-op) but wrong for PS where toHookPath is identity and we
-    // want native C:\... backslashes. Inlining also lets us use the function-
-    // form .replace() so paths containing $ aren't mangled by $-pattern
-    // interpretation (rare but possible: \\server\c$\plugin).
-    const rootPath = toHookPath(pluginRoot)
-    command = command.replace(/\$\{CLAUDE_PLUGIN_ROOT\}/g, () => rootPath)
-    if (pluginId) {
-      const dataPath = toHookPath(getPluginDataDir(pluginId))
-      command = command.replace(/\$\{CLAUDE_PLUGIN_DATA\}/g, () => dataPath)
-    }
-    if (pluginId) {
-      pluginOpts = loadPluginOptions(pluginId)
-      // Throws if a referenced key is missing — that means the hook uses a key
-      // that's either not declared in manifest.userConfig or not yet configured.
-      // Caught upstream like any other hook exec failure.
-      command = substituteUserConfigVariables(command, pluginOpts)
-    }
-  }
-
-  // On Windows (bash only), auto-prepend `bash` for .sh scripts so they
-  // execute instead of opening in the default file handler. PowerShell
-  // runs .ps1 files natively — no prepend needed.
-  if (isWindows && !isPowerShell && command.trim().match(/\.sh(\s|$|")/)) {
-    if (!command.trim().startsWith('bash ')) {
-      command = `bash ${command}`
-    }
-  }
-
-  // CLAUDE_CODE_SHELL_PREFIX wraps the command via POSIX quoting
-  // (formatShellPrefixCommand uses shell-quote). This makes no sense for
-  // PowerShell — see design §8.1. For now PS hooks ignore the prefix;
-  // a CLAUDE_CODE_PS_SHELL_PREFIX (or shell-aware prefix) is a follow-up.
-  const finalCommand =
-    !isPowerShell && process.env.CLAUDE_CODE_SHELL_PREFIX
-      ? formatShellPrefixCommand(process.env.CLAUDE_CODE_SHELL_PREFIX, command)
-      : command
-
-  const hookTimeoutMs = hook.timeout
-    ? hook.timeout * 1000
-    : TOOL_HOOK_EXECUTION_TIMEOUT_MS
-
-  // Build env vars — all paths go through toHookPath for Windows POSIX conversion
-  const envVars: NodeJS.ProcessEnv = {
-    ...subprocessEnv(),
-    CLAUDE_PROJECT_DIR: toHookPath(projectDir),
-  }
-
-  // Plugin and skill hooks both set CLAUDE_PLUGIN_ROOT (skills use the same
-  // name for consistency — skills can migrate to plugins without code changes)
-  if (pluginRoot) {
-    envVars.CLAUDE_PLUGIN_ROOT = toHookPath(pluginRoot)
-    if (pluginId) {
-      envVars.CLAUDE_PLUGIN_DATA = toHookPath(getPluginDataDir(pluginId))
-    }
-  }
-  // Expose plugin options as env vars too, so hooks can read them without
-  // ${user_config.X} in the command string. Sensitive values included — hooks
-  // run the user's own code, same trust boundary as reading keychain directly.
-  if (pluginOpts) {
-    for (const [key, value] of Object.entries(pluginOpts)) {
-      // Sanitize non-identifier chars (bash can't ref $FOO-BAR). The schema
-      // at schemas.ts:611 now constrains keys to /^[A-Za-z_]\w*$/ so this is
-      // belt-and-suspenders, but cheap insurance if someone bypasses the schema.
-      const envKey = key.replace(/[^A-Za-z0-9_]/g, '_').toUpperCase()
-      envVars[`CLAUDE_PLUGIN_OPTION_${envKey}`] = String(value)
-    }
-  }
-  if (skillRoot) {
-    envVars.CLAUDE_PLUGIN_ROOT = toHookPath(skillRoot)
-  }
-
-  // CLAUDE_ENV_FILE points to a .sh file that the hook writes env var
-  // definitions into; getSessionEnvironmentScript() concatenates them and
-  // bashProvider injects the content into bash commands. A PS hook would
-  // naturally write PS syntax ($env:FOO = 'bar'), which bash can't parse.
-  // Skip for PS — consistent with how .sh prepend and SHELL_PREFIX are
-  // already bash-only above.
-  if (
-    !isPowerShell &&
-    (hookEvent === 'SessionStart' ||
-      hookEvent === 'Setup' ||
-      hookEvent === 'CwdChanged' ||
-      hookEvent === 'FileChanged') &&
-    hookIndex !== undefined
-  ) {
-    envVars.CLAUDE_ENV_FILE = await getHookEnvFilePath(hookEvent, hookIndex)
-  }
-
-  // When agent worktrees are removed, getCwd() may return a deleted path via
-  // AsyncLocalStorage. Validate before spawning since spawn() emits async
-  // 'error' events for missing cwd rather than throwing synchronously.
-  const hookCwd = getCwd()
-  const safeCwd = (await pathExists(hookCwd)) ? hookCwd : getOriginalCwd()
-  if (safeCwd !== hookCwd) {
-    logForDebugging(
-      `Hooks: cwd ${hookCwd} not found, falling back to original cwd`,
-      { level: 'warn' },
-    )
-  }
+  const prepared = await prepareHookCommandExecution({
+    command: hook.command,
+    shell: hook.shell,
+    timeoutSeconds: hook.timeout,
+    hookEvent,
+    hookIndex,
+    pluginRoot,
+    pluginId,
+    skillRoot,
+  })
+  const {
+    shellType,
+    command: finalCommand,
+    env: envVars,
+    cwd: safeCwd,
+    isWindows,
+    timeoutMs: hookTimeoutMs,
+  } = prepared
 
   const child = await launchHookProcess({
     shellType,

@@ -134,10 +134,12 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
     // If it returns true, the TrustDialog would auto-resolve regardless of
     // security features, so we can skip the dynamic import and render cycle.
     if (!checkHasTrustDialogAccepted()) {
-      const {
+      const [{
         TrustDialog
-      } = await import('./components/TrustDialog/TrustDialog.js');
-      await showSetupDialog(root, done => <TrustDialog commands={commands} onDone={done} />);
+      }, {
+        workspaceTrustConsent
+      }] = await Promise.all([import('./components/TrustDialog/TrustDialog.js'), import('./bootstrap/workspaceTrustConsent.js')]);
+      await showSetupDialog(root, done => <TrustDialog consent={workspaceTrustConsent} commands={commands} onDone={done} />);
     }
 
     // Signal that trust has been verified for this session.

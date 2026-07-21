@@ -1,28 +1,28 @@
 import { c as _c } from "react/compiler-runtime";
 import { homedir } from 'os';
 import React from 'react';
-import { logEvent } from 'src/services/analytics/index.js';
-import { setSessionTrustAccepted } from '../../bootstrap/state.js';
+import type { WorkspaceTrustConsentUseCases } from '../../application/permissions/workspaceTrustConsent.js';
 import type { Command } from '../../commands.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Link, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
 import { getMcpConfigsByScope } from '../../bootstrap/mcpConfigScopes.js';
 import { BASH_TOOL_NAME } from '../../tools/BashTool/toolName.js';
-import { checkHasTrustDialogAccepted, saveCurrentProjectConfig } from '../../utils/config.js';
+import { checkHasTrustDialogAccepted } from '../../utils/config.js';
 import { getCwd } from '../../utils/cwd.js';
 import { getFsImplementation } from '../../utils/fsOperations.js';
-import { gracefulShutdownSync } from '../../utils/gracefulShutdown.js';
 import { Select } from '../CustomSelect/index.js';
 import { PermissionDialog } from '../permissions/PermissionDialog.js';
 import { getApiKeyHelperSources, getAwsCommandsSources, getBashPermissionSources, getDangerousEnvVarsSources, getGcpCommandsSources, getHooksSources, getOtelHeadersHelperSources } from './utils.js';
 type Props = {
+  consent: WorkspaceTrustConsentUseCases;
   onDone(): void;
   commands?: Command[];
 };
 export function TrustDialog(t0) {
-  const $ = _c(33);
+  const $ = _c(35);
   const {
+    consent,
     onDone,
     commands
   } = t0;
@@ -128,10 +128,10 @@ export function TrustDialog(t0) {
   const hasTrustDialogAccepted = checkHasTrustDialogAccepted();
   let t12;
   let t13;
-  if ($[13] !== hasAnyBashExecution) {
+  if ($[13] !== consent || $[14] !== hasAnyBashExecution) {
     t12 = () => {
       const isHomeDir = homedir() === getCwd();
-      logEvent("tengu_trust_dialog_shown", {
+      consent.recordShown({
         isHomeDir,
         hasMcpServers,
         hasHooks,
@@ -143,24 +143,25 @@ export function TrustDialog(t0) {
         hasDangerousEnvVars
       });
     };
-    t13 = [hasMcpServers, hasHooks, hasAnyBashExecution, hasApiKeyHelper, hasAwsCommands, hasGcpCommands, hasOtelHeadersHelper, hasDangerousEnvVars];
-    $[13] = hasAnyBashExecution;
-    $[14] = t12;
-    $[15] = t13;
+    t13 = [consent, hasMcpServers, hasHooks, hasAnyBashExecution, hasApiKeyHelper, hasAwsCommands, hasGcpCommands, hasOtelHeadersHelper, hasDangerousEnvVars];
+    $[13] = consent;
+    $[14] = hasAnyBashExecution;
+    $[15] = t12;
+    $[16] = t13;
   } else {
-    t12 = $[14];
-    t13 = $[15];
+    t12 = $[15];
+    t13 = $[16];
   }
   React.useEffect(t12, t13);
   let t14;
-  if ($[16] !== hasAnyBashExecution || $[17] !== onDone) {
+  if ($[17] !== consent || $[18] !== hasAnyBashExecution || $[19] !== onDone) {
     t14 = function onChange(value) {
       if (value === "exit") {
-        gracefulShutdownSync(1);
+        consent.decline();
         return;
       }
       const isHomeDir_0 = homedir() === getCwd();
-      logEvent("tengu_trust_dialog_accept", {
+      consent.accept({
         isHomeDir: isHomeDir_0,
         hasMcpServers,
         hasHooks,
@@ -170,32 +171,27 @@ export function TrustDialog(t0) {
         hasGcpCommands,
         hasOtelHeadersHelper,
         hasDangerousEnvVars
-      });
-      if (isHomeDir_0) {
-        setSessionTrustAccepted(true);
-      } else {
-        saveCurrentProjectConfig(_temp5);
-      }
-      onDone();
+      }, onDone);
     };
-    $[16] = hasAnyBashExecution;
-    $[17] = onDone;
-    $[18] = t14;
+    $[17] = consent;
+    $[18] = hasAnyBashExecution;
+    $[19] = onDone;
+    $[20] = t14;
   } else {
-    t14 = $[18];
+    t14 = $[20];
   }
   const onChange = t14;
-  const exitState = useExitOnCtrlCDWithKeybindings(_temp6);
+  const exitState = useExitOnCtrlCDWithKeybindings(consent.decline);
   let t15;
-  if ($[19] === Symbol.for("react.memo_cache_sentinel")) {
+  if ($[21] === Symbol.for("react.memo_cache_sentinel")) {
     t15 = {
       context: "Confirmation"
     };
-    $[19] = t15;
+    $[21] = t15;
   } else {
-    t15 = $[19];
+    t15 = $[21];
   }
-  useKeybinding("confirm:no", _temp7, t15);
+  useKeybinding("confirm:no", consent.cancel, t15);
   if (hasTrustDialogAccepted) {
     setTimeout(onDone);
     return null;
@@ -203,27 +199,27 @@ export function TrustDialog(t0) {
   let t16;
   let t17;
   let t18;
-  if ($[20] === Symbol.for("react.memo_cache_sentinel")) {
+  if ($[22] === Symbol.for("react.memo_cache_sentinel")) {
     t16 = <Text bold={true}>{getFsImplementation().cwd()}</Text>;
     t17 = <Text>Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source project, or work from your team). If not, take a moment to review what{"'"}s in this folder first.</Text>;
     t18 = <Text>Claude Code{"'"}ll be able to read, edit, and execute files here.</Text>;
-    $[20] = t16;
-    $[21] = t17;
-    $[22] = t18;
+    $[22] = t16;
+    $[23] = t17;
+    $[24] = t18;
   } else {
-    t16 = $[20];
-    t17 = $[21];
-    t18 = $[22];
+    t16 = $[22];
+    t17 = $[23];
+    t18 = $[24];
   }
   let t19;
-  if ($[23] === Symbol.for("react.memo_cache_sentinel")) {
+  if ($[25] === Symbol.for("react.memo_cache_sentinel")) {
     t19 = <Text dimColor={true}><Link url="https://code.claude.com/docs/en/security">Security guide</Link></Text>;
-    $[23] = t19;
+    $[25] = t19;
   } else {
-    t19 = $[23];
+    t19 = $[25];
   }
   let t20;
-  if ($[24] === Symbol.for("react.memo_cache_sentinel")) {
+  if ($[26] === Symbol.for("react.memo_cache_sentinel")) {
     t20 = [{
       label: "Yes, I trust this folder",
       value: "enable_all"
@@ -231,49 +227,37 @@ export function TrustDialog(t0) {
       label: "No, exit",
       value: "exit"
     }];
-    $[24] = t20;
+    $[26] = t20;
   } else {
-    t20 = $[24];
+    t20 = $[26];
   }
   let t21;
-  if ($[25] !== onChange) {
+  if ($[27] !== onChange) {
     t21 = <Select options={t20} onChange={value_0 => onChange(value_0 as 'enable_all' | 'exit')} onCancel={() => onChange("exit")} />;
-    $[25] = onChange;
-    $[26] = t21;
+    $[27] = onChange;
+    $[28] = t21;
   } else {
-    t21 = $[26];
+    t21 = $[28];
   }
   let t22;
-  if ($[27] !== exitState.keyName || $[28] !== exitState.pending) {
+  if ($[29] !== exitState.keyName || $[30] !== exitState.pending) {
     t22 = <Text dimColor={true}>{exitState.pending ? <>Press {exitState.keyName} again to exit</> : <>Enter to confirm · Esc to cancel</>}</Text>;
-    $[27] = exitState.keyName;
-    $[28] = exitState.pending;
-    $[29] = t22;
+    $[29] = exitState.keyName;
+    $[30] = exitState.pending;
+    $[31] = t22;
   } else {
-    t22 = $[29];
+    t22 = $[31];
   }
   let t23;
-  if ($[30] !== t21 || $[31] !== t22) {
+  if ($[32] !== t21 || $[33] !== t22) {
     t23 = <PermissionDialog color="warning" titleColor="warning" title="Accessing workspace:"><Box flexDirection="column" gap={1} paddingTop={1}>{t16}{t17}{t18}{t19}{t21}{t22}</Box></PermissionDialog>;
-    $[30] = t21;
-    $[31] = t22;
-    $[32] = t23;
+    $[32] = t21;
+    $[33] = t22;
+    $[34] = t23;
   } else {
-    t23 = $[32];
+    t23 = $[34];
   }
   return t23;
-}
-function _temp7() {
-  gracefulShutdownSync(0);
-}
-function _temp6() {
-  return gracefulShutdownSync(1);
-}
-function _temp5(current) {
-  return {
-    ...current,
-    hasTrustDialogAccepted: true
-  };
 }
 function _temp4(command_0) {
   return command_0.type === "prompt" && (command_0.loadedFrom === "skills" || command_0.loadedFrom === "plugin") && (command_0.source === "projectSettings" || command_0.source === "localSettings" || command_0.source === "plugin") && command_0.allowedTools?.some(_temp3);

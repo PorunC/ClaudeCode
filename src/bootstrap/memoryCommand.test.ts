@@ -24,6 +24,7 @@ describe('memory command composition', () => {
       ['option domain', '../domain/memory/memoryFileOptions.ts', 'ts'],
       ['folder domain', '../domain/memory/memoryFolderOptions.ts', 'ts'],
       ['selection history domain', '../domain/memory/memorySelectionHistory.ts', 'ts'],
+      ['selector focus presentation', '../presentation/memory/memorySelectorFocus.ts', 'ts'],
       ['application', '../application/memory/editMemoryFile.ts', 'ts'],
       ['option application', '../application/memory/buildMemoryFileOptions.ts', 'ts'],
       ['folder application', '../application/memory/buildMemoryFolderOptions.ts', 'ts'],

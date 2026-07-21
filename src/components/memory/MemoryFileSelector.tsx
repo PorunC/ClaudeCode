@@ -17,6 +17,12 @@ import {
   OPEN_MEMORY_FOLDER_PREFIX,
 } from '../../presentation/memory/formatMemoryFolderOption.js';
 import { formatMemoryDreamStatus } from '../../presentation/memory/formatMemoryDreamStatus.js';
+import {
+  advanceMemoryToggleFocus,
+  getLastMemoryToggleIndex,
+  getMemoryToggleAction,
+  retreatMemoryToggleFocus,
+} from '../../presentation/memory/memorySelectorFocus.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
@@ -98,7 +104,7 @@ export function MemoryFileSelector(t0: Props) {
   const dreamStatus = t4;
   const [focusedToggle, setFocusedToggle] = useState(null);
   const toggleFocused = focusedToggle !== null;
-  const lastToggleIndex = showDreamRow ? 1 : 0;
+  const lastToggleIndex = getLastMemoryToggleIndex(showDreamRow);
   let t5;
   if ($[12] !== autoMemoryOn || $[59] !== memorySelector) {
     t5 = function handleToggleAutoMemory() {
@@ -139,10 +145,11 @@ export function MemoryFileSelector(t0: Props) {
   let t8;
   if ($[17] !== focusedToggle || $[18] !== handleToggleAutoDream || $[19] !== handleToggleAutoMemory) {
     t8 = () => {
-      if (focusedToggle === 0) {
+      const action = getMemoryToggleAction(focusedToggle);
+      if (action === "auto-memory") {
         handleToggleAutoMemory();
       } else {
-        if (focusedToggle === 1) {
+        if (action === "auto-dream") {
           handleToggleAutoDream();
         }
       }
@@ -169,7 +176,7 @@ export function MemoryFileSelector(t0: Props) {
   let t10;
   if ($[23] !== lastToggleIndex) {
     t10 = () => {
-      setFocusedToggle(prev => prev !== null && prev < lastToggleIndex ? prev + 1 : null);
+      setFocusedToggle(prev => advanceMemoryToggleFocus(prev, lastToggleIndex));
     };
     $[23] = lastToggleIndex;
     $[24] = t10;
@@ -191,7 +198,7 @@ export function MemoryFileSelector(t0: Props) {
   let t12;
   if ($[27] === Symbol.for("react.memo_cache_sentinel")) {
     t12 = () => {
-      setFocusedToggle(_temp7);
+      setFocusedToggle(retreatMemoryToggleFocus);
     };
     $[27] = t12;
   } else {
@@ -297,9 +304,6 @@ export function MemoryFileSelector(t0: Props) {
     t23 = $[57];
   }
   return t23;
-}
-function _temp7(prev_0) {
-  return prev_0 !== null && prev_0 > 0 ? prev_0 - 1 : prev_0;
 }
 function _temp6(s_0) {
   return hasRunningDreamTask(s_0.tasks);

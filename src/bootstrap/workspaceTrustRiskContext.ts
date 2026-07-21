@@ -1,5 +1,6 @@
 import { homedir } from 'os'
 import { createWorkspaceTrustRiskContextQuery } from '../application/permissions/workspaceTrustRiskContext.js'
+import type { WorkspaceTrustCommandDescriptor } from '../domain/permissions/workspaceTrustCommandRisk.js'
 import { getMcpConfigsByScope } from '../infrastructure/mcp/configScopes.js'
 import {
   getApiKeyHelperSources,
@@ -12,6 +13,7 @@ import {
 } from '../infrastructure/permissions/workspaceTrustRiskSources.js'
 import { checkHasTrustDialogAccepted } from '../utils/config.js'
 import { getCwd } from '../utils/cwd.js'
+import { getFsImplementation } from '../utils/fsOperations.js'
 import { BASH_TOOL_NAME } from '../tools/BashTool/toolName.js'
 
 function hasEntries(values: readonly unknown[]): boolean {
@@ -36,3 +38,14 @@ export const queryWorkspaceTrustRiskContext =
 
 /** Keep the established trust gate reader on the Bootstrap composition edge. */
 export const hasAcceptedWorkspaceTrust = checkHasTrustDialogAccepted
+
+/** Prepare every runtime value consumed by the workspace trust UI. */
+export function prepareWorkspaceTrustDialogContext(
+  commands: readonly WorkspaceTrustCommandDescriptor[] | undefined,
+) {
+  const riskContext = queryWorkspaceTrustRiskContext(commands)
+  return {
+    riskContext,
+    workspacePath: getFsImplementation().cwd(),
+  }
+}

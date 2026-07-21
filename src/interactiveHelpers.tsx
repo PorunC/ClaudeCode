@@ -20,7 +20,7 @@ import { AppStateProvider } from './state/AppState.js';
 import { onChangeAppState } from './state/onChangeAppState.js';
 import { normalizeApiKeyForConfig } from './utils/authPortable.js';
 import { getExternalClaudeMdIncludes, getMemoryFiles, shouldShowClaudeMdExternalIncludesWarning } from './utils/claudemd.js';
-import { checkHasTrustDialogAccepted, getCustomApiKeyStatus, getGlobalConfig, saveGlobalConfig } from './utils/config.js';
+import { getCustomApiKeyStatus, getGlobalConfig, saveGlobalConfig } from './utils/config.js';
 import { updateDeepLinkTerminalPreference } from './utils/deepLink/terminalPreference.js';
 import { isEnvTruthy, isRunningOnHomespace } from './utils/envUtils.js';
 import { type FpsMetrics, FpsTracker } from './utils/fpsTracker.js';
@@ -133,13 +133,21 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
     // Fast-path: skip TrustDialog import+render when CWD is already trusted.
     // If it returns true, the TrustDialog would auto-resolve regardless of
     // security features, so we can skip the dynamic import and render cycle.
-    if (!checkHasTrustDialogAccepted()) {
+    const {
+      hasAcceptedWorkspaceTrust,
+      prepareWorkspaceTrustDialogContext
+    } = await import('./bootstrap/workspaceTrustRiskContext.js');
+    if (!hasAcceptedWorkspaceTrust()) {
       const [{
         TrustDialog
       }, {
         workspaceTrustConsent
       }] = await Promise.all([import('./components/TrustDialog/TrustDialog.js'), import('./bootstrap/workspaceTrustConsent.js')]);
-      await showSetupDialog(root, done => <TrustDialog consent={workspaceTrustConsent} commands={commands} onDone={done} />);
+      const {
+        riskContext,
+        workspacePath
+      } = prepareWorkspaceTrustDialogContext(commands);
+      await showSetupDialog(root, done => <TrustDialog consent={workspaceTrustConsent} riskContext={riskContext} workspacePath={workspacePath} onDone={done} />);
     }
 
     // Signal that trust has been verified for this session.

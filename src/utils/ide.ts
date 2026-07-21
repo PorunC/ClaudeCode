@@ -2,7 +2,6 @@ import axios from 'axios'
 import { execa } from 'execa'
 import capitalize from 'lodash-es/capitalize.js'
 import memoize from 'lodash-es/memoize.js'
-import { createConnection } from 'net'
 import * as os from 'os'
 import { basename, join, sep as pathSeparator, resolve } from 'path'
 import { logEvent } from 'src/services/analytics/index.js'
@@ -11,6 +10,7 @@ import {
   type DetectedIDEInfo,
   type IdeExtensionInstallationStatus,
 } from '../application/ide/initializeIdeIntegration.js'
+import { cleanupStaleIdeLockfiles } from '../bootstrap/ideLockfileCleanup.js'
 import { getIsScrollDraining, getOriginalCwd } from '../bootstrap/state.js'
 import {
   getKnownIdeDisplayName,
@@ -18,6 +18,7 @@ import {
   isVSCodeIde,
   type IdeType,
 } from '../domain/ide/identity.js'
+import { resolveIdeConnectionHost } from '../infrastructure/ide/connectionProbe.js'
 import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
 import {
   getIdeLockfilesPaths,
@@ -25,6 +26,7 @@ import {
   readIdeLockfile,
 } from '../infrastructure/ide/lockfileStorage.js'
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
+import { isProcessRunning } from '../infrastructure/process/processLiveness.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type {
   ConnectedMCPServer,
@@ -62,15 +64,7 @@ export { isJetBrainsIde, isVSCodeIde }
 export type { IdeType }
 export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 export { getIdeLockfilesPaths, getSortedIdeLockfiles }
-
-function isProcessRunning(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
+export { cleanupStaleIdeLockfiles }
 
 // Returns a function that lazily fetches our process's ancestor PID chain,
 // caching within the closure's lifetime. Callers should scope this to a
@@ -210,112 +204,6 @@ export function getTerminalIdeType(): IdeType | null {
     return null
   }
   return env.terminal as IdeType
-}
-
-/**
- * Checks if the IDE connection is responding by testing if the port is open
- * @param host Host to connect to
- * @param port Port to connect to
- * @param timeout Optional timeout in milliseconds (defaults to 500ms)
- * @returns true if the port is open, false otherwise
- */
-async function checkIdeConnection(
-  host: string,
-  port: number,
-  timeout = 500,
-): Promise<boolean> {
-  try {
-    return new Promise(resolve => {
-      const socket = createConnection({
-        host: host,
-        port: port,
-        timeout: timeout,
-      })
-
-      socket.on('connect', () => {
-        socket.destroy()
-        void resolve(true)
-      })
-
-      socket.on('error', () => {
-        void resolve(false)
-      })
-
-      socket.on('timeout', () => {
-        socket.destroy()
-        void resolve(false)
-      })
-    })
-  } catch (_) {
-    // Invalid URL or other errors
-    return false
-  }
-}
-
-/**
- * Cleans up stale IDE lockfiles
- * - Removes lockfiles for processes that are no longer running
- * - Removes lockfiles for ports that are not responding
- */
-export async function cleanupStaleIdeLockfiles(): Promise<void> {
-  try {
-    const lockfiles = await getSortedIdeLockfiles()
-
-    for (const lockfilePath of lockfiles) {
-      const lockfileInfo = await readIdeLockfile(lockfilePath)
-
-      if (!lockfileInfo) {
-        // If we can't read the lockfile, delete it
-        try {
-          await getFsImplementation().unlink(lockfilePath)
-        } catch (error) {
-          logError(error as Error)
-        }
-        continue
-      }
-
-      const host = await detectHostIP(
-        lockfileInfo.runningInWindows,
-        lockfileInfo.port,
-      )
-
-      let shouldDelete = false
-
-      if (lockfileInfo.pid) {
-        // Check if the process is still running
-        if (!isProcessRunning(lockfileInfo.pid)) {
-          if (getPlatform() !== 'wsl') {
-            shouldDelete = true
-          } else {
-            // The process id may not be reliable in wsl, so also check the connection
-            const isResponding = await checkIdeConnection(
-              host,
-              lockfileInfo.port,
-            )
-            if (!isResponding) {
-              shouldDelete = true
-            }
-          }
-        }
-      } else {
-        // No PID, check if the URL is responding
-        const isResponding = await checkIdeConnection(host, lockfileInfo.port)
-        if (!isResponding) {
-          shouldDelete = true
-        }
-      }
-
-      if (shouldDelete) {
-        try {
-          await getFsImplementation().unlink(lockfilePath)
-        } catch (error) {
-          logError(error as Error)
-        }
-      }
-    }
-  } catch (error) {
-    logError(error as Error)
-  }
 }
 
 export async function maybeInstallIDEExtension(
@@ -519,7 +407,7 @@ export async function detectIDEs(
         lockfileInfo.ideName ??
         (isSupportedTerminal() ? toIDEDisplayName(envDynamic.terminal) : 'IDE')
 
-      const host = await detectHostIP(
+      const host = await resolveIdeConnectionHost(
         lockfileInfo.runningInWindows,
         lockfileInfo.port,
       )
@@ -1011,48 +899,6 @@ export const initializeIdeIntegration =
     installIdeExtension: maybeInstallIDEExtension,
     hasOnboardingBeenShown: hasIdeOnboardingDialogBeenShown,
   })
-
-/**
- * Detects the host IP to use to connect to the extension.
- */
-const detectHostIP = memoize(
-  async (isIdeRunningInWindows: boolean, port: number) => {
-    if (process.env.CLAUDE_CODE_IDE_HOST_OVERRIDE) {
-      return process.env.CLAUDE_CODE_IDE_HOST_OVERRIDE
-    }
-
-    if (getPlatform() !== 'wsl' || !isIdeRunningInWindows) {
-      return '127.0.0.1'
-    }
-
-    // If we are running under the WSL2 VM but the extension/plugin is running in
-    // Windows, then we must use a different IP address to connect to the extension.
-    // https://learn.microsoft.com/en-us/windows/wsl/networking
-    try {
-      const routeResult = await execa('ip route show | grep -i default', {
-        shell: true,
-        reject: false,
-      })
-      if (routeResult.exitCode === 0 && routeResult.stdout) {
-        const gatewayMatch = routeResult.stdout.match(
-          /default via (\d+\.\d+\.\d+\.\d+)/,
-        )
-        if (gatewayMatch) {
-          const gatewayIP = gatewayMatch[1]!
-          if (await checkIdeConnection(gatewayIP, port)) {
-            return gatewayIP
-          }
-        }
-      }
-    } catch (_) {
-      // Suppress any errors
-    }
-
-    // Fallback to the default if we cannot find anything
-    return '127.0.0.1'
-  },
-  (isIdeRunningInWindows, port) => `${isIdeRunningInWindows}:${port}`,
-)
 
 async function installFromArtifactory(command: string): Promise<string> {
   // Read auth token from ~/.npmrc

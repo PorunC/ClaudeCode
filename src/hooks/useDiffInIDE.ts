@@ -4,6 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { logEvent } from 'src/services/analytics/index.js'
 import { readFileSync } from 'src/utils/fileRead.js'
 import { expandPath } from 'src/utils/path.js'
+import {
+  callIdeRpc,
+  getConnectedIdeClient,
+  getConnectedIdeName,
+  hasAccessToIDEExtensionDiffFeature,
+} from '../bootstrap/ideMcpConnection.js'
 import type { PermissionOption } from '../components/permissions/FilePermissionDialog/permissionOptions.js'
 import type {
   MCPServerConnection,
@@ -19,12 +25,6 @@ import {
 import { getGlobalConfig } from '../utils/config.js'
 import { getPatchFromContents } from '../utils/diff.js'
 import { isENOENT } from '../utils/errors.js'
-import {
-  callIdeRpc,
-  getConnectedIdeClient,
-  getConnectedIdeName,
-  hasAccessToIDEExtensionDiffFeature,
-} from '../utils/ide.js'
 import { WindowsToWSLConverter } from '../utils/idePathConversion.js'
 import { logError } from '../utils/log.js'
 import { getPlatform } from '../utils/platform.js'

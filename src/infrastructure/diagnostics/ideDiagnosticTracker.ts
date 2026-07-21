@@ -6,16 +6,16 @@ import {
   stripDiagnosticUriPrefix,
   type DiagnosticFile,
 } from '../../domain/diagnostics/model.js'
-import { callIdeRpc } from '../../services/mcp/client.js'
+import { getConnectedIdeClient } from '../../domain/ide/mcpConnection.js'
 import type { MCPServerConnection } from '../../services/mcp/types.js'
 import { ClaudeError } from '../../utils/errors.js'
 import {
   normalizePathForComparison,
   pathsEqual,
 } from '../../utils/file.js'
-import { getConnectedIdeClient } from '../../utils/ide.js'
 import { logError } from '../../utils/log.js'
 import { jsonParse } from '../../utils/slowOperations.js'
+import { callIdeRpc } from '../ide/rpcClient.js'
 
 class DiagnosticsTrackingError extends ClaudeError {}
 

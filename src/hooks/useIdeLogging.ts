@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { logEvent } from 'src/services/analytics/index.js'
 import { z } from 'zod/v4'
+import { getConnectedIdeClient } from '../bootstrap/ideMcpConnection.js'
 import type { MCPServerConnection } from '../services/mcp/types.js'
-import { getConnectedIdeClient } from '../utils/ide.js'
 import { lazySchema } from '../utils/lazySchema.js'
 
 const LogEventSchema = lazySchema(() =>

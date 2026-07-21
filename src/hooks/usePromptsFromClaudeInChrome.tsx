@@ -3,7 +3,7 @@ import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs
 import { useEffect, useRef } from 'react';
 import { logError } from 'src/utils/log.js';
 import { z } from 'zod/v4';
-import { callIdeRpc } from '../services/mcp/client.js';
+import { callIdeRpc } from '../bootstrap/ideMcpConnection.js';
 import type { ConnectedMCPServer, MCPServerConnection } from '../services/mcp/types.js';
 import type { PermissionMode } from '../types/permissions.js';
 import { CLAUDE_IN_CHROME_MCP_SERVER_NAME, isTrackedClaudeInChromeTabId } from '../utils/claudeInChrome/common.js';

@@ -219,7 +219,8 @@ const useScheduledTasks = feature('AGENT_TRIGGERS') ? require('../hooks/useSched
 import { isAgentSwarmsEnabled } from '../utils/agentSwarmsEnabled.js';
 import { useTaskListWatcher } from '../hooks/useTaskListWatcher.js';
 import type { SandboxAskCallback, NetworkHostPattern } from '../utils/sandbox/sandbox-adapter.js';
-import { type IDEExtensionInstallationStatus, closeOpenDiffs, getConnectedIdeClient, type IdeType } from '../utils/ide.js';
+import { closeOpenDiffs, getConnectedIdeClient } from '../bootstrap/ideMcpConnection.js';
+import { type IDEExtensionInstallationStatus, type IdeType } from '../utils/ide.js';
 import { useIDEIntegration } from '../hooks/useIDEIntegration.js';
 import exit from '../commands/exit/index.js';
 import { getCurrentWorktreeSession } from '../application/worktree/worktreeSessionState.js';

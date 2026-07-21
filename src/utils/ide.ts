@@ -7,6 +7,14 @@ import {
 import { initializeIdeIntegration } from '../bootstrap/ideIntegration.js'
 import { cleanupStaleIdeLockfiles } from '../bootstrap/ideLockfileCleanup.js'
 import {
+  callIdeRpc,
+  closeOpenDiffs,
+  getConnectedIdeClient,
+  getConnectedIdeName,
+  getIdeClientName,
+  hasAccessToIDEExtensionDiffFeature,
+} from '../bootstrap/ideMcpConnection.js'
+import {
   getTerminalIdeType,
   isSupportedJetBrainsTerminal,
   isSupportedTerminal,
@@ -34,12 +42,6 @@ import {
   getIdeLockfilesPaths,
   getSortedIdeLockfiles,
 } from '../infrastructure/ide/lockfileStorage.js'
-import { callIdeRpc } from '../services/mcp/client.js'
-import type {
-  ConnectedMCPServer,
-  MCPServerConnection,
-} from '../services/mcp/types.js'
-import { envDynamic } from './envDynamic.js'
 
 // Compatibility export for callers that historically imported the MCP
 // notification helper from the IDE utility module.
@@ -53,6 +55,14 @@ export { getIdeLockfilesPaths, getSortedIdeLockfiles }
 export { cleanupStaleIdeLockfiles }
 export { detectIDEs, findAvailableIDE }
 export { initializeIdeIntegration }
+export {
+  callIdeRpc,
+  closeOpenDiffs,
+  getConnectedIdeClient,
+  getConnectedIdeName,
+  getIdeClientName,
+  hasAccessToIDEExtensionDiffFeature,
+}
 export {
   detectRunningIDEs,
   detectRunningIDEsCached,
@@ -70,70 +80,4 @@ export {
   isVSCodeInstalled,
   isWindsurfInstalled,
   maybeInstallIDEExtension,
-}
-
-export function hasAccessToIDEExtensionDiffFeature(
-  mcpClients: MCPServerConnection[],
-): boolean {
-  // Check if there's a connected IDE client in the provided MCP clients list
-  return mcpClients.some(
-    client => client.type === 'connected' && client.name === 'ide',
-  )
-}
-
-export function getConnectedIdeName(
-  mcpClients: MCPServerConnection[],
-): string | null {
-  const ideClient = mcpClients.find(
-    client => client.type === 'connected' && client.name === 'ide',
-  )
-  return getIdeClientName(ideClient)
-}
-
-export function getIdeClientName(
-  ideClient?: MCPServerConnection,
-): string | null {
-  const config = ideClient?.config
-  return config?.type === 'sse-ide' || config?.type === 'ws-ide'
-    ? config.ideName
-    : isSupportedTerminal()
-      ? toIDEDisplayName(envDynamic.terminal)
-      : null
-}
-
-export { callIdeRpc }
-
-/**
- * Gets the connected IDE client from a list of MCP clients
- * @param mcpClients - Array of wrapped MCP clients
- * @returns The connected IDE client, or undefined if not found
- */
-export function getConnectedIdeClient(
-  mcpClients?: MCPServerConnection[],
-): ConnectedMCPServer | undefined {
-  if (!mcpClients) {
-    return undefined
-  }
-
-  const ideClient = mcpClients.find(
-    client => client.type === 'connected' && client.name === 'ide',
-  )
-
-  // Type guard to ensure we return the correct type
-  return ideClient?.type === 'connected' ? ideClient : undefined
-}
-
-/**
- * Notifies the IDE that a new prompt has been submitted.
- * This triggers IDE-specific actions like closing all diff tabs.
- */
-export async function closeOpenDiffs(
-  ideClient: ConnectedMCPServer,
-): Promise<void> {
-  try {
-    await callIdeRpc('closeAllDiffTabs', {}, ideClient)
-  } catch (_) {
-    // Silently ignore errors when closing diff tabs
-    // This prevents exceptions if the IDE doesn't support this operation
-  }
 }

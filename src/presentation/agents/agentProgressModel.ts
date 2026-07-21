@@ -43,6 +43,7 @@ export type AgentProgressWithMessage<
 export type AgentToolUseBlock = AgentProgressContent & {
   type: 'tool_use'
   id: string
+  name: string
 }
 
 export type AgentSearchReadInfo = {

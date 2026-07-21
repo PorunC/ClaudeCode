@@ -21,6 +21,7 @@ import {
   type AgentProgressWithMessage,
   type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js';
+import { selectLastAgentToolInfo } from '../../presentation/agents/agentToolSummaryModel.js';
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js';
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js';
 import { findToolByName, type Tools } from '../../Tool.js';
@@ -608,85 +609,22 @@ export function userFacingNameBackgroundColor(input: Partial<{
   return getAgentColor(input.subagent_type) as keyof Theme | undefined;
 }
 export function extractLastToolInfo(progressMessages: ProgressMessage<Progress>[], tools: Tools): string | null {
-  // Build tool_use lookup from all progress messages (needed for reverse iteration)
-  const toolUseByID = new Map<string, ToolUseBlockParam>();
-  for (const pm of progressMessages) {
-    if (!hasProgressMessage(pm.data)) {
-      continue;
-    }
-    if (pm.data.message.type === 'assistant') {
-      for (const c of pm.data.message.message.content) {
-        if (c.type === 'tool_use') {
-          toolUseByID.set(c.id, c as ToolUseBlockParam);
-        }
+  return selectLastAgentToolInfo(progressMessages, {
+    classify: (message, toolUseByID) => getSearchOrReadInfo(message, tools, toolUseByID),
+    formatSearchReadSummary: (searchCount, readCount) => getSearchReadSummaryText(searchCount, readCount, true),
+    describeTool: toolUseBlock => {
+      const tool = findToolByName(tools, toolUseBlock.name);
+      if (!tool) {
+        return toolUseBlock.name;
       }
+      const input = toolUseBlock.input as Record<string, unknown>;
+      const parsedInput = tool.inputSchema.safeParse(input);
+      const parsedData = parsedInput.success ? parsedInput.data : undefined;
+      const userFacingToolName = tool.userFacingName(parsedData);
+      const summary = tool.getToolUseSummary?.(parsedData);
+      return summary ? `${userFacingToolName}: ${summary}` : userFacingToolName;
     }
-  }
-
-  // Count trailing consecutive search/read operations from the end
-  let searchCount = 0;
-  let readCount = 0;
-  for (let i = progressMessages.length - 1; i >= 0; i--) {
-    const msg = progressMessages[i]!;
-    if (!hasProgressMessage(msg.data)) {
-      continue;
-    }
-    const info = getSearchOrReadInfo(msg, tools, toolUseByID);
-    if (info && (info.isSearch || info.isRead)) {
-      // Only count tool_result messages to avoid double counting
-      if (msg.data.message.type === 'user') {
-        if (info.isSearch) {
-          searchCount++;
-        } else if (info.isRead) {
-          readCount++;
-        }
-      }
-    } else {
-      break;
-    }
-  }
-  if (searchCount + readCount >= 2) {
-    return getSearchReadSummaryText(searchCount, readCount, true);
-  }
-
-  // Find the last tool_result message
-  const lastToolResult = progressMessages.findLast((msg): msg is ProgressMessage<AgentToolProgress> => {
-    if (!hasProgressMessage(msg.data)) {
-      return false;
-    }
-    const message = msg.data.message;
-    return message.type === 'user' && message.message.content.some(c => c.type === 'tool_result');
   });
-  if (lastToolResult?.data.message.type === 'user') {
-    const toolResultBlock = lastToolResult.data.message.message.content.find(c => c.type === 'tool_result');
-    if (toolResultBlock?.type === 'tool_result') {
-      // Look up the corresponding tool_use — already indexed above
-      const toolUseBlock = toolUseByID.get(toolResultBlock.tool_use_id);
-      if (toolUseBlock) {
-        const tool = findToolByName(tools, toolUseBlock.name);
-        if (!tool) {
-          return toolUseBlock.name; // Fallback to raw name
-        }
-        const input = toolUseBlock.input as Record<string, unknown>;
-        const parsedInput = tool.inputSchema.safeParse(input);
-
-        // Get user-facing tool name
-        const userFacingToolName = tool.userFacingName(parsedInput.success ? parsedInput.data : undefined);
-
-        // Try to get summary from the tool itself
-        if (tool.getToolUseSummary) {
-          const summary = tool.getToolUseSummary(parsedInput.success ? parsedInput.data : undefined);
-          if (summary) {
-            return `${userFacingToolName}: ${summary}`;
-          }
-        }
-
-        // Default: just show user-facing tool name
-        return userFacingToolName;
-      }
-    }
-  }
-  return null;
 }
 function isCustomSubagentType(subagentType: string | undefined): subagentType is string {
   return !!subagentType && subagentType !== GENERAL_PURPOSE_AGENT.agentType && subagentType !== 'worker';

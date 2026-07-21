@@ -6,8 +6,19 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
     new URL('../../application/agents/finalizeAgentTool.ts', import.meta.url),
     'utf8',
   )
+  const lifecycleApplication = readFileSync(
+    new URL(
+      '../../application/agents/runAsyncAgentLifecycle.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  )
   const bootstrap = readFileSync(
     new URL('../../bootstrap/agentCompletion.ts', import.meta.url),
+    'utf8',
+  )
+  const lifecycleBootstrap = readFileSync(
+    new URL('../../bootstrap/agentAsyncLifecycle.ts', import.meta.url),
     'utf8',
   )
   const implementation = readFileSync(
@@ -20,11 +31,17 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
   expect(application).not.toContain('@anthropic-ai/sdk')
   expect(application).toContain('recordCompletion')
   expect(application).toContain('countAgentToolUses')
+  expect(lifecycleApplication).not.toMatch(/\b(?:Bun|process|fetch|require|Date)\b/)
+  expect(lifecycleApplication).not.toContain('@anthropic-ai/sdk')
+  expect(lifecycleApplication).toContain('updateTaskProgress')
   expect(bootstrap).toContain('logEvent')
   expect(bootstrap).toContain('finalizeAgentToolApplication')
+  expect(lifecycleBootstrap).toContain('runAsyncAgentLifecycleApplication')
+  expect(lifecycleBootstrap).not.toContain('AgentTool/agentToolUtils')
   expect(implementation).toContain(
     "from '../../bootstrap/agentCompletion.js'",
   )
   expect(implementation).not.toContain('finalizeAgentTool,')
   expect(facade).toContain("from '../../bootstrap/agentCompletion.js'")
+  expect(facade).toContain('runComposedAgentAsyncLifecycle')
 })

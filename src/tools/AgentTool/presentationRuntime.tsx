@@ -1,7 +1,15 @@
 import type React from 'react'
-import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
+import type {
+  ToolResultBlockParam,
+  ToolUseBlockParam,
+} from '@anthropic-ai/sdk/resources/index.mjs'
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js'
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js'
+import {
+  renderAgentToolGroup,
+  type AgentToolGroupEntry,
+  type AgentToolGroupPresentationDependencies,
+} from '../../presentation/agents/AgentToolGroup.js'
 import {
   renderAgentToolErrorMessage,
   type AgentToolErrorPresentationDependencies,
@@ -25,13 +33,14 @@ import {
   type MessageLookups,
 } from '../../presentation/messages/messageLookups.js'
 import {
+  calculateCompletedAgentStats,
   hasAgentProgressMessage,
   type AgentProgressWithMessage,
   type AgentSearchReadInfo,
   type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js'
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js'
-import type { Tools } from '../../Tool.js'
+import { findToolByName, type Tools } from '../../Tool.js'
 import type {
   AssistantMessage,
   Message,
@@ -45,12 +54,16 @@ import {
 } from '../../utils/collapseReadSearch.js'
 import { formatDuration, formatNumber } from '../../utils/format.js'
 import type { ThemeName } from '../../utils/theme.js'
+import { selectLastAgentToolInfo } from '../../presentation/agents/agentToolSummaryModel.js'
 import type {
   AgentMessageRenderer,
+  AgentToolInputParser,
   AgentToolOutput,
   Progress,
   RemoteLaunchedOutput,
 } from './contract.js'
+import { getAgentColor } from './agentColorManager.js'
+import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js'
 
 const isAnt = "external" === 'ant'
 
@@ -116,6 +129,30 @@ export function formatAgentSearchReadSummary(
   )
 }
 
+export function extractLastToolInfo(
+  progressMessages: ProgressMessage<Progress>[],
+  tools: Tools,
+): string | null {
+  return selectLastAgentToolInfo(progressMessages, {
+    classify: (message, toolUseByID) =>
+      getSearchOrReadInfo(message, tools, toolUseByID),
+    formatSearchReadSummary: (searchCount, readCount) =>
+      formatAgentSearchReadSummary(searchCount, readCount, true),
+    describeTool: toolUseBlock => {
+      const tool = findToolByName(tools, toolUseBlock.name)
+      if (!tool) {
+        return toolUseBlock.name
+      }
+      const input = toolUseBlock.input as Record<string, unknown>
+      const parsedInput = tool.inputSchema.safeParse(input)
+      const parsedData = parsedInput.success ? parsedInput.data : undefined
+      const userFacingToolName = tool.userFacingName(parsedData)
+      const summary = tool.getToolUseSummary?.(parsedData)
+      return summary ? `${userFacingToolName}: ${summary}` : userFacingToolName
+    },
+  })
+}
+
 const progressPresentationDependencies: AgentToolProgressPresentationDependencies<
   ProgressMessage<Progress>,
   Tools,
@@ -132,6 +169,58 @@ const progressPresentationDependencies: AgentToolProgressPresentationDependencie
         message: AssistantMessage | NormalizedUserMessage
       }>,
     ),
+}
+
+const groupPresentationDependencies: AgentToolGroupPresentationDependencies<
+  ProgressMessage<Progress>,
+  Tools,
+  string
+> = {
+  parseInput: input => ({ success: false }),
+  calculateStats: calculateCompletedAgentStats,
+  selectLastToolInfo: (progressMessages, tools) =>
+    extractLastToolInfo(progressMessages, tools),
+  getColor: subagentType =>
+    getAgentColor(subagentType) as string | undefined,
+  generalPurposeAgentType: GENERAL_PURPOSE_AGENT.agentType,
+}
+
+export function renderGroupedAgentToolUse(
+  toolUses: Array<{
+    param: ToolUseBlockParam
+    isResolved: boolean
+    isError: boolean
+    isInProgress: boolean
+    progressMessages: ProgressMessage<Progress>[]
+    result?: {
+      param: ToolResultBlockParam
+      output: unknown
+    }
+  }>,
+  options: {
+    shouldAnimate: boolean
+    tools: Tools
+  },
+  parseInput: AgentToolInputParser,
+): React.ReactNode | null {
+  const entries: AgentToolGroupEntry<ProgressMessage<Progress>>[] = toolUses.map(
+    toolUse => ({
+      id: toolUse.param.id,
+      input: toolUse.param.input,
+      isResolved: toolUse.isResolved,
+      isError: toolUse.isError,
+      isInProgress: toolUse.isInProgress,
+      progressMessages: toolUse.progressMessages,
+      outputStatus: (toolUse.result?.output as {
+        status?: string
+      } | undefined)?.status,
+    }),
+  )
+
+  return renderAgentToolGroup(entries, options, {
+    ...groupPresentationDependencies,
+    parseInput,
+  })
 }
 
 const errorPresentationDependencies: AgentToolErrorPresentationDependencies<

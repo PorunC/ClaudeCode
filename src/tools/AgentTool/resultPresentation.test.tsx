@@ -16,10 +16,13 @@ test('Agent result production imports use the composed runtime', () => {
   )
 
   expect(implementation).toContain(
-    "import { renderToolResultMessage, renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
+    "import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
+  )
+  expect(implementation).toContain(
+    "import { renderToolUseMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js'",
   )
   expect(implementation).not.toContain(
-    'renderGroupedAgentToolUse, renderToolResultMessage,',
+    "import { renderGroupedAgentToolUse, renderToolUseMessage",
   )
   expect(ui).toContain(
     "export {\n  renderToolResultMessage,\n  renderToolUseProgressMessage,",

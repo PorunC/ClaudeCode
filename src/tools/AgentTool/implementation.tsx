@@ -67,8 +67,8 @@ import type { AgentDefinition } from './loadAgentsDir.js';
 import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } from './loadAgentsDir.js';
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
-import { renderGroupedAgentToolUse, renderToolUseMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js';
-import { renderToolResultMessage, renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js';
+import { renderToolUseMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js';
+import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js';
 
 const agentWorktreeLifecycle = composeAgentWorktreeLifecycle(worktreeHookRuntime);
 

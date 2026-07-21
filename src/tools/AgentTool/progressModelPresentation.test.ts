@@ -82,22 +82,30 @@ test('Agent progress Presentation owns rendering while runtime owns composition'
   expect(ui).not.toContain('isAnt: "external" === \'ant\'')
 })
 
-test('Agent UI delegates last tool summary selection to presentation', () => {
+test('Agent runtime delegates last tool summary selection to presentation', () => {
   const source = readFileSync(
     new URL('./UI.tsx', import.meta.url),
     'utf8',
   ).split('//# sourceMappingURL', 1)[0]!
+  const runtime = readFileSync(
+    new URL('./presentationRuntime.tsx', import.meta.url),
+    'utf8',
+  )
 
-  expect(source).toContain(
+  expect(runtime).toContain(
     "from '../../presentation/agents/agentToolSummaryModel.js'",
   )
-  expect(source).toContain('selectLastAgentToolInfo(progressMessages, {')
-  expect(source).toContain('formatSearchReadSummary:')
-  expect(source).toContain('describeTool: toolUseBlock => {')
+  expect(runtime).toContain('selectLastAgentToolInfo(progressMessages, {')
+  expect(runtime).toContain('formatSearchReadSummary:')
+  expect(runtime).toContain('describeTool: toolUseBlock => {')
+  expect(runtime).toContain('getSearchOrReadInfo(message, tools, toolUseByID)')
+  expect(source).toContain('extractLastToolInfo')
+  expect(source).not.toContain('selectLastAgentToolInfo(progressMessages, {')
+  expect(source).not.toContain('formatSearchReadSummary:')
+  expect(source).not.toContain('describeTool: toolUseBlock => {')
   expect(source).not.toContain('const toolUseByID = new Map')
   expect(source).not.toContain('progressMessages.findLast')
   expect(source).not.toContain('searchCount + readCount >= 2')
-  expect(source).toContain('getSearchOrReadInfo(message, tools, toolUseByID)')
 })
 
 test('Agent UI preserves concrete tool summary formatting and fallback', async () => {

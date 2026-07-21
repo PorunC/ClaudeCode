@@ -22,6 +22,7 @@ describe('memory command composition', () => {
     const sources = [
       ['domain', '../domain/memory/memoryDisplayPath.ts', 'ts'],
       ['application', '../application/memory/editMemoryFile.ts', 'ts'],
+      ['selection application', '../application/memory/memoryFileSelection.ts', 'ts'],
       ['selector application', '../application/memory/memoryFileSelector.ts', 'ts'],
       ['presentation', '../presentation/commands/memory.tsx', 'tsx'],
     ] as const
@@ -69,8 +70,13 @@ describe('memory command composition', () => {
     const selectorImports = new Bun.Transpiler({ loader: 'tsx' })
       .scanImports(selectorSource)
     const selectorSideEffectImports = [
+      'path',
       'fs/promises',
+      '../../bootstrap/state.js',
       '../../utils/browser.js',
+      '../../utils/claudemd.js',
+      '../../utils/envUtils.js',
+      '../../utils/memory/versions.js',
       '../../utils/settings/settings.js',
       '../../services/analytics/index.js',
       '../../services/autoDream/consolidationLock.js',
@@ -83,12 +89,13 @@ describe('memory command composition', () => {
     ).toEqual([])
   })
 
-  test('binds every restored editing dependency in Bootstrap', () => {
+  test('binds every restored memory dependency in Bootstrap', () => {
     const source = readFileSync(
       new URL('./memoryCommand.ts', import.meta.url),
       'utf8',
     )
     expect(source).toContain('createMemoryEditorUseCase')
+    expect(source).toContain('createMemoryFileSelectionQuery')
     expect(source).toContain('createMemorySelectorUseCase')
     expect(source).toContain('clearMemoryFileCaches')
     expect(source).toContain('getMemoryFiles')
@@ -106,6 +113,8 @@ describe('memory command composition', () => {
     expect(source).toContain('setAutoDreamEnabled')
     expect(source).toContain('trackAutoDreamToggle')
     expect(source).toContain('readLastConsolidatedAt')
+    expect(source).toContain('getOriginalCwd')
+    expect(source).toContain('projectIsInGitRepo')
     expect(source).toContain('createMemoryCommandCall')
   })
 })

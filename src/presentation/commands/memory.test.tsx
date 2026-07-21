@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import type { MemoryEditorUseCase } from '../../application/memory/editMemoryFile.js'
+import type { MemoryFileSelectionQuery } from '../../application/memory/memoryFileSelection.js'
 import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js'
 import {
   createMemoryCommandCall,
@@ -55,8 +56,18 @@ describe('/memory presentation', () => {
       toggleAutoDream: () => {},
       readLastConsolidatedAt: async () => 0,
     }
+    const memoryFiles: MemoryFileSelectionQuery = {
+      getFiles: async () => [],
+      getUserMemoryPath: () => '/home/user/.claude/CLAUDE.md',
+      getProjectMemoryPath: () => '/workspace/CLAUDE.md',
+      isProjectInGitRepo: () => true,
+    }
     const onDone = () => {}
-    const call = createMemoryCommandCall(memoryEditor, memorySelector)
+    const call = createMemoryCommandCall(
+      memoryEditor,
+      memorySelector,
+      memoryFiles,
+    )
     const result = await call(onDone, {} as never, '')
 
     expect(isValidElement<MemoryCommandProps>(result)).toBe(true)
@@ -64,7 +75,12 @@ describe('/memory presentation', () => {
       throw new Error('expected memory command')
     }
     expect(result.type).toBe(MemoryCommand)
-    expect(result.props).toEqual({ memoryEditor, memorySelector, onDone })
+    expect(result.props).toEqual({
+      memoryEditor,
+      memoryFiles,
+      memorySelector,
+      onDone,
+    })
     expect(events).toEqual(['prepare'])
   })
 

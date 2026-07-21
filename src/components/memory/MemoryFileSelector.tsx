@@ -1,11 +1,13 @@
 import { c as _c } from "react/compiler-runtime";
 import { feature } from 'bun:bundle';
 import chalk from 'chalk';
-import { join } from 'path';
 import * as React from 'react';
 import { use, useEffect, useState } from 'react';
+import type {
+  MemoryFileSelectionQuery,
+  MemorySelectionFile,
+} from '../../application/memory/memoryFileSelection.js';
 import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js';
-import { getOriginalCwd } from '../../bootstrap/state.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
@@ -13,11 +15,8 @@ import { getAutoMemPath, isAutoMemoryEnabled } from '../../memdir/paths.js';
 import { isAutoDreamEnabled } from '../../services/autoDream/config.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { getAgentMemoryDir } from '../../tools/AgentTool/agentMemory.js';
-import { getMemoryFiles, type MemoryFileInfo } from '../../utils/claudemd.js';
-import { getClaudeConfigHomeDir } from '../../utils/envUtils.js';
 import { getDisplayPath } from '../../utils/file.js';
 import { formatRelativeTimeAgo } from '../../utils/format.js';
-import { projectIsInGitRepo } from '../../utils/memory/versions.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
 
@@ -25,8 +24,7 @@ import { ListItem } from '../design-system/ListItem.js';
 const teamMemPaths = feature('TEAMMEM') ? require('../../memdir/teamMemPaths.js') as typeof import('../../memdir/teamMemPaths.js') : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-interface ExtendedMemoryFileInfo extends MemoryFileInfo {
-  isNested?: boolean;
+interface ExtendedMemoryFileInfo extends MemorySelectionFile {
   exists: boolean;
 }
 
@@ -34,6 +32,7 @@ interface ExtendedMemoryFileInfo extends MemoryFileInfo {
 let lastSelectedPath: string | undefined;
 const OPEN_FOLDER_PREFIX = '__open_folder__';
 type Props = {
+  memoryFiles: MemoryFileSelectionQuery;
   memorySelector: MemorySelectorUseCase;
   onSelect: (path: string) => void;
   onCancel: () => void;
@@ -41,16 +40,17 @@ type Props = {
 export function MemoryFileSelector(t0: Props) {
   const $ = _c(62);
   const {
+    memoryFiles,
     memorySelector,
     onSelect,
     onCancel
   } = t0;
-  const existingMemoryFiles = use(getMemoryFiles());
-  const userMemoryPath = join(getClaudeConfigHomeDir(), "CLAUDE.md");
-  const projectMemoryPath = join(getOriginalCwd(), "CLAUDE.md");
+  const existingMemoryFiles = use(memoryFiles.getFiles());
+  const userMemoryPath = memoryFiles.getUserMemoryPath();
+  const projectMemoryPath = memoryFiles.getProjectMemoryPath();
   const hasUserMemory = existingMemoryFiles.some(f => f.path === userMemoryPath);
   const hasProjectMemory = existingMemoryFiles.some(f_0 => f_0.path === projectMemoryPath);
-  const allMemoryFiles = [...existingMemoryFiles.filter(_temp).map(_temp2), ...(hasUserMemory ? [] : [{
+  const allMemoryFiles: ExtendedMemoryFileInfo[] = [...existingMemoryFiles.filter(_temp).map(_temp2), ...(hasUserMemory ? [] : [{
     path: userMemoryPath,
     type: "User" as const,
     content: "",
@@ -83,7 +83,7 @@ export function MemoryFileSelector(t0: Props) {
       }
     }
     let description;
-    const isGit = projectIsInGitRepo(getOriginalCwd());
+    const isGit = memoryFiles.isProjectInGitRepo();
     if (file.type === "User" && !file.isNested) {
       description = "Saved in ~/.claude/CLAUDE.md";
     } else {

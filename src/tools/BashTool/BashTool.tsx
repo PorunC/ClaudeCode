@@ -35,7 +35,7 @@ import { EndTruncatingAccumulator } from '../../utils/stringUtils.js';
 import { TaskOutput } from '../../utils/task/TaskOutput.js';
 import { isOutputLineTruncated } from '../../utils/terminal.js';
 import { ensureToolResultsDir, getToolResultPath } from '../../utils/toolResultStorage.js';
-import { userFacingName as fileEditUserFacingName } from '../FileEditTool/UI.js';
+import { userFacingName as fileEditUserFacingName } from '../FileEditTool/presentationRuntime.js';
 import { trackGitOperations } from '../shared/gitOperationTracking.js';
 import { bashToolHasPermission, matchWildcardPattern, permissionRuleExtractPrefix } from './bashPermissions.js';
 import { commandHasAnyCd } from './commandNormalization.js';

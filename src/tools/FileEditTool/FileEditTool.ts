@@ -68,7 +68,7 @@ import {
   renderToolUseMessage,
   renderToolUseRejectedMessage,
   userFacingName,
-} from './UI.js'
+} from './presentationRuntime.js'
 import {
   areFileEditsInputsEquivalent,
   findActualString,

@@ -12,12 +12,20 @@ import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
 import { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
+import {
+  calculateCompletedAgentStats,
+  calculateRunningAgentStats,
+  countHiddenAgentToolUses,
+  hasAgentProgressMessage as hasProgressMessage,
+  processAgentProgressMessages,
+  type AgentProgressWithMessage,
+  type AgentToolUseBlock,
+} from '../../presentation/agents/agentProgressModel.js';
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js';
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js';
 import { findToolByName, type Tools } from '../../Tool.js';
 import type { Message, ProgressMessage } from '../../types/message.js';
 import type { AgentToolProgress } from '../../types/tools.js';
-import { count } from '../../utils/array.js';
 import { getSearchOrReadFromContent, getSearchReadSummaryText } from '../../utils/collapseReadSearch.js';
 import { getDisplayPath } from '../../utils/file.js';
 import { formatDuration, formatNumber } from '../../utils/format.js';
@@ -38,26 +46,13 @@ export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/age
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
 
 /**
- * Guard: checks if progress data has a `message` field (agent_progress or
- * skill_progress).  Other progress types (e.g. bash_progress forwarded from
- * sub-agents) lack this field and must be skipped by UI helpers.
- */
-function hasProgressMessage(data: Progress): data is AgentToolProgress {
-  if (!('message' in data)) {
-    return false;
-  }
-  const msg = (data as AgentToolProgress).message;
-  return msg != null && typeof msg === 'object' && 'type' in msg;
-}
-
-/**
  * Check if a progress message is a search/read/REPL operation (tool use or result).
  * Returns { isSearch, isRead, isREPL } if it's a collapsible operation, null otherwise.
  *
  * For tool_result messages, uses the provided `toolUseByID` map to find the
  * corresponding tool_use block instead of relying on `normalizedMessages`.
  */
-function getSearchOrReadInfo(progressMessage: ProgressMessage<Progress>, tools: Tools, toolUseByID: Map<string, ToolUseBlockParam>): {
+function getSearchOrReadInfo(progressMessage: AgentProgressWithMessage<ProgressMessage<Progress>>, tools: Tools, toolUseByID: ReadonlyMap<string, AgentToolUseBlock>): {
   isSearch: boolean;
   isRead: boolean;
   isREPL: boolean;
@@ -69,7 +64,7 @@ function getSearchOrReadInfo(progressMessage: ProgressMessage<Progress>, tools: 
 
   // Check tool_use (assistant message)
   if (message.type === 'assistant') {
-    return getSearchOrReadFromContent(message.message.content[0], tools);
+    return getSearchOrReadFromContent(message.message.content[0] as never, tools);
   }
 
   // Check tool_result (user message) - find corresponding tool use from the map
@@ -78,110 +73,11 @@ function getSearchOrReadInfo(progressMessage: ProgressMessage<Progress>, tools: 
     if (content?.type === 'tool_result') {
       const toolUse = toolUseByID.get(content.tool_use_id);
       if (toolUse) {
-        return getSearchOrReadFromContent(toolUse, tools);
+        return getSearchOrReadFromContent(toolUse as never, tools);
       }
     }
   }
   return null;
-}
-type SummaryMessage = {
-  type: 'summary';
-  searchCount: number;
-  readCount: number;
-  replCount: number;
-  uuid: string;
-  isActive: boolean; // true if still in progress (last message was tool_use, not tool_result)
-};
-type ProcessedMessage = {
-  type: 'original';
-  message: ProgressMessage<AgentToolProgress>;
-} | SummaryMessage;
-
-/**
- * Process progress messages to group consecutive search/read operations into summaries.
- * For ants only - returns original messages for non-ants.
- * @param isAgentRunning - If true, the last group is always marked as active (in progress)
- */
-function processProgressMessages(messages: ProgressMessage<Progress>[], tools: Tools, isAgentRunning: boolean): ProcessedMessage[] {
-  // Only process for ants
-  if ("external" !== 'ant') {
-    return messages.filter((m): m is ProgressMessage<AgentToolProgress> => hasProgressMessage(m.data) && m.data.message.type !== 'user').map(m => ({
-      type: 'original',
-      message: m
-    }));
-  }
-  const result: ProcessedMessage[] = [];
-  let currentGroup: {
-    searchCount: number;
-    readCount: number;
-    replCount: number;
-    startUuid: string;
-  } | null = null;
-  function flushGroup(isActive: boolean): void {
-    if (currentGroup && (currentGroup.searchCount > 0 || currentGroup.readCount > 0 || currentGroup.replCount > 0)) {
-      result.push({
-        type: 'summary',
-        searchCount: currentGroup.searchCount,
-        readCount: currentGroup.readCount,
-        replCount: currentGroup.replCount,
-        uuid: `summary-${currentGroup.startUuid}`,
-        isActive
-      });
-    }
-    currentGroup = null;
-  }
-  const agentMessages = messages.filter((m): m is ProgressMessage<AgentToolProgress> => hasProgressMessage(m.data));
-
-  // Build tool_use lookup incrementally as we iterate
-  const toolUseByID = new Map<string, ToolUseBlockParam>();
-  for (const msg of agentMessages) {
-    // Track tool_use blocks as we see them
-    if (msg.data.message.type === 'assistant') {
-      for (const c of msg.data.message.message.content) {
-        if (c.type === 'tool_use') {
-          toolUseByID.set(c.id, c as ToolUseBlockParam);
-        }
-      }
-    }
-    const info = getSearchOrReadInfo(msg, tools, toolUseByID);
-    if (info && (info.isSearch || info.isRead || info.isREPL)) {
-      // This is a search/read/REPL operation - add to current group
-      if (!currentGroup) {
-        currentGroup = {
-          searchCount: 0,
-          readCount: 0,
-          replCount: 0,
-          startUuid: msg.uuid
-        };
-      }
-      // Only count tool_result messages (not tool_use) to avoid double counting
-      if (msg.data.message.type === 'user') {
-        if (info.isSearch) {
-          currentGroup.searchCount++;
-        } else if (info.isREPL) {
-          currentGroup.replCount++;
-        } else if (info.isRead) {
-          currentGroup.readCount++;
-        }
-      }
-    } else {
-      // Non-search/read/REPL message - flush current group (completed) and add this message
-      flushGroup(false);
-      // Skip user tool_result messages — subagent progress messages lack
-      // toolUseResult, so UserToolSuccessMessage returns null and the
-      // height=1 Box in renderToolUseProgressMessage shows as a blank line.
-      if (msg.data.message.type !== 'user') {
-        result.push({
-          type: 'original',
-          message: msg
-        });
-      }
-    }
-  }
-
-  // Flush any remaining group - it's active if the agent is still running
-  flushGroup(isAgentRunning);
-  return result;
 }
 const ESTIMATED_LINES_PER_TOOL = 9;
 const TERMINAL_BUFFER_LINES = 7;
@@ -432,30 +328,11 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
   // This prevents flickers when the terminal size is too small to render all the dynamic content
   const toolToolRenderLinesEstimate = (inProgressToolCallCount ?? 1) * ESTIMATED_LINES_PER_TOOL + TERMINAL_BUFFER_LINES;
   const shouldUseCondensedMode = !isTranscriptMode && terminalSize && terminalSize.rows && terminalSize.rows < toolToolRenderLinesEstimate;
-  const getProgressStats = () => {
-    const toolUseCount = count(progressMessages, msg => {
-      if (!hasProgressMessage(msg.data)) {
-        return false;
-      }
-      const message = msg.data.message;
-      return message.message.content.some(content => content.type === 'tool_use');
-    });
-    const latestAssistant = progressMessages.findLast((msg): msg is ProgressMessage<AgentToolProgress> => hasProgressMessage(msg.data) && msg.data.message.type === 'assistant');
-    let tokens = null;
-    if (latestAssistant?.data.message.type === 'assistant') {
-      const usage = latestAssistant.data.message.message.usage;
-      tokens = (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + usage.input_tokens + usage.output_tokens;
-    }
-    return {
-      toolUseCount,
-      tokens
-    };
-  };
   if (shouldUseCondensedMode) {
     const {
       toolUseCount,
       tokens
-    } = getProgressStats();
+    } = calculateRunningAgentStats(progressMessages);
     return <MessageResponse height={1}>
         <Text dimColor>
           In progress… · <Text bold>{toolUseCount}</Text> tool{' '}
@@ -468,7 +345,11 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
 
   // Process messages to group consecutive search/read operations into summaries (ants only)
   // isAgentRunning=true since this is the progress view while the agent is still running
-  const processedMessages = processProgressMessages(progressMessages, tools, true);
+  const processedMessages = processAgentProgressMessages(progressMessages, {
+    isAnt: "external" === 'ant',
+    isAgentRunning: true,
+    classify: (message, toolUseByID) => getSearchOrReadInfo(message, tools, toolUseByID)
+  });
 
   // For display, take the last few processed messages
   const displayedMessages = isTranscriptMode ? processedMessages : processedMessages.slice(-MAX_PROGRESS_MESSAGES_TO_SHOW);
@@ -478,16 +359,7 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
   // progress messages (tool_use + tool_result + text), so counting all
   // hidden messages inflates the number shown to the user.
   const hiddenMessages = isTranscriptMode ? [] : processedMessages.slice(0, Math.max(0, processedMessages.length - MAX_PROGRESS_MESSAGES_TO_SHOW));
-  const hiddenToolUseCount = count(hiddenMessages, m => {
-    if (m.type === 'summary') {
-      return m.searchCount + m.readCount + m.replCount > 0;
-    }
-    const data = m.message.data;
-    if (!hasProgressMessage(data)) {
-      return false;
-    }
-    return data.message.message.content.some(content => content.type === 'tool_use');
-  });
+  const hiddenToolUseCount = countHiddenAgentToolUses(hiddenMessages);
   const firstData = progressMessages[0]?.data;
   const prompt = firstData && hasProgressMessage(firstData) ? firstData.prompt : undefined;
 
@@ -596,28 +468,6 @@ export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'
       <FallbackToolUseErrorMessage result={result} verbose={verbose} />
     </>;
 }
-function calculateAgentStats(progressMessages: ProgressMessage<Progress>[]): {
-  toolUseCount: number;
-  tokens: number | null;
-} {
-  const toolUseCount = count(progressMessages, msg => {
-    if (!hasProgressMessage(msg.data)) {
-      return false;
-    }
-    const message = msg.data.message;
-    return message.type === 'user' && message.message.content.some(content => content.type === 'tool_result');
-  });
-  const latestAssistant = progressMessages.findLast((msg): msg is ProgressMessage<AgentToolProgress> => hasProgressMessage(msg.data) && msg.data.message.type === 'assistant');
-  let tokens = null;
-  if (latestAssistant?.data.message.type === 'assistant') {
-    const usage = latestAssistant.data.message.message.usage;
-    tokens = (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + usage.input_tokens + usage.output_tokens;
-  }
-  return {
-    toolUseCount,
-    tokens
-  };
-}
 export function renderGroupedAgentToolUse(toolUses: Array<{
   param: ToolUseBlockParam;
   isResolved: boolean;
@@ -645,7 +495,7 @@ export function renderGroupedAgentToolUse(toolUses: Array<{
     progressMessages,
     result
   }) => {
-    const stats = calculateAgentStats(progressMessages);
+    const stats = calculateCompletedAgentStats(progressMessages);
     const lastToolInfo = extractLastToolInfo(progressMessages, tools);
     const parsedInput = parseInput(param.input);
 

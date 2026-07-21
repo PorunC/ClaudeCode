@@ -50,7 +50,7 @@ test('Agent UI composes the pure progress model with the existing gate', () => {
   )
   expect(source).toContain('isAnt: "external" === \'ant\'')
   expect(source).toContain('calculateRunningAgentStats(progressMessages)')
-  expect(source).toContain('calculateCompletedAgentStats(progressMessages)')
+  expect(source).toContain('calculateStats: calculateCompletedAgentStats')
   expect(source).toContain('countHiddenAgentToolUses(hiddenMessages)')
   expect(source).not.toContain('function hasProgressMessage')
   expect(source).not.toContain('function processProgressMessages')

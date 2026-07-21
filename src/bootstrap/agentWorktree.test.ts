@@ -76,6 +76,7 @@ describe('agent worktree Bootstrap composition', () => {
     )
     for (const expectedPath of [
       '../../bootstrap/agentWorktree.js',
+      '../../bootstrap/agentWorktreeCleanup.js',
       '../../bootstrap/worktreeHooks.js',
     ]) {
       expect(
@@ -94,10 +95,22 @@ describe('agent worktree Bootstrap composition', () => {
       ),
     ).toBe(false)
     expect(agentToolSource).toContain('agentWorktreeLifecycle.create(')
-    expect(agentToolSource).toContain('agentWorktreeLifecycle.remove({')
-    expect(agentToolSource).toContain('agentWorktreeLifecycle.hasChanges(')
+    expect(agentToolSource).toContain('composeAgentWorktreeCleanup(')
+    expect(agentToolSource).not.toContain('agentWorktreeLifecycle.remove({')
+    expect(agentToolSource).not.toContain('agentWorktreeLifecycle.hasChanges(')
+    expect(agentToolSource).not.toContain('writeAgentMetadata(')
     expect(agentToolSource).not.toContain('createAgentWorktree(')
     expect(agentToolSource).not.toContain('removeAgentWorktree(')
+
+    const cleanupSource = readFileSync(
+      new URL('./agentWorktreeCleanup.ts', import.meta.url),
+      'utf8',
+    )
+    expect(cleanupSource).toContain(
+      "from '../application/agents/cleanupAgentWorktree.js'",
+    )
+    expect(cleanupSource).toContain("from '../utils/sessionStorage.js'")
+    expect(cleanupSource).toContain('createAgentWorktreeCleanup(')
 
     const bootstrapSource = readFileSync(
       new URL('./agentWorktree.ts', import.meta.url),

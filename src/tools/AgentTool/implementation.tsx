@@ -11,6 +11,7 @@ import type { Message as MessageType, NormalizedUserMessage } from 'src/types/me
 import { getQuerySourceForAgent } from 'src/utils/promptCategory.js';
 import { z } from 'zod/v4';
 import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js';
+import { composeAgentWorktreeCleanup } from '../../bootstrap/agentWorktreeCleanup.js';
 import { clearInvokedSkillsForAgent, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
 import { enhanceSystemPromptWithEnvDetails, getSystemPrompt } from '../../constants/prompts.js';
 import { extractTextContent } from '../../domain/conversation/messageText.js';
@@ -59,7 +60,6 @@ import { permissionModeSchema } from '../../utils/permissions/PermissionMode.js'
 import type { PermissionResult } from '../../utils/permissions/PermissionResult.js';
 import { filterDeniedAgents, getDenyRuleForAgent } from '../../utils/permissions/permissionRuntime.js';
 import { enqueueSdkEvent } from '../../utils/sdkEventQueue.js';
-import { writeAgentMetadata } from '../../utils/sessionStorage.js';
 import { sleep } from '../../utils/sleep.js';
 import { buildEffectiveSystemPrompt } from '../../utils/systemPrompt.js';
 import { asSystemPrompt } from '../../utils/systemPromptType.js';
@@ -690,53 +690,15 @@ export function createAgentTool(
     const cwdOverridePath = cwd ?? worktreeInfo?.worktreePath;
     const wrapWithCwd = <T,>(fn: () => T): T => cwdOverridePath ? runWithCwdOverride(cwdOverridePath, fn) : fn();
 
-    // Helper to clean up worktree after agent completes
-    const cleanupWorktreeIfNeeded = async (): Promise<{
-      worktreePath?: string;
-      worktreeBranch?: string;
-    }> => {
-      if (!worktreeInfo) return {};
-      const {
-        worktreePath,
-        worktreeBranch,
-        headCommit,
-        gitRoot,
-        hookBased
-      } = worktreeInfo;
-      // Null out to make idempotent — guards against double-call if code
-      // between cleanup and end of try throws into catch
-      worktreeInfo = null;
-      if (hookBased) {
-        // Hook-based worktrees are always kept since we can't detect VCS changes
-        logForDebugging(`Hook-based agent worktree kept at: ${worktreePath}`);
-        return {
-          worktreePath
-        };
-      }
-      if (headCommit) {
-        const changed = await agentWorktreeLifecycle.hasChanges(worktreePath, headCommit);
-        if (!changed) {
-          await agentWorktreeLifecycle.remove({
-            worktreePath,
-            worktreeBranch,
-            gitRoot,
-          });
-          // Clear worktreePath from metadata so resume doesn't try to use
-          // a deleted directory. Fire-and-forget to match runAgent's
-          // writeAgentMetadata handling.
-          void writeAgentMetadata(asAgentId(earlyAgentId), {
-            agentType: selectedAgent.agentType,
-            description
-          }).catch(_err => logForDebugging(`Failed to clear worktree metadata: ${_err}`));
-          return {};
-        }
-      }
-      logForDebugging(`Agent worktree has changes, keeping: ${worktreePath}`);
-      return {
-        worktreePath,
-        worktreeBranch
-      };
-    };
+    const cleanupWorktreeIfNeeded = composeAgentWorktreeCleanup(
+      agentWorktreeLifecycle,
+      {
+        worktree: worktreeInfo,
+        agentId: earlyAgentId,
+        agentType: selectedAgent.agentType,
+        description,
+      },
+    );
     if (shouldRunAsync) {
       const asyncAgentId = earlyAgentId;
       const agentBackgroundTask = registerAsyncAgent({

@@ -15,7 +15,10 @@ import {
   DESCRIPTION,
   LEGACY_BRIEF_TOOL_NAME,
 } from './prompt.js'
-import { renderToolResultMessage, renderToolUseMessage } from './UI.js'
+import {
+  renderToolResultMessage,
+  renderToolUseMessage,
+} from './presentationRuntime.js'
 
 const inputSchema = lazySchema(() =>
   z.strictObject({

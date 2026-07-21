@@ -26,7 +26,8 @@ import {
 import { checkRuleBasedPermissions } from '../../utils/permissions/permissionRuntime.js'
 import { formatError } from '../../utils/toolErrors.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
-import type { McpServerType, MessageUpdateLazy } from './toolExecution.js'
+import type { MessageUpdateLazy } from '../../application/ports/toolExecutionMessages.js'
+import type { McpServerType } from '../mcp/toolServerMetadata.js'
 
 export type ToolExecutionHookRuntime = ToolLifecycleHookRuntime<
   ToolUseContext,

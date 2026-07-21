@@ -69,6 +69,7 @@ import type {
   ProgressMessage,
   StopHookInfo,
 } from '../../types/message.js'
+import type { MessageUpdateLazy } from '../../application/ports/toolExecutionMessages.js'
 import { createAttachmentMessage } from '../messages/createAttachmentMessage.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
@@ -136,13 +137,7 @@ export const HOOK_TIMING_DISPLAY_THRESHOLD_MS = 500
  * BashTool's PROGRESS_THRESHOLD_MS — the collapsed view feels stuck past this. */
 const SLOW_PHASE_LOG_THRESHOLD_MS = 2000
 
-export type MessageUpdateLazy<M extends Message = Message> = {
-  message: M
-  contextModifier?: {
-    toolUseID: string
-    modifyContext: (context: ToolUseContext) => ToolUseContext
-  }
-}
+export type { MessageUpdateLazy } from '../../application/ports/toolExecutionMessages.js'
 
 export async function* runToolUse(
   toolUse: ToolUseBlock,

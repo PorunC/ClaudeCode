@@ -5,10 +5,8 @@ import type { CanUseToolFn } from '../../hooks/useCanUseTool.js'
 import { findToolByName, type Tool, type ToolUseContext } from '../../Tool.js'
 import type { AssistantMessage, Message } from '../../types/message.js'
 import { all } from '../../utils/generators.js'
-import {
-  type MessageUpdateLazy,
-  runToolUse,
-} from './toolExecution.js'
+import type { MessageUpdateLazy } from '../../application/ports/toolExecutionMessages.js'
+import { runToolUse } from './toolExecution.js'
 import type { ToolExecutionHookRuntime } from './toolHooks.js'
 
 function getMaxToolUseConcurrency(): number {

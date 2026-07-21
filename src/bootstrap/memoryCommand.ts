@@ -1,3 +1,4 @@
+import { createMemoryFileOptionsUseCase } from '../application/memory/buildMemoryFileOptions.js'
 import { createMemoryEditorUseCase } from '../application/memory/editMemoryFile.js'
 import { createMemorySelectorUseCase } from '../application/memory/memoryFileSelector.js'
 import {
@@ -23,6 +24,7 @@ import {
   getMemoryFiles,
 } from '../utils/claudemd.js'
 import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
+import { getDisplayPath } from '../utils/file.js'
 import { logError } from '../utils/log.js'
 import { projectIsInGitRepo } from '../utils/memory/versions.js'
 import { getOriginalCwd } from './state.js'
@@ -53,12 +55,16 @@ const memoryFiles = createMemoryFileSelectionQuery({
   getFiles: getMemoryFiles,
   getConfigHomeDirectory: getClaudeConfigHomeDir,
   getOriginalCwd,
+  getDisplayPath,
   isProjectInGitRepo: projectIsInGitRepo,
 })
+
+const memoryFileOptions = createMemoryFileOptionsUseCase(memoryFiles)
 
 /** Production binding for the `/memory` file editing flow. */
 export const call = createMemoryCommandCall(
   memoryEditor,
   memorySelector,
   memoryFiles,
+  memoryFileOptions,
 )

@@ -24,6 +24,10 @@ function createDependencies(
       events.push(['original-cwd'])
       return '/workspace'
     },
+    getDisplayPath: path => {
+      events.push(['display-path', path])
+      return `display:${path}`
+    },
     isProjectInGitRepo: cwd => {
       events.push(['is-git', cwd])
       return true
@@ -73,10 +77,14 @@ describe('memory file selection infrastructure', () => {
     expect(query.getProjectMemoryPath()).toBe(
       '/workspace/two/CLAUDE.md',
     )
+    expect(query.getDisplayPath('/workspace/two/CLAUDE.md')).toBe(
+      'display:/workspace/two/CLAUDE.md',
+    )
     expect(events).toEqual([
       ['config-home'],
       ['original-cwd', '/workspace/one'],
       ['original-cwd', '/workspace/two'],
+      ['display-path', '/workspace/two/CLAUDE.md'],
     ])
   })
 

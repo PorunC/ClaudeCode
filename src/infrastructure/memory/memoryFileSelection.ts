@@ -8,6 +8,7 @@ export type MemoryFileSelectionDependencies = Readonly<{
   getFiles(): Promise<readonly MemorySelectionFile[]>
   getConfigHomeDirectory(): string
   getOriginalCwd(): string
+  getDisplayPath(path: string): string
   isProjectInGitRepo(cwd: string): boolean
 }>
 
@@ -26,6 +27,8 @@ export function createMemoryFileSelectionQuery(
     getProjectMemoryPath() {
       return join(dependencies.getOriginalCwd(), 'CLAUDE.md')
     },
+
+    getDisplayPath: dependencies.getDisplayPath,
 
     isProjectInGitRepo() {
       return dependencies.isProjectInGitRepo(

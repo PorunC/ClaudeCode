@@ -21,7 +21,9 @@ describe('memory command composition', () => {
   test('keeps file, editor, environment, cache, and path IO out of pure layers', () => {
     const sources = [
       ['domain', '../domain/memory/memoryDisplayPath.ts', 'ts'],
+      ['option domain', '../domain/memory/memoryFileOptions.ts', 'ts'],
       ['application', '../application/memory/editMemoryFile.ts', 'ts'],
+      ['option application', '../application/memory/buildMemoryFileOptions.ts', 'ts'],
       ['selection application', '../application/memory/memoryFileSelection.ts', 'ts'],
       ['selector application', '../application/memory/memoryFileSelector.ts', 'ts'],
       ['presentation', '../presentation/commands/memory.tsx', 'tsx'],
@@ -76,6 +78,7 @@ describe('memory command composition', () => {
       '../../utils/browser.js',
       '../../utils/claudemd.js',
       '../../utils/envUtils.js',
+      '../../utils/file.js',
       '../../utils/memory/versions.js',
       '../../utils/settings/settings.js',
       '../../services/analytics/index.js',
@@ -95,11 +98,13 @@ describe('memory command composition', () => {
       'utf8',
     )
     expect(source).toContain('createMemoryEditorUseCase')
+    expect(source).toContain('createMemoryFileOptionsUseCase')
     expect(source).toContain('createMemoryFileSelectionQuery')
     expect(source).toContain('createMemorySelectorUseCase')
     expect(source).toContain('clearMemoryFileCaches')
     expect(source).toContain('getMemoryFiles')
     expect(source).toContain('getClaudeConfigHomeDir')
+    expect(source).toContain('getDisplayPath')
     expect(source).toContain('ensureMemoryDirectory')
     expect(source).toContain('ensureMemoryFile')
     expect(source).toContain('editMemoryFile')

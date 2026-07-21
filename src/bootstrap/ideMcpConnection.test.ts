@@ -51,7 +51,6 @@ test('routes active consumers through the layered owners', async () => {
     '../hooks/usePromptsFromClaudeInChrome.tsx',
     '../screens/REPL.tsx',
     '../components/Settings/Config.tsx',
-    '../utils/status.tsx',
     '../utils/attachments.ts',
   ]
   const consumers = await Promise.all(
@@ -62,6 +61,13 @@ test('routes active consumers through the layered owners', async () => {
   for (const consumer of consumers) {
     expect(consumer).toContain('/bootstrap/ideMcpConnection.js')
   }
+
+  const [settingsStatus, legacyStatus] = await Promise.all([
+    Bun.file(new URL('./settingsIdeStatus.ts', import.meta.url)).text(),
+    Bun.file(new URL('../utils/status.tsx', import.meta.url)).text(),
+  ])
+  expect(settingsStatus).toContain("from './ideMcpConnection.js'")
+  expect(legacyStatus).not.toContain('getIdeClientName')
 
   const diagnostics = await Bun.file(
     new URL(

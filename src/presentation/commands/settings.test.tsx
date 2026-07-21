@@ -6,6 +6,11 @@ import { createSettingsCommandCall } from './settings.js'
 
 describe('Settings command presentation', () => {
   test('constructs each established tab with the injected Settings loaders', async () => {
+    const loadIDEStatus = () => ({
+      ideClient: undefined,
+      ideClientName: null,
+      ideInstallationStatus: null,
+    })
     const loadPrimaryStatus = () => ({
       sessionId: 'session-123',
       sessionTitle: undefined,
@@ -32,6 +37,7 @@ describe('Settings command presentation', () => {
       const call = createSettingsCommandCall(
         defaultTab,
         {
+          loadIDEStatus,
           loadPrimaryStatus,
           loadSandboxStatus,
           loadSettingsSources,
@@ -50,6 +56,7 @@ describe('Settings command presentation', () => {
         onClose: onDone,
         context,
         defaultTab,
+        loadIDEStatus,
         loadPrimaryStatus,
         loadSandboxStatus,
         loadSettingsSources,
@@ -74,6 +81,10 @@ describe('Settings command presentation', () => {
 
   test('does not eagerly call Status loaders', async () => {
     const calls: string[] = []
+    const loadIDEStatus = () => {
+      calls.push('ide')
+      throw new Error('IDE status should remain lazy')
+    }
     const loadPrimaryStatus = () => {
       calls.push('primary')
       throw new Error('primary status should remain lazy')
@@ -87,6 +98,7 @@ describe('Settings command presentation', () => {
       throw new Error('Settings sources should remain lazy')
     }
     const call = createSettingsCommandCall('Config', {
+      loadIDEStatus,
       loadPrimaryStatus,
       loadSandboxStatus,
       loadSettingsSources,

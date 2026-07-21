@@ -4,6 +4,7 @@ import { call as statusCall } from '../commands/status/status.js'
 import { call as usageCall } from '../commands/usage/usage.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
+import { loadSettingsIDEStatus } from './settingsIdeStatus.js'
 import { loadSettingsPrimaryStatus } from './settingsPrimaryStatus.js'
 import { loadSettingsSandboxStatus } from './settingsSandboxStatus.js'
 import { loadSettingsSources } from './settingsSources.js'
@@ -36,6 +37,7 @@ describe('Settings command composition', () => {
     expect(bootstrapSource).toContain("'Status'")
     expect(bootstrapSource).toContain("'Usage'")
     expect(bootstrapSource).toContain('settingsCommandDependencies')
+    expect(bootstrapSource).toContain('loadSettingsIDEStatus')
     expect(bootstrapSource).toContain('loadSettingsPrimaryStatus')
     expect(bootstrapSource).toContain('loadSettingsSandboxStatus')
     expect(bootstrapSource).toContain('loadSettingsSources')
@@ -49,6 +51,9 @@ describe('Settings command composition', () => {
       'loadOutputStyleCatalog={loadOutputStyleCatalog}',
     )
     expect(settingsSource).toContain(
+      'loadIDEStatus={loadIDEStatus}',
+    )
+    expect(settingsSource).toContain(
       'loadPrimaryStatus={loadPrimaryStatus}',
     )
     expect(settingsSource).toContain(
@@ -57,6 +62,7 @@ describe('Settings command composition', () => {
     expect(settingsSource).toContain(
       'loadSettingsSources={loadSettingsSources}',
     )
+    expect(settingsSource).not.toContain('loadIDEStatus()')
     expect(settingsSource).not.toContain('loadPrimaryStatus()')
     expect(settingsSource).not.toContain('loadSandboxStatus()')
     expect(settingsSource).not.toContain('loadSettingsSources()')
@@ -79,6 +85,7 @@ describe('Settings command composition', () => {
     expect(element.props.loadOutputStyleCatalog).toBe(
       loadOutputStyleCatalog,
     )
+    expect(element.props.loadIDEStatus).toBe(loadSettingsIDEStatus)
     expect(element.props.loadPrimaryStatus).toBe(loadSettingsPrimaryStatus)
     expect(element.props.loadSandboxStatus).toBe(loadSettingsSandboxStatus)
     expect(element.props.loadSettingsSources).toBe(loadSettingsSources)

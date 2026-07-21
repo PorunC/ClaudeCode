@@ -1,14 +1,7 @@
 import chalk from 'chalk';
-import figures from 'figures';
 import * as React from 'react';
-import { color, Text } from '../ink.js';
-import type { MCPServerConnection } from '../services/mcp/types.js';
 import { isClaudeAISubscriber } from './auth.js';
-import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
-import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
-import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
-import type { ThemeName } from './theme.js';
 export type Property = {
   label?: string;
   value: React.ReactNode | Array<string>;
@@ -24,84 +17,10 @@ export {
   buildAPIProviderProperties
 } from '../bootstrap/authStatusProperties.js';
 export { buildSandboxProperties } from '../bootstrap/sandboxStatusProperties.js';
-export function buildIDEProperties(mcpClients: MCPServerConnection[], ideInstallationStatus: IdeExtensionInstallationStatus | null = null, theme: ThemeName): Property[] {
-  const ideClient = mcpClients?.find(client => client.name === 'ide');
-  if (ideInstallationStatus) {
-    const ideName = toIDEDisplayName(ideInstallationStatus.ideType);
-    const pluginOrExtension = isJetBrainsIde(ideInstallationStatus.ideType) ? 'plugin' : 'extension';
-    if (ideInstallationStatus.error) {
-      return [{
-        label: 'IDE',
-        value: <Text>
-              {color('error', theme)(figures.cross)} Error installing {ideName}{' '}
-              {pluginOrExtension}: {ideInstallationStatus.error}
-              {'\n'}Please restart your IDE and try again.
-            </Text>
-      }];
-    }
-    if (ideInstallationStatus.installed) {
-      if (ideClient && ideClient.type === 'connected') {
-        if (ideInstallationStatus.installedVersion !== ideClient.serverInfo?.version) {
-          return [{
-            label: 'IDE',
-            value: `Connected to ${ideName} ${pluginOrExtension} version ${ideInstallationStatus.installedVersion} (server version: ${ideClient.serverInfo?.version})`
-          }];
-        } else {
-          return [{
-            label: 'IDE',
-            value: `Connected to ${ideName} ${pluginOrExtension} version ${ideInstallationStatus.installedVersion}`
-          }];
-        }
-      } else {
-        return [{
-          label: 'IDE',
-          value: `Installed ${ideName} ${pluginOrExtension}`
-        }];
-      }
-    }
-  } else if (ideClient) {
-    const ideName = getIdeClientName(ideClient) ?? 'IDE';
-    if (ideClient.type === 'connected') {
-      return [{
-        label: 'IDE',
-        value: `Connected to ${ideName} extension`
-      }];
-    } else {
-      return [{
-        label: 'IDE',
-        value: `${color('error', theme)(figures.cross)} Not connected to ${ideName}`
-      }];
-    }
-  }
-  return [];
-}
-export function buildMcpProperties(clients: MCPServerConnection[] = [], theme: ThemeName): Property[] {
-  const servers = clients.filter(client => client.name !== 'ide');
-  if (!servers.length) {
-    return [];
-  }
-
-  // Summary instead of a full server list — 20+ servers wrapped onto many
-  // rows, dominating the Status pane. Show counts by state + /mcp hint.
-  const byState = {
-    connected: 0,
-    pending: 0,
-    needsAuth: 0,
-    failed: 0
-  };
-  for (const s of servers) {
-    if (s.type === 'connected') byState.connected++;else if (s.type === 'pending') byState.pending++;else if (s.type === 'needs-auth') byState.needsAuth++;else byState.failed++;
-  }
-  const parts: string[] = [];
-  if (byState.connected) parts.push(color('success', theme)(`${byState.connected} connected`));
-  if (byState.needsAuth) parts.push(color('warning', theme)(`${byState.needsAuth} need auth`));
-  if (byState.pending) parts.push(color('inactive', theme)(`${byState.pending} pending`));
-  if (byState.failed) parts.push(color('error', theme)(`${byState.failed} failed`));
-  return [{
-    label: 'MCP servers',
-    value: `${parts.join(', ')} ${color('inactive', theme)('· /mcp')}`
-  }];
-}
+export {
+  buildIDEProperties,
+  buildMcpProperties
+} from '../bootstrap/ideMcpStatusProperties.js';
 export { buildSettingSourcesProperties } from '../bootstrap/settingsSourceProperties.js';
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
   let modelLabel = modelDisplayString(mainLoopModel);

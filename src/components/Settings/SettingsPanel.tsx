@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Suspense, useState } from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
+import type { LoadIDEStatus } from '../../application/status/loadIdeStatus.js'
 import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import type { LoadSettingsSources } from '../../application/status/loadSettingsSources.js'
@@ -36,6 +37,7 @@ export type SettingsProps = {
   defaultTab: SettingsDefaultTab
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
+  loadIDEStatus: LoadIDEStatus
   loadPrimaryStatus: LoadSettingsPrimaryStatus
   loadSandboxStatus: LoadSandboxStatus
   loadSettingsSources: LoadSettingsSources
@@ -47,6 +49,7 @@ export function SettingsPanel({
   defaultTab,
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
+  loadIDEStatus,
   loadPrimaryStatus,
   loadSandboxStatus,
   loadSettingsSources,
@@ -84,6 +87,7 @@ export function SettingsPanel({
       <StatusPanel
         context={context}
         diagnosticsPromise={diagnosticsPromise}
+        loadIDEStatus={loadIDEStatus}
         loadPrimaryStatus={loadPrimaryStatus}
         loadSandboxStatus={loadSandboxStatus}
         loadSettingsSources={loadSettingsSources}

@@ -9,6 +9,7 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { CANCEL_MESSAGE } from '../../domain/conversation/messageText.js'
+import { allocateImagePasteIds } from '../../domain/conversation/imagePasteIds.js'
 import { createToolResultStopMessage } from '../../domain/conversation/toolResult.js'
 import { selectDeprecatedAliasFallback } from '../../domain/tools/deprecatedToolFallback.js'
 import type { FallbackToolResolver } from '../../application/ports/toolFallback.js'
@@ -67,7 +68,6 @@ import type {
   ProgressMessage,
   StopHookInfo,
 } from '../../types/message.js'
-import { count } from '../../utils/array.js'
 import { createAttachmentMessage } from '../messages/createAttachmentMessage.js'
 import { logForDebugging } from '../../utils/debug.js'
 import {
@@ -134,18 +134,6 @@ export const HOOK_TIMING_DISPLAY_THRESHOLD_MS = 500
 /** Log a debug warning when hooks/permission-decision block for this long. Matches
  * BashTool's PROGRESS_THRESHOLD_MS — the collapsed view feels stuck past this. */
 const SLOW_PHASE_LOG_THRESHOLD_MS = 2000
-
-function getNextImagePasteId(messages: Message[]): number {
-  let maxId = 0
-  for (const message of messages) {
-    if (message.type === 'user' && message.imagePasteIds) {
-      for (const id of message.imagePasteIds) {
-        if (id > maxId) maxId = id
-      }
-    }
-  }
-  return maxId + 1
-}
 
 export type MessageUpdateLazy<M extends Message = Message> = {
   message: M
@@ -865,20 +853,10 @@ async function checkPermissionsAndCallTool(
     }
 
     // Generate sequential imagePasteIds so each image renders with a distinct label
-    let rejectImageIds: number[] | undefined
-    if (rejectContentBlocks?.length) {
-      const imageCount = count(
-        rejectContentBlocks,
-        (b: ContentBlockParam) => b.type === 'image',
-      )
-      if (imageCount > 0) {
-        const startId = getNextImagePasteId(toolUseContext.messages)
-        rejectImageIds = Array.from(
-          { length: imageCount },
-          (_, i) => startId + i,
-        )
-      }
-    }
+    const rejectImageIds = allocateImagePasteIds(
+      toolUseContext.messages,
+      rejectContentBlocks,
+    )
 
     resultingMessages.push({
       message: createUserMessage({
@@ -1208,20 +1186,10 @@ async function checkPermissionsAndCallTool(
       }
 
       // Generate sequential imagePasteIds so each image renders with a distinct label
-      let allowImageIds: number[] | undefined
-      if (allowContentBlocks?.length) {
-        const imageCount = count(
-          allowContentBlocks,
-          (b: ContentBlockParam) => b.type === 'image',
-        )
-        if (imageCount > 0) {
-          const startId = getNextImagePasteId(toolUseContext.messages)
-          allowImageIds = Array.from(
-            { length: imageCount },
-            (_, i) => startId + i,
-          )
-        }
-      }
+      const allowImageIds = allocateImagePasteIds(
+        toolUseContext.messages,
+        allowContentBlocks,
+      )
 
       resultingMessages.push({
         message: createUserMessage({

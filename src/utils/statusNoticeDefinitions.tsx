@@ -10,7 +10,8 @@ import type { getGlobalConfig } from './config.js';
 import { getAnthropicApiKeyWithSource, getApiKeyFromConfigOrMacOSKeychain, getAuthTokenSource, isClaudeAISubscriber } from './auth.js';
 import type { AgentDefinitionsResult } from '../tools/AgentTool/loadAgentsDir.js';
 import { getAgentDescriptionsTotalTokens, AGENT_DESCRIPTIONS_THRESHOLD } from './statusNoticeHelpers.js';
-import { isSupportedJetBrainsTerminal, toIDEDisplayName, getTerminalIdeType } from './ide.js';
+import { isSupportedJetBrainsTerminal, getTerminalIdeType } from '../bootstrap/ideTerminal.js';
+import { toIDEDisplayName } from '../domain/ide/identity.js';
 import { isJetBrainsPluginInstalledCachedSync } from './jetbrains.js';
 
 // Types

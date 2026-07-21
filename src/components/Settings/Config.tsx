@@ -36,7 +36,7 @@ import { useTabHeaderFocus } from '../design-system/Tabs.js';
 import { useIsInsideModal } from '../../context/modalContext.js';
 import { SearchBox } from '../SearchBox.js';
 import { hasAccessToIDEExtensionDiffFeature } from '../../bootstrap/ideMcpConnection.js';
-import { isSupportedTerminal } from '../../utils/ide.js';
+import { isSupportedTerminal } from '../../bootstrap/ideTerminal.js';
 import { getInitialSettings, getSettingsForSource, updateSettingsForSource } from '../../utils/settings/settings.js';
 import { getUserMsgOptIn, setUserMsgOptIn } from '../../bootstrap/state.js';
 import { DEFAULT_OUTPUT_STYLE_NAME } from 'src/constants/outputStyles.js';

@@ -5,7 +5,7 @@ import type { LocalJSXCommandContext } from '../../commands.js';
 import { Box, Text } from '../../ink.js';
 import type { LocalJSXCommandOnDone } from '../../types/command.js';
 import { getExternalEditor } from '../../utils/editor.js';
-import { toIDEDisplayName } from '../../utils/ide.js';
+import { toIDEDisplayName } from '../../domain/ide/identity.js';
 import { applyPermissionUpdate } from '../../utils/permissions/PermissionUpdate.js';
 import { prepareContextForPlanMode } from '../../bootstrap/permissionModeTransitions.js';
 import { getPlan, getPlanFilePath } from '../../utils/plans.js';

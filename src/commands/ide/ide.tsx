@@ -14,9 +14,10 @@ import type { ScopedMcpServerConfig } from '../../services/mcp/types.js';
 import { useAppState, useSetAppState } from '../../state/appStateHooks.js';
 import { detectIDEs } from '../../bootstrap/ideConnectionDiscovery.js';
 import { detectRunningIDEs } from '../../bootstrap/ideRunningDetection.js';
+import { isSupportedJetBrainsTerminal, isSupportedTerminal } from '../../bootstrap/ideTerminal.js';
+import { type IdeType, isJetBrainsIde, toIDEDisplayName } from '../../domain/ide/identity.js';
 import { getCwd } from '../../utils/cwd.js';
 import { execFileNoThrow } from '../../utils/execFileNoThrow.js';
-import { type IdeType, isJetBrainsIde, isSupportedJetBrainsTerminal, isSupportedTerminal, toIDEDisplayName } from '../../utils/ide.js';
 import { getCurrentWorktreeSession } from '../../application/worktree/worktreeSessionState.js';
 type IDEScreenProps = {
   availableIDEs: DetectedIDEInfo[];

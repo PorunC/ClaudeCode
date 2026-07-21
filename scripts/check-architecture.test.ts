@@ -4,6 +4,7 @@ import {
   getCycleMetricRegressions,
   getLayerPurityViolations,
   getUnexpectedUnresolvedImports,
+  isIdeFacadeImportAllowed,
   isMcpConfigFacadeImportAllowed,
 } from './check-architecture.js'
 
@@ -91,6 +92,24 @@ describe('MCP compatibility facade import policy', () => {
       isMcpConfigFacadeImportAllowed(
         'src/bootstrap/mcpConfigScopes.test.tsx',
       ),
+    ).toBeTrue()
+  })
+})
+
+describe('IDE compatibility facade import policy', () => {
+  test('rejects production modules regardless of source extension', () => {
+    expect(isIdeFacadeImportAllowed('src/main.tsx')).toBeFalse()
+    expect(isIdeFacadeImportAllowed('src/components/Dialog.tsx')).toBeFalse()
+    expect(isIdeFacadeImportAllowed('src/legacy.js')).toBeFalse()
+    expect(isIdeFacadeImportAllowed('src/legacy.jsx')).toBeFalse()
+  })
+
+  test('allows compatibility assertions in TypeScript test modules', () => {
+    expect(
+      isIdeFacadeImportAllowed('src/bootstrap/ideIdentity.test.ts'),
+    ).toBeTrue()
+    expect(
+      isIdeFacadeImportAllowed('src/bootstrap/ideIdentity.test.tsx'),
     ).toBeTrue()
   })
 })

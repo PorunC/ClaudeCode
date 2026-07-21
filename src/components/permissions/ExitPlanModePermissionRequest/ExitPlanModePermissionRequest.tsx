@@ -20,7 +20,7 @@ import type { AllowedPrompt } from '../../../tools/ExitPlanModeTool/ExitPlanMode
 import { buildPlanApprovalOptionViewModels, type PlanApprovalResponseValue } from '../../../presentation/plans/planApprovalOptions.js';
 import { getExternalEditor } from '../../../utils/editor.js';
 import { getDisplayPath } from '../../../utils/file.js';
-import { toIDEDisplayName } from '../../../utils/ide.js';
+import { toIDEDisplayName } from '../../../domain/ide/identity.js';
 import { isClassifierPermissionsEnabled, PROMPT_PREFIX } from '../../../utils/permissions/bashClassifier.js';
 import { getPewterLedgerVariant } from '../../../utils/planModeV2.js';
 import { type OptionWithDescription, Select } from '../../CustomSelect/index.js';

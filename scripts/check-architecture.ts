@@ -89,6 +89,7 @@ const PERMISSION_SETUP_FACADE =
   'src/utils/permissions/permissionSetup.ts'
 const PERMISSIONS_FACADE = 'src/utils/permissions/permissions.ts'
 const MCP_CONFIG_FACADE = 'src/services/mcp/config.ts'
+const IDE_FACADE = 'src/utils/ide.ts'
 const DANGEROUS_PATTERNS_FACADE =
   'src/utils/permissions/dangerousPatterns.ts'
 const SESSION_NAME_GENERATOR_FACADE =
@@ -111,6 +112,10 @@ const CONTEXT_NON_INTERACTIVE_FACADE =
   'src/commands/context/context-noninteractive.ts'
 
 export function isMcpConfigFacadeImportAllowed(importer: string): boolean {
+  return importer.endsWith('.test.ts') || importer.endsWith('.test.tsx')
+}
+
+export function isIdeFacadeImportAllowed(importer: string): boolean {
   return importer.endsWith('.test.ts') || importer.endsWith('.test.tsx')
 }
 
@@ -875,6 +880,54 @@ const MCP_CONFIG_FACADE_EXPORT_OWNERS = new Map([
   ['unwrapCcrProxyUrl', 'domain/mcp/configIdentity.ts'],
   ['removeMcpConfig', 'bootstrap/mcpConfigMutations.ts'],
 ])
+const IDE_FACADE_EXPORT_OWNERS = new Map([
+  ['DetectedIDEInfo', 'application/ide/discoverIdeConnections.ts'],
+  [
+    'IdeExtensionInstallationStatus',
+    'application/ide/initializeIdeIntegration.ts',
+  ],
+  ['IdeType', 'domain/ide/identity.ts'],
+  ['callIdeRpc', 'infrastructure/ide/rpcClient.ts'],
+  ['cleanupStaleIdeLockfiles', 'bootstrap/ideLockfileCleanup.ts'],
+  ['closeOpenDiffs', 'bootstrap/ideMcpConnection.ts'],
+  ['detectIDEs', 'bootstrap/ideConnectionDiscovery.ts'],
+  ['detectRunningIDEs', 'bootstrap/ideRunningDetection.ts'],
+  ['detectRunningIDEsCached', 'bootstrap/ideRunningDetection.ts'],
+  ['findAvailableIDE', 'bootstrap/ideConnectionDiscovery.ts'],
+  ['getConnectedIdeClient', 'domain/ide/mcpConnection.ts'],
+  ['getConnectedIdeName', 'bootstrap/ideMcpConnection.ts'],
+  ['getIdeClientName', 'bootstrap/ideMcpConnection.ts'],
+  ['getIdeLockfilesPaths', 'infrastructure/ide/lockfileStorage.ts'],
+  ['getSortedIdeLockfiles', 'infrastructure/ide/lockfileStorage.ts'],
+  ['getTerminalIdeType', 'bootstrap/ideTerminal.ts'],
+  [
+    'hasAccessToIDEExtensionDiffFeature',
+    'domain/ide/mcpConnection.ts',
+  ],
+  ['initializeIdeIntegration', 'bootstrap/ideIntegration.ts'],
+  ['isCursorInstalled', 'infrastructure/ide/extensionInstallation.ts'],
+  [
+    'isIDEExtensionInstalled',
+    'infrastructure/ide/extensionInstallation.ts',
+  ],
+  ['isJetBrainsIde', 'domain/ide/identity.ts'],
+  ['isSupportedJetBrainsTerminal', 'bootstrap/ideTerminal.ts'],
+  ['isSupportedTerminal', 'bootstrap/ideTerminal.ts'],
+  ['isSupportedVSCodeTerminal', 'bootstrap/ideTerminal.ts'],
+  ['isVSCodeIde', 'domain/ide/identity.ts'],
+  ['isVSCodeInstalled', 'infrastructure/ide/extensionInstallation.ts'],
+  ['isWindsurfInstalled', 'infrastructure/ide/extensionInstallation.ts'],
+  [
+    'maybeInstallIDEExtension',
+    'infrastructure/ide/extensionInstallation.ts',
+  ],
+  [
+    'maybeNotifyIDEConnected',
+    'infrastructure/ide/connectionNotification.ts',
+  ],
+  ['resetDetectRunningIDEs', 'bootstrap/ideRunningDetection.ts'],
+  ['toIDEDisplayName', 'domain/ide/identity.ts'],
+])
 const DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS = new Map([
   [
     'CROSS_PLATFORM_CODE_EXEC',
@@ -1039,6 +1092,7 @@ const COMPATIBILITY_EXPORT_OWNERS = new Map([
   [PERMISSION_SETUP_FACADE, PERMISSION_SETUP_FACADE_EXPORT_OWNERS],
   [PERMISSIONS_FACADE, PERMISSIONS_FACADE_EXPORT_OWNERS],
   [MCP_CONFIG_FACADE, MCP_CONFIG_FACADE_EXPORT_OWNERS],
+  [IDE_FACADE, IDE_FACADE_EXPORT_OWNERS],
   [
     DANGEROUS_PATTERNS_FACADE,
     DANGEROUS_PATTERNS_FACADE_EXPORT_OWNERS,
@@ -1384,8 +1438,9 @@ async function buildGraph(): Promise<{
           })
         : []
       const facadeImportAllowed =
-        target === MCP_CONFIG_FACADE &&
-        isMcpConfigFacadeImportAllowed(importer)
+        (target === MCP_CONFIG_FACADE &&
+          isMcpConfigFacadeImportAllowed(importer)) ||
+        (target === IDE_FACADE && isIdeFacadeImportAllowed(importer))
       if (
         target &&
         exportOwners &&
@@ -1428,6 +1483,16 @@ async function buildGraph(): Promise<{
       ) {
         compatibilityFacadeImports.push(
           `${importer} imports the MCP compatibility facade instead of its owning module`,
+        )
+      }
+
+      if (
+        target === IDE_FACADE &&
+        !namedCompatibilityTargets.has(target) &&
+        !isIdeFacadeImportAllowed(importer)
+      ) {
+        compatibilityFacadeImports.push(
+          `${importer} imports the IDE compatibility facade instead of its owning module`,
         )
       }
 

@@ -4,14 +4,16 @@ import { useNotifications } from 'src/context/notifications.js';
 import { Text } from 'src/ink.js';
 import type { MCPServerConnection } from 'src/services/mcp/types.js';
 import { getGlobalConfig, saveGlobalConfig } from 'src/utils/config.js';
-import { type IDEExtensionInstallationStatus, isJetBrainsIde, isSupportedTerminal } from 'src/utils/ide.js';
+import type { IdeExtensionInstallationStatus } from '../../application/ide/initializeIdeIntegration.js';
 import { detectIDEs } from '../../bootstrap/ideConnectionDiscovery.js';
+import { isSupportedTerminal } from '../../bootstrap/ideTerminal.js';
+import { isJetBrainsIde } from '../../domain/ide/identity.js';
 import { getIsRemoteMode } from '../../bootstrap/state.js';
 import { useIdeConnectionStatus } from '../useIdeConnectionStatus.js';
 import type { IDESelection } from '../useIdeSelection.js';
 const MAX_IDE_HINT_SHOW_COUNT = 5;
 type Props = {
-  ideInstallationStatus: IDEExtensionInstallationStatus | null;
+  ideInstallationStatus: IdeExtensionInstallationStatus | null;
   ideSelection: IDESelection | undefined;
   mcpClients: MCPServerConnection[];
 };

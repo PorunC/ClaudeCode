@@ -10,7 +10,8 @@ import { getAWSRegion, getDefaultVertexRegion, isEnvTruthy } from './envUtils.js
 import { getDisplayPath } from './file.js';
 import { formatNumber } from './format.js';
 import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
-import { type IDEExtensionInstallationStatus, isJetBrainsIde, toIDEDisplayName } from './ide.js';
+import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
+import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
 import { getAPIProvider } from './model/providers.js';
 import { getMTLSConfig } from './mtls.js';
@@ -36,7 +37,7 @@ export function buildSandboxProperties(): Property[] {
     value: isSandboxed ? 'Enabled' : 'Disabled'
   }];
 }
-export function buildIDEProperties(mcpClients: MCPServerConnection[], ideInstallationStatus: IDEExtensionInstallationStatus | null = null, theme: ThemeName): Property[] {
+export function buildIDEProperties(mcpClients: MCPServerConnection[], ideInstallationStatus: IdeExtensionInstallationStatus | null = null, theme: ThemeName): Property[] {
   const ideClient = mcpClients?.find(client => client.name === 'ide');
   if (ideInstallationStatus) {
     const ideName = toIDEDisplayName(ideInstallationStatus.ideType);

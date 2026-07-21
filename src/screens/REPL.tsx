@@ -220,7 +220,8 @@ import { isAgentSwarmsEnabled } from '../utils/agentSwarmsEnabled.js';
 import { useTaskListWatcher } from '../hooks/useTaskListWatcher.js';
 import type { SandboxAskCallback, NetworkHostPattern } from '../utils/sandbox/sandbox-adapter.js';
 import { closeOpenDiffs, getConnectedIdeClient } from '../bootstrap/ideMcpConnection.js';
-import { type IDEExtensionInstallationStatus, type IdeType } from '../utils/ide.js';
+import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
+import type { IdeType } from '../domain/ide/identity.js';
 import { useIDEIntegration } from '../hooks/useIDEIntegration.js';
 import exit from '../commands/exit/index.js';
 import { getCurrentWorktreeSession } from '../application/worktree/worktreeSessionState.js';
@@ -789,7 +790,7 @@ export function REPL({
   // IDE integration
   const [ideSelection, setIDESelection] = useState<IDESelection | undefined>(undefined);
   const [ideToInstallExtension, setIDEToInstallExtension] = useState<IdeType | null>(null);
-  const [ideInstallationStatus, setIDEInstallationStatus] = useState<IDEExtensionInstallationStatus | null>(null);
+  const [ideInstallationStatus, setIDEInstallationStatus] = useState<IdeExtensionInstallationStatus | null>(null);
   const [showIdeOnboarding, setShowIdeOnboarding] = useState(false);
   // Dead code elimination: model switch callout state (ant-only)
   const [showModelSwitchCallout, setShowModelSwitchCallout] = useState(() => {

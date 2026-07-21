@@ -1,11 +1,12 @@
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import type { UUID } from 'crypto'
+import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js'
+import type { IdeType } from '../domain/ide/identity.js'
 import type { CanUseToolFn } from '../hooks/useCanUseTool.js'
 import type { CompactionResult } from '../services/compact/compactCore.js'
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js'
 import type { ToolUseContext } from '../Tool.js'
 import type { EffortValue } from '../utils/effort.js'
-import type { IDEExtensionInstallationStatus, IdeType } from '../utils/ide.js'
 import type { SettingSource } from '../utils/settings/constants.js'
 import type { HooksSettings } from '../utils/settings/types.js'
 import type { ThemeName } from '../utils/theme.js'
@@ -92,7 +93,7 @@ export type LocalJSXCommandContext = ToolUseContext & {
   setMessages: (updater: (prev: Message[]) => Message[]) => void
   options: {
     dynamicMcpConfig?: Record<string, ScopedMcpServerConfig>
-    ideInstallationStatus: IDEExtensionInstallationStatus | null
+    ideInstallationStatus: IdeExtensionInstallationStatus | null
     theme: ThemeName
   }
   onChangeAPIKey: () => void

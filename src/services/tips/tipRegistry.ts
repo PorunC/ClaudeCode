@@ -11,6 +11,16 @@ import { getDesktopUpsellConfig } from '../../components/DesktopUpsell/DesktopUp
 import { color } from '../../components/design-system/color.js'
 import { shouldShowOverageCreditUpsell } from '../../components/LogoV2/OverageCreditUpsell.js'
 import { detectRunningIDEsCached } from '../../bootstrap/ideRunningDetection.js'
+import {
+  isSupportedTerminal,
+  isSupportedVSCodeTerminal,
+} from '../../bootstrap/ideTerminal.js'
+import {
+  isCursorInstalled,
+  isVSCodeInstalled,
+  isWindsurfInstalled,
+} from '../../infrastructure/ide/extensionInstallation.js'
+import { getSortedIdeLockfiles } from '../../infrastructure/ide/lockfileStorage.js'
 import { getShortcutDisplay } from '../../keybindings/shortcutFormat.js'
 import { isKairosCronEnabled } from '../../tools/ScheduleCronTool/prompt.js'
 import { is1PApiCustomer } from '../../utils/auth.js'
@@ -23,14 +33,6 @@ import {
 import { env } from '../../utils/env.js'
 import { cacheKeys } from '../../utils/fileStateCache.js'
 import { getWorktreeCount } from '../../utils/git.js'
-import {
-  getSortedIdeLockfiles,
-  isCursorInstalled,
-  isSupportedTerminal,
-  isSupportedVSCodeTerminal,
-  isVSCodeInstalled,
-  isWindsurfInstalled,
-} from '../../utils/ide.js'
 import {
   getMainLoopModel,
   getUserSpecifiedModelSetting,

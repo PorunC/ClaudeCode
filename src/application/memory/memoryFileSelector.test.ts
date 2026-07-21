@@ -58,6 +58,18 @@ describe('memory selector application use case', () => {
     ).toEqual({ kind: 'last-ran', timestamp: 42 })
   })
 
+  test('keeps remembered selection state within the use-case instance', () => {
+    const options = [{ value: '/user' }, { value: '/project' }]
+    const selector = createMemorySelectorUseCase(createDependencies([]))
+    const otherSelector = createMemorySelectorUseCase(createDependencies([]))
+
+    expect(selector.getInitialPath(options)).toBe('/user')
+    selector.rememberPath('/project')
+    expect(selector.getInitialPath(options)).toBe('/project')
+    expect(selector.getInitialPath([{ value: '/user' }])).toBe('/user')
+    expect(otherSelector.getInitialPath(options)).toBe('/user')
+  })
+
   test('opens a folder asynchronously after ensuring it exists', async () => {
     const events: unknown[] = []
     let signalOpened = () => {}

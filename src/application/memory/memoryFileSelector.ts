@@ -1,3 +1,8 @@
+import {
+  resolveInitialMemoryPath,
+  type MemoryPathOption,
+} from '../../domain/memory/memorySelectionHistory.js'
+
 export {
   deriveMemoryDreamStatus,
   hasRunningDreamTask,
@@ -19,6 +24,8 @@ export type MemorySelectorDependencies = Readonly<{
 }>
 
 export type MemorySelectorUseCase = Readonly<{
+  getInitialPath(options: readonly MemoryPathOption[]): string
+  rememberPath(path: string): void
   openFolder(path: string): void
   toggleAutoMemory(enabled: boolean, updateState: () => void): void
   toggleAutoDream(enabled: boolean, updateState: () => void): void
@@ -31,7 +38,17 @@ export type MemorySelectorUseCase = Readonly<{
 export function createMemorySelectorUseCase(
   dependencies: MemorySelectorDependencies,
 ): MemorySelectorUseCase {
+  let lastSelectedPath: string | undefined
+
   return {
+    getInitialPath(options) {
+      return resolveInitialMemoryPath(options, lastSelectedPath)
+    },
+
+    rememberPath(path) {
+      lastSelectedPath = path
+    },
+
     openFolder(path) {
       // Preserve the selector's fire-and-forget behavior: an unavailable
       // directory must not prevent the system opener from being attempted.

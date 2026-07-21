@@ -21,8 +21,6 @@ import { useAppState } from '../../state/appStateHooks.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
 
-// Remember last selected path
-let lastSelectedPath: string | undefined;
 type Props = {
   memoryFolderOptions: MemoryFolderOptionsUseCase;
   memoryFileOptions: MemoryFileOptionsUseCase;
@@ -32,7 +30,7 @@ type Props = {
   onCancel: () => void;
 };
 export function MemoryFileSelector(t0: Props) {
-  const $ = _c(62);
+  const $ = _c(63);
   const {
     memoryFolderOptions,
     memoryFileOptions,
@@ -47,9 +45,10 @@ export function MemoryFileSelector(t0: Props) {
   const folderOptions = memoryFolderOptions.list(agentDefinitions.activeAgents).map(option => formatMemoryFolderOption(option));
   memoryOptions.push(...folderOptions);
   let t1;
-  if ($[2] !== memoryOptions) {
-    t1 = lastSelectedPath && memoryOptions.some(_temp4) ? lastSelectedPath : memoryOptions[0]?.value || "";
+  if ($[2] !== memoryOptions || $[62] !== memorySelector) {
+    t1 = memorySelector.getInitialPath(memoryOptions);
     $[2] = memoryOptions;
+    $[62] = memorySelector;
     $[3] = t1;
   } else {
     t1 = $[3];
@@ -258,7 +257,7 @@ export function MemoryFileSelector(t0: Props) {
         memorySelector.openFolder(folderPath);
         return;
       }
-      lastSelectedPath = value;
+      memorySelector.rememberPath(value);
       onSelect(value);
     };
     $[44] = onSelect;
@@ -304,9 +303,6 @@ function _temp7(prev_0) {
 }
 function _temp6(s_0) {
   return hasRunningDreamTask(s_0.tasks);
-}
-function _temp4(opt) {
-  return opt.value === lastSelectedPath;
 }
 function _temp3(s) {
   return s.agentDefinitions;

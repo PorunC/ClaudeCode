@@ -20,6 +20,11 @@ import { startAgentSummarization } from '../../services/AgentSummary/agentSummar
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from '../../services/analytics/index.js';
 import { clearDumpState } from '../../bootstrap/dumpPrompts.js';
+import {
+  isAgentBackgroundRequested,
+  resolveAgentAutoBackgroundMs,
+  shouldRunAgentAsync,
+} from '../../domain/agents/agentLaunchPolicy.js';
 import { buildAgentToolResultContent } from '../../domain/agents/agentToolResultContent.js';
 import { completeAgentTask as completeAsyncAgent, createActivityDescriptionResolver, createProgressTracker, enqueueAgentNotification, failAgentTask as failAsyncAgent, getProgressUpdate, getTokenCountFromTracker, isLocalAgentTask, killAsyncAgent, registerAgentForeground, registerAsyncAgent, unregisterAgentForeground, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
 import { checkRemoteAgentEligibility, formatPreconditionError, getRemoteTaskSessionUrl, registerRemoteAgentTask } from '../../tasks/RemoteAgentTask/RemoteAgentTask.js';
@@ -87,10 +92,18 @@ isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);
 // Auto-background agent tasks after this many ms (0 = disabled)
 // Enabled by env var OR GrowthBook gate (checked lazily since GB may not be ready at module load)
 function getAutoBackgroundMs(): number {
-  if (isEnvTruthy(process.env.CLAUDE_AUTO_BACKGROUND_TASKS) || getFeatureValue_CACHED_MAY_BE_STALE('tengu_auto_background_agents', false)) {
-    return 120_000;
-  }
-  return 0;
+  const environmentEnabled = isEnvTruthy(
+    process.env.CLAUDE_AUTO_BACKGROUND_TASKS,
+  );
+  return resolveAgentAutoBackgroundMs({
+    environmentEnabled,
+    rolloutEnabled:
+      !environmentEnabled &&
+      getFeatureValue_CACHED_MAY_BE_STALE(
+        'tengu_auto_background_agents',
+        false,
+      ),
+  });
 }
 
 // Multi-agent type constants are defined inline inside gated blocks to enable dead code elimination
@@ -440,7 +453,11 @@ export function createAgentTool(
       color: selectedAgent.color as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       is_built_in_agent: isBuiltInAgent(selectedAgent),
       is_resume: false,
-      is_async: (run_in_background === true || selectedAgent.background === true) && !isBackgroundTasksDisabled,
+      is_async: isAgentBackgroundRequested({
+        explicitlyRequested: run_in_background === true,
+        definitionRequestsBackground: selectedAgent.background === true,
+        backgroundTasksDisabled: isBackgroundTasksDisabled,
+      }),
       is_fork: isForkPath
     });
 
@@ -562,7 +579,11 @@ export function createAgentTool(
       isBuiltInAgent: isBuiltInAgent(selectedAgent),
       startTime,
       agentType: selectedAgent.agentType,
-      isAsync: (run_in_background === true || selectedAgent.background === true) && !isBackgroundTasksDisabled
+      isAsync: isAgentBackgroundRequested({
+        explicitlyRequested: run_in_background === true,
+        definitionRequestsBackground: selectedAgent.background === true,
+        backgroundTasksDisabled: isBackgroundTasksDisabled,
+      })
     };
 
     // Use inline env check instead of coordinatorModule to avoid circular
@@ -581,7 +602,15 @@ export function createAgentTool(
     // <task-notification> re-entry there is handled by the else branch
     // below (registerAsyncAgentTask + notifyOnCompletion).
     const assistantForceAsync = feature('KAIROS') ? appState.kairosEnabled : false;
-    const shouldRunAsync = (run_in_background === true || selectedAgent.background === true || isCoordinator || forceAsync || assistantForceAsync || (proactiveModule?.isProactiveActive() ?? false)) && !isBackgroundTasksDisabled;
+    const shouldRunAsync = shouldRunAgentAsync({
+      explicitlyRequested: run_in_background === true,
+      definitionRequestsBackground: selectedAgent.background === true,
+      backgroundTasksDisabled: isBackgroundTasksDisabled,
+      coordinatorMode: isCoordinator,
+      forkSubagentEnabled: forceAsync,
+      assistantForceAsync,
+      proactiveActive: proactiveModule?.isProactiveActive() ?? false,
+    });
     // Assemble the worker's tool pool independently of the parent's.
     // Workers always get their tools from assembleToolPool with their own
     // permission mode, so they aren't affected by the parent's tool

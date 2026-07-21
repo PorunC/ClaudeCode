@@ -1,23 +1,8 @@
 import { c as _c } from "react/compiler-runtime";
-import { homedir } from 'os';
-import { relative } from 'path';
 import React from 'react';
 import { Box, Text } from '../../ink.js';
-import { getCwd } from '../../utils/cwd.js';
-export function getRelativeMemoryPath(path: string): string {
-  const homeDir = homedir();
-  const cwd = getCwd();
-
-  // Calculate relative paths
-  const relativeToHome = path.startsWith(homeDir) ? '~' + path.slice(homeDir.length) : null;
-  const relativeToCwd = path.startsWith(cwd) ? './' + relative(cwd, path) : null;
-
-  // Return the shorter path, or absolute if neither is applicable
-  if (relativeToHome && relativeToCwd) {
-    return relativeToHome.length <= relativeToCwd.length ? relativeToHome : relativeToCwd;
-  }
-  return relativeToHome || relativeToCwd || path;
-}
+import { getMemoryDisplayPath } from '../../infrastructure/memory/memoryPath.js';
+export { getMemoryDisplayPath as getRelativeMemoryPath } from '../../infrastructure/memory/memoryPath.js';
 export function MemoryUpdateNotification(t0) {
   const $ = _c(4);
   const {
@@ -25,7 +10,7 @@ export function MemoryUpdateNotification(t0) {
   } = t0;
   let t1;
   if ($[0] !== memoryPath) {
-    t1 = getRelativeMemoryPath(memoryPath);
+    t1 = getMemoryDisplayPath(memoryPath);
     $[0] = memoryPath;
     $[1] = t1;
   } else {

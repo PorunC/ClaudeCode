@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
+import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import {
   SettingsPanel,
@@ -12,11 +13,12 @@ import type { Diagnostic } from '../../utils/status.js'
 
 export type SettingsCommandDependencies = Readonly<{
   loadPrimaryStatus: LoadSettingsPrimaryStatus
+  loadSandboxStatus: LoadSandboxStatus
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
 }>
 
-/** Construct a Settings command around its composed output-style loader. */
+/** Construct a Settings command around its injected Application loaders. */
 export function createSettingsCommandCall(
   defaultTab: SettingsDefaultTab,
   dependencies: SettingsCommandDependencies,
@@ -27,6 +29,7 @@ export function createSettingsCommandCall(
       context={context}
       defaultTab={defaultTab}
       loadPrimaryStatus={dependencies.loadPrimaryStatus}
+      loadSandboxStatus={dependencies.loadSandboxStatus}
       loadSettingsDiagnostics={dependencies.loadSettingsDiagnostics}
       loadOutputStyleCatalog={dependencies.loadOutputStyleCatalog}
     />

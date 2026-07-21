@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Suspense, useState } from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
+import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
 import type { Diagnostic } from '../../utils/status.js'
@@ -35,6 +36,7 @@ export type SettingsProps = {
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
   loadPrimaryStatus: LoadSettingsPrimaryStatus
+  loadSandboxStatus: LoadSandboxStatus
 }
 
 export function SettingsPanel({
@@ -44,6 +46,7 @@ export function SettingsPanel({
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
   loadPrimaryStatus,
+  loadSandboxStatus,
 }: SettingsProps): React.ReactNode {
   const [selectedTab, setSelectedTab] = useState<string>(defaultTab)
   const [tabsHidden, setTabsHidden] = useState(false)
@@ -79,6 +82,7 @@ export function SettingsPanel({
         context={context}
         diagnosticsPromise={diagnosticsPromise}
         loadPrimaryStatus={loadPrimaryStatus}
+        loadSandboxStatus={loadSandboxStatus}
       />
     </Tab>,
     <Tab key="config" title="Config">

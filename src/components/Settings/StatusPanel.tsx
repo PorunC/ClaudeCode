@@ -2,6 +2,7 @@ import { c as _c } from "react/compiler-runtime";
 import figures from 'figures';
 import * as React from 'react';
 import { Suspense, use } from 'react';
+import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js';
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js';
 import type { LocalJSXCommandContext } from '../../commands.js';
 import { useIsInsideModal } from '../../context/modalContext.js';
@@ -9,13 +10,15 @@ import { Box, Text, useTheme } from '../../ink.js';
 import type { AppState } from '../../state/AppStateStore.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { formatAccountStatusProperties, formatAPIProviderStatusProperties } from '../../presentation/status/authStatusProperties.js';
-import { buildIDEProperties, buildMcpProperties, buildSandboxProperties, buildSettingSourcesProperties, type Diagnostic, getModelDisplayLabel, type Property } from '../../utils/status.js';
+import { formatSandboxStatusProperties } from '../../presentation/status/sandboxStatusProperties.js';
+import { buildIDEProperties, buildMcpProperties, buildSettingSourcesProperties, type Diagnostic, getModelDisplayLabel, type Property } from '../../utils/status.js';
 import type { ThemeName } from '../../utils/theme.js';
 import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js';
 export type StatusPanelProps = {
   context: LocalJSXCommandContext;
   diagnosticsPromise: Promise<Diagnostic[]>;
   loadPrimaryStatus: LoadSettingsPrimaryStatus;
+  loadSandboxStatus: LoadSandboxStatus;
 };
 function buildPrimarySection(loadPrimaryStatus: LoadSettingsPrimaryStatus): Property[] {
   const {
@@ -49,18 +52,20 @@ function buildSecondarySection({
   mainLoopModel,
   mcp,
   theme,
-  context
+  context,
+  loadSandboxStatus
 }: {
   mainLoopModel: AppState['mainLoopModel'];
   mcp: AppState['mcp'];
   theme: ThemeName;
   context: LocalJSXCommandContext;
+  loadSandboxStatus: LoadSandboxStatus;
 }): Property[] {
   const modelLabel = getModelDisplayLabel(mainLoopModel);
   return [{
     label: 'Model',
     value: modelLabel
-  }, ...buildIDEProperties(mcp.clients, context.options.ideInstallationStatus, theme), ...buildMcpProperties(mcp.clients, theme), ...buildSandboxProperties(), ...buildSettingSourcesProperties()];
+  }, ...buildIDEProperties(mcp.clients, context.options.ideInstallationStatus, theme), ...buildMcpProperties(mcp.clients, theme), ...formatSandboxStatusProperties(loadSandboxStatus()), ...buildSettingSourcesProperties()];
 }
 function PropertyValue(t0) {
   const $ = _c(8);
@@ -112,7 +117,8 @@ export function StatusPanel(t0) {
   const {
     context,
     diagnosticsPromise,
-    loadPrimaryStatus
+    loadPrimaryStatus,
+    loadSandboxStatus
   } = t0;
   const mainLoopModel = useAppState(_temp);
   const mcp = useAppState(_temp2);
@@ -129,20 +135,25 @@ export function StatusPanel(t0) {
     t1 = primarySectionCache.value;
   }
   let t2;
-  if ($[1] !== context || $[2] !== mainLoopModel || $[3] !== mcp || $[4] !== theme) {
+  const secondarySectionCache = $[1];
+  if (secondarySectionCache === Symbol.for("react.memo_cache_sentinel") || secondarySectionCache.context !== context || secondarySectionCache.loadSandboxStatus !== loadSandboxStatus || secondarySectionCache.mainLoopModel !== mainLoopModel || secondarySectionCache.mcp !== mcp || secondarySectionCache.theme !== theme) {
     t2 = buildSecondarySection({
       mainLoopModel,
       mcp,
       theme,
-      context
+      context,
+      loadSandboxStatus
     });
-    $[1] = context;
-    $[2] = mainLoopModel;
-    $[3] = mcp;
-    $[4] = theme;
-    $[5] = t2;
+    $[1] = {
+      context,
+      loadSandboxStatus,
+      mainLoopModel,
+      mcp,
+      theme,
+      value: t2
+    };
   } else {
-    t2 = $[5];
+    t2 = secondarySectionCache.value;
   }
   let t3;
   const sectionsCache = $[6];

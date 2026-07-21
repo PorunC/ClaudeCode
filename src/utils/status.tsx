@@ -8,7 +8,6 @@ import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
 import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
 import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
-import { SandboxManager } from './sandbox/sandbox-adapter.js';
 import { getEnabledSettingSources, getSettingSourceDisplayNameCapitalized } from './settings/constants.js';
 import { getManagedFileSettingsPresence, getPolicySettingsOrigin, getSettingsForSource } from './settings/settings.js';
 import type { ThemeName } from './theme.js';
@@ -26,16 +25,7 @@ export {
   buildAccountProperties,
   buildAPIProviderProperties
 } from '../bootstrap/authStatusProperties.js';
-export function buildSandboxProperties(): Property[] {
-  if ("external" !== 'ant') {
-    return [];
-  }
-  const isSandboxed = SandboxManager.isSandboxingEnabled();
-  return [{
-    label: 'Bash Sandbox',
-    value: isSandboxed ? 'Enabled' : 'Disabled'
-  }];
-}
+export { buildSandboxProperties } from '../bootstrap/sandboxStatusProperties.js';
 export function buildIDEProperties(mcpClients: MCPServerConnection[], ideInstallationStatus: IdeExtensionInstallationStatus | null = null, theme: ThemeName): Property[] {
   const ideClient = mcpClients?.find(client => client.name === 'ide');
   if (ideInstallationStatus) {

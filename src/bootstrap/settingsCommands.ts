@@ -2,9 +2,11 @@ import { createSettingsCommandCall } from '../presentation/commands/settings.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from './settingsPrimaryStatus.js'
+import { loadSettingsSandboxStatus } from './settingsSandboxStatus.js'
 
 const settingsCommandDependencies = {
   loadPrimaryStatus: loadSettingsPrimaryStatus,
+  loadSandboxStatus: loadSettingsSandboxStatus,
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
 }

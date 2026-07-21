@@ -15,6 +15,7 @@ describe('Settings command presentation', () => {
         apiProvider: { apiProvider: 'firstParty' as const },
       },
     })
+    const loadSandboxStatus = () => null
     const loadSettingsDiagnostics = async () => ['diagnostic']
     const loadOutputStyleCatalog = async (): Promise<OutputStyleCatalog> => ({
       default: null,
@@ -27,6 +28,7 @@ describe('Settings command presentation', () => {
         defaultTab,
         {
           loadPrimaryStatus,
+          loadSandboxStatus,
           loadSettingsDiagnostics,
           loadOutputStyleCatalog,
         },
@@ -43,6 +45,7 @@ describe('Settings command presentation', () => {
         context,
         defaultTab,
         loadPrimaryStatus,
+        loadSandboxStatus,
         loadSettingsDiagnostics,
         loadOutputStyleCatalog,
       })
@@ -62,14 +65,19 @@ describe('Settings command presentation', () => {
     expect(importPaths).not.toContain('../../utils/cwd.js')
   })
 
-  test('does not eagerly call the primary status loader', async () => {
-    let calls = 0
+  test('does not eagerly call the primary or sandbox status loaders', async () => {
+    const calls: string[] = []
     const loadPrimaryStatus = () => {
-      calls += 1
+      calls.push('primary')
       throw new Error('primary status should remain lazy')
+    }
+    const loadSandboxStatus = () => {
+      calls.push('sandbox')
+      throw new Error('sandbox status should remain lazy')
     }
     const call = createSettingsCommandCall('Config', {
       loadPrimaryStatus,
+      loadSandboxStatus,
       loadSettingsDiagnostics: async () => [],
       loadOutputStyleCatalog: async () => ({ default: null }),
     })
@@ -77,6 +85,6 @@ describe('Settings command presentation', () => {
     const element = await call(() => {}, {} as never, '')
 
     expect(isValidElement(element)).toBe(true)
-    expect(calls).toBe(0)
+    expect(calls).toEqual([])
   })
 })

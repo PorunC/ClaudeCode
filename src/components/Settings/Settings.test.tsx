@@ -3,6 +3,7 @@ import { isValidElement } from 'react'
 import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
+import { loadSettingsSandboxStatus } from '../../bootstrap/settingsSandboxStatus.js'
 import { Settings } from './Settings.js'
 import { SettingsPanel } from './SettingsPanel.js'
 
@@ -25,6 +26,7 @@ test('Settings compatibility facade preserves legacy props and composition', () 
     context,
     defaultTab: 'Config',
     loadPrimaryStatus: loadSettingsPrimaryStatus,
+    loadSandboxStatus: loadSettingsSandboxStatus,
     loadSettingsDiagnostics,
     loadOutputStyleCatalog,
   })

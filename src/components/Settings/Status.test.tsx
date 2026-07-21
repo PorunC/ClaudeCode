@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
+import { loadSettingsSandboxStatus } from '../../bootstrap/settingsSandboxStatus.js'
 import { buildDiagnostics, Status } from './Status.js'
 import { StatusPanel } from './StatusPanel.js'
 
@@ -23,6 +24,7 @@ test('Status compatibility facade preserves production loading', async () => {
     context,
     diagnosticsPromise,
     loadPrimaryStatus: loadSettingsPrimaryStatus,
+    loadSandboxStatus: loadSettingsSandboxStatus,
   })
 
   const source = await Bun.file(
@@ -31,12 +33,33 @@ test('Status compatibility facade preserves production loading', async () => {
   expect(source).toContain('loadPrimaryStatus()')
   expect(source).toContain('formatAccountStatusProperties')
   expect(source).toContain('formatAPIProviderStatusProperties')
+  expect(source).toContain(
+    'formatSandboxStatusProperties(loadSandboxStatus())',
+  )
   expect(source).not.toContain('buildAccountProperties')
   expect(source).not.toContain('buildAPIProviderProperties')
+  expect(source).not.toContain('buildSandboxProperties')
+  expect(source).not.toContain('SandboxManager')
   expect(source).not.toContain('/infrastructure/status/')
   expect(source).not.toContain('/bootstrap/state.js')
   expect(source).not.toContain('/bootstrap/settingsPrimaryStatus.js')
+  expect(source).not.toContain('/bootstrap/settingsSandboxStatus.js')
   expect(source).not.toContain('/application/session/sessionMetadataStore.js')
   expect(source).not.toContain('/utils/cwd.js')
+  expect(source).not.toContain('/utils/sandbox/')
   expect(source).not.toContain('sessionStorage.js')
+
+  const secondarySection = source.slice(
+    source.indexOf('function buildSecondarySection'),
+    source.indexOf('function PropertyValue'),
+  )
+  expect(secondarySection.indexOf('buildMcpProperties')).toBeLessThan(
+    secondarySection.indexOf('formatSandboxStatusProperties'),
+  )
+  expect(
+    secondarySection.indexOf('formatSandboxStatusProperties'),
+  ).toBeLessThan(secondarySection.indexOf('buildSettingSourcesProperties'))
+  expect(source).toContain(
+    'secondarySectionCache.loadSandboxStatus !== loadSandboxStatus',
+  )
 })

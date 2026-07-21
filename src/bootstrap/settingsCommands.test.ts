@@ -5,6 +5,7 @@ import { call as usageCall } from '../commands/usage/usage.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from './settingsPrimaryStatus.js'
+import { loadSettingsSandboxStatus } from './settingsSandboxStatus.js'
 import {
   configSettingsCommandCall,
   statusSettingsCommandCall,
@@ -35,6 +36,7 @@ describe('Settings command composition', () => {
     expect(bootstrapSource).toContain("'Usage'")
     expect(bootstrapSource).toContain('settingsCommandDependencies')
     expect(bootstrapSource).toContain('loadSettingsPrimaryStatus')
+    expect(bootstrapSource).toContain('loadSettingsSandboxStatus')
     expect(bootstrapSource).toContain('loadSettingsDiagnostics')
     expect(bootstrapSource).toContain('loadOutputStyleCatalog')
     expect(settingsSource).toContain(
@@ -47,7 +49,11 @@ describe('Settings command composition', () => {
     expect(settingsSource).toContain(
       'loadPrimaryStatus={loadPrimaryStatus}',
     )
+    expect(settingsSource).toContain(
+      'loadSandboxStatus={loadSandboxStatus}',
+    )
     expect(settingsSource).not.toContain('loadPrimaryStatus()')
+    expect(settingsSource).not.toContain('loadSandboxStatus()')
     expect(configSource).toContain(
       "from '../../presentation/settings/OutputStylePicker.js'",
     )
@@ -68,6 +74,7 @@ describe('Settings command composition', () => {
       loadOutputStyleCatalog,
     )
     expect(element.props.loadPrimaryStatus).toBe(loadSettingsPrimaryStatus)
+    expect(element.props.loadSandboxStatus).toBe(loadSettingsSandboxStatus)
     expect(element.props.loadSettingsDiagnostics).toBe(
       loadSettingsDiagnostics,
     )

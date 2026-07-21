@@ -1,9 +1,13 @@
-import React from 'react';
+import type React from 'react';
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { stringWidth } from '../../ink/stringWidth.js';
 import { Text } from '../../ink.js';
 import { truncateToWidthNoEllipsis } from '../../utils/format.js';
-import type { Output } from './TaskStopTool.js';
+
+type TaskStopPresentationOutput = {
+  command?: string;
+};
+
 export function renderToolUseMessage(): React.ReactNode {
   return '';
 }
@@ -20,7 +24,7 @@ function truncateCommand(command: string): string {
   }
   return truncated.trim();
 }
-export function renderToolResultMessage(output: Output, _progressMessagesForMessage: unknown[], {
+export function renderToolResultMessage(output: TaskStopPresentationOutput, _progressMessagesForMessage: unknown[], {
   verbose
 }: {
   verbose: boolean;

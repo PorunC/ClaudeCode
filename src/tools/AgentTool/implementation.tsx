@@ -24,6 +24,7 @@ import {
   waitForAgentMcpReadiness,
   type AgentMcpReadinessSnapshot,
 } from '../../application/agents/agentMcpReadiness.js';
+import { selectAgentForLaunch } from '../../application/agents/selectAgentForLaunch.js';
 import {
   formatAgentMcpRequirementError,
 } from '../../domain/agents/agentMcpRequirements.js';
@@ -76,7 +77,6 @@ import type {
   RemoteLaunchedOutput,
 } from './contract.js';
 import { buildForkedMessages, buildWorktreeNotice, FORK_AGENT, isForkSubagentEnabled, isInForkChild } from './forkSubagent.js';
-import type { AgentDefinition } from './loadAgentsDir.js';
 import { filterAgentsByMcpRequirements, isBuiltInAgent } from './loadAgentsDir.js';
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
@@ -367,13 +367,22 @@ export function createAgentTool(
       };
     }
 
-    // Fork subagent experiment routing:
-    // - subagent_type set: use it (explicit wins)
-    // - subagent_type omitted, gate on: fork path (undefined)
-    // - subagent_type omitted, gate off: default general-purpose
-    const effectiveType = subagent_type ?? (isForkSubagentEnabled() ? undefined : GENERAL_PURPOSE_AGENT.agentType);
-    const isForkPath = effectiveType === undefined;
-    let selectedAgent: AgentDefinition;
+    const agentSelection = selectAgentForLaunch({
+      requestedAgentType: subagent_type,
+      forkSubagentEnabled: isForkSubagentEnabled(),
+      generalPurposeAgentType: GENERAL_PURPOSE_AGENT.agentType,
+      forkAgent: FORK_AGENT,
+      activeAgents: toolUseContext.options.agentDefinitions.activeAgents,
+      allowedAgentTypes:
+        toolUseContext.options.agentDefinitions.allowedAgentTypes,
+      permissionContext: appState.toolPermissionContext,
+      agentToolName: AGENT_TOOL_NAME,
+      dependencies: {
+        filterDeniedAgents,
+        getDenyRuleForAgent,
+      },
+    });
+    const { selectedAgent, isForkPath } = agentSelection;
     if (isForkPath) {
       // Recursive fork guard: fork children keep the Agent tool in their
       // pool for cache-identical tool defs, so reject fork attempts at call
@@ -384,27 +393,6 @@ export function createAgentTool(
       if (toolUseContext.options.querySource === `agent:builtin:${FORK_AGENT.agentType}` || isInForkChild(toolUseContext.messages)) {
         throw new Error('Fork is not available inside a forked worker. Complete your task directly using your tools.');
       }
-      selectedAgent = FORK_AGENT;
-    } else {
-      // Filter agents to exclude those denied via Agent(AgentName) syntax
-      const allAgents = toolUseContext.options.agentDefinitions.activeAgents;
-      const {
-        allowedAgentTypes
-      } = toolUseContext.options.agentDefinitions;
-      const agents = filterDeniedAgents(
-      // When allowedAgentTypes is set (from Agent(x,y) tool spec), restrict to those types
-      allowedAgentTypes ? allAgents.filter(a => allowedAgentTypes.includes(a.agentType)) : allAgents, appState.toolPermissionContext, AGENT_TOOL_NAME);
-      const found = agents.find(agent => agent.agentType === effectiveType);
-      if (!found) {
-        // Check if the agent exists but is denied by permission rules
-        const agentExistsButDenied = allAgents.find(agent => agent.agentType === effectiveType);
-        if (agentExistsButDenied) {
-          const denyRule = getDenyRuleForAgent(appState.toolPermissionContext, AGENT_TOOL_NAME, effectiveType);
-          throw new Error(`Agent type '${effectiveType}' has been denied by permission rule '${AGENT_TOOL_NAME}(${effectiveType})' from ${denyRule?.source ?? 'settings'}.`);
-        }
-        throw new Error(`Agent type '${effectiveType}' not found. Available agents: ${agents.map(a => a.agentType).join(', ')}`);
-      }
-      selectedAgent = found;
     }
 
     // Same lifecycle constraint as the run_in_background guard above, but for

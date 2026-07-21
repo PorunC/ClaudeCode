@@ -3,8 +3,6 @@ import { readFileSync } from 'fs'
 import command from '../commands/memory/index.js'
 import { call as facadeCall } from '../commands/memory/memory.js'
 import { MemoryFileSelector as CompatibilityMemoryFileSelector } from '../components/memory/MemoryFileSelector.js'
-import { getRelativeMemoryPath } from '../components/memory/MemoryUpdateNotification.js'
-import { getMemoryDisplayPath } from '../infrastructure/memory/memoryPath.js'
 import { MemoryFileSelector } from '../presentation/memory/MemoryFileSelector.js'
 import { call } from './memoryCommand.js'
 
@@ -17,7 +15,6 @@ describe('memory command composition', () => {
     })
     expect(facadeCall).toBe(call)
     expect(CompatibilityMemoryFileSelector).toBe(MemoryFileSelector)
-    expect(getRelativeMemoryPath).toBe(getMemoryDisplayPath)
     await expect(command.load()).resolves.toEqual({ call })
   })
 

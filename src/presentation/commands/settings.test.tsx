@@ -6,6 +6,10 @@ import { createSettingsCommandCall } from './settings.js'
 
 describe('Settings command presentation', () => {
   test('constructs each established tab with the injected Settings loaders', async () => {
+    const loadAuthStatus = () => ({
+      account: { accountInfo: undefined, isDemo: false },
+      apiProvider: { apiProvider: 'firstParty' as const },
+    })
     const loadSettingsDiagnostics = async () => ['diagnostic']
     const loadOutputStyleCatalog = async (): Promise<OutputStyleCatalog> => ({
       default: null,
@@ -17,6 +21,7 @@ describe('Settings command presentation', () => {
       const call = createSettingsCommandCall(
         defaultTab,
         {
+          loadAuthStatus,
           loadSettingsDiagnostics,
           loadOutputStyleCatalog,
         },
@@ -32,6 +37,7 @@ describe('Settings command presentation', () => {
         onClose: onDone,
         context,
         defaultTab,
+        loadAuthStatus,
         loadSettingsDiagnostics,
         loadOutputStyleCatalog,
       })

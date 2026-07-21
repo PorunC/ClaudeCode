@@ -3,6 +3,7 @@ import { call as configCall } from '../commands/config/config.js'
 import { call as statusCall } from '../commands/status/status.js'
 import { call as usageCall } from '../commands/usage/usage.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
+import { loadSettingsAuthStatus } from './settingsAuthStatus.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
 import {
   configSettingsCommandCall,
@@ -33,6 +34,7 @@ describe('Settings command composition', () => {
     expect(bootstrapSource).toContain("'Status'")
     expect(bootstrapSource).toContain("'Usage'")
     expect(bootstrapSource).toContain('settingsCommandDependencies')
+    expect(bootstrapSource).toContain('loadSettingsAuthStatus')
     expect(bootstrapSource).toContain('loadSettingsDiagnostics')
     expect(bootstrapSource).toContain('loadOutputStyleCatalog')
     expect(settingsSource).toContain(
@@ -61,6 +63,7 @@ describe('Settings command composition', () => {
     expect(element.props.loadOutputStyleCatalog).toBe(
       loadOutputStyleCatalog,
     )
+    expect(element.props.loadAuthStatus).toBe(loadSettingsAuthStatus)
     expect(element.props.loadSettingsDiagnostics).toBe(
       loadSettingsDiagnostics,
     )

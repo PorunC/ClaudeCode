@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Suspense, useState } from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
+import type { LoadAuthStatus } from '../../application/status/loadAuthStatus.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
 import type { Diagnostic } from '../../utils/status.js'
 import { useKeybinding } from '../../keybindings/useKeybinding.js'
@@ -14,7 +15,7 @@ import {
 } from '../../context/modalContext.js'
 import { Pane } from '../design-system/Pane.js'
 import { Tabs, Tab } from '../design-system/Tabs.js'
-import { Status } from './Status.js'
+import { StatusPanel } from './StatusPanel.js'
 import { Config } from './Config.js'
 import { Usage } from './Usage.js'
 import type {
@@ -33,6 +34,7 @@ export type SettingsProps = {
   defaultTab: SettingsDefaultTab
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
+  loadAuthStatus: LoadAuthStatus
 }
 
 export function SettingsPanel({
@@ -41,6 +43,7 @@ export function SettingsPanel({
   defaultTab,
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
+  loadAuthStatus,
 }: SettingsProps): React.ReactNode {
   const [selectedTab, setSelectedTab] = useState<string>(defaultTab)
   const [tabsHidden, setTabsHidden] = useState(false)
@@ -72,7 +75,11 @@ export function SettingsPanel({
 
   const tabs = [
     <Tab key="status" title="Status">
-      <Status context={context} diagnosticsPromise={diagnosticsPromise} />
+      <StatusPanel
+        context={context}
+        diagnosticsPromise={diagnosticsPromise}
+        loadAuthStatus={loadAuthStatus}
+      />
     </Tab>,
     <Tab key="config" title="Config">
       <Suspense fallback={null}>

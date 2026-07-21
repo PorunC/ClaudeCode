@@ -23,7 +23,7 @@ test('active session title readers depend on Application state', async () => {
     await Promise.all([
       Bun.file(new URL('../components/StatusLine.tsx', import.meta.url)).text(),
       Bun.file(
-        new URL('../components/Settings/Status.tsx', import.meta.url),
+        new URL('../components/Settings/StatusPanel.tsx', import.meta.url),
       ).text(),
       Bun.file(new URL('../screens/REPL.tsx', import.meta.url)).text(),
       Bun.file(new URL('../bridge/initReplBridge.ts', import.meta.url)).text(),

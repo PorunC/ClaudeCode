@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import { loadSettingsIDEStatus } from '../../bootstrap/settingsIdeStatus.js'
+import { loadSettingsModelDisplay } from '../../bootstrap/settingsModelDisplay.js'
 import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import { loadSettingsSandboxStatus } from '../../bootstrap/settingsSandboxStatus.js'
 import { loadSettingsSources } from '../../bootstrap/settingsSources.js'
@@ -26,6 +27,7 @@ test('Status compatibility facade preserves production loading', async () => {
     context,
     diagnosticsPromise,
     loadIDEStatus: loadSettingsIDEStatus,
+    loadModelDisplay: loadSettingsModelDisplay,
     loadPrimaryStatus: loadSettingsPrimaryStatus,
     loadSandboxStatus: loadSettingsSandboxStatus,
     loadSettingsSources,
@@ -46,6 +48,9 @@ test('Status compatibility facade preserves production loading', async () => {
   expect(source).toContain(
     'formatIDEStatusProperties(loadIDEStatus(mcp.clients, context.options.ideInstallationStatus), theme)',
   )
+  expect(source).toContain(
+    'formatModelDisplayLabel(loadModelDisplay(mainLoopModel))',
+  )
   expect(source).toContain('formatMCPStatusProperties(mcp.clients, theme)')
   expect(source).not.toContain('buildAccountProperties')
   expect(source).not.toContain('buildAPIProviderProperties')
@@ -54,6 +59,7 @@ test('Status compatibility facade preserves production loading', async () => {
   expect(source).not.toContain('buildIDEProperties')
   expect(source).not.toContain('buildMcpProperties')
   expect(source).not.toContain('getIdeClientName')
+  expect(source).not.toContain('getModelDisplayLabel')
   expect(source).not.toContain('SandboxManager')
   expect(source).not.toContain('/infrastructure/status/')
   expect(source).not.toContain('/bootstrap/state.js')
@@ -65,6 +71,7 @@ test('Status compatibility facade preserves production loading', async () => {
   expect(source).not.toContain('/utils/cwd.js')
   expect(source).not.toContain('/utils/sandbox/')
   expect(source).not.toContain('/utils/settings/')
+  expect(source).not.toContain('/utils/status.js')
   expect(source).not.toContain('sessionStorage.js')
 
   const secondarySection = source.slice(
@@ -81,6 +88,9 @@ test('Status compatibility facade preserves production loading', async () => {
     secondarySection.indexOf('formatSandboxStatusProperties'),
   ).toBeLessThan(
     secondarySection.indexOf('formatSettingsSourceProperties'),
+  )
+  expect(source).toContain(
+    'secondarySectionCache.loadModelDisplay !== loadModelDisplay',
   )
   expect(source).toContain(
     'secondarySectionCache.loadIDEStatus !== loadIDEStatus',

@@ -3,6 +3,7 @@ import figures from 'figures';
 import * as React from 'react';
 import { Suspense, use } from 'react';
 import type { LoadIDEStatus } from '../../application/status/loadIdeStatus.js';
+import type { LoadModelDisplay } from '../../application/status/loadModelDisplay.js';
 import type { LoadSettingsSources } from '../../application/status/loadSettingsSources.js';
 import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js';
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js';
@@ -14,15 +15,17 @@ import { useAppState } from '../../state/appStateHooks.js';
 import { formatAccountStatusProperties, formatAPIProviderStatusProperties } from '../../presentation/status/authStatusProperties.js';
 import { formatIDEStatusProperties } from '../../presentation/status/ideStatusProperties.js';
 import { formatMCPStatusProperties } from '../../presentation/status/mcpStatusProperties.js';
+import { formatModelDisplayLabel } from '../../presentation/status/modelDisplayLabel.js';
 import { formatSandboxStatusProperties } from '../../presentation/status/sandboxStatusProperties.js';
 import { formatSettingsSourceProperties } from '../../presentation/status/settingsSourceProperties.js';
-import { type Diagnostic, getModelDisplayLabel, type Property } from '../../utils/status.js';
+import type { Diagnostic, Property } from '../../presentation/status/statusTypes.js';
 import type { ThemeName } from '../../utils/theme.js';
 import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js';
 export type StatusPanelProps = {
   context: LocalJSXCommandContext;
   diagnosticsPromise: Promise<Diagnostic[]>;
   loadIDEStatus: LoadIDEStatus;
+  loadModelDisplay: LoadModelDisplay;
   loadPrimaryStatus: LoadSettingsPrimaryStatus;
   loadSandboxStatus: LoadSandboxStatus;
   loadSettingsSources: LoadSettingsSources;
@@ -61,6 +64,7 @@ function buildSecondarySection({
   theme,
   context,
   loadIDEStatus,
+  loadModelDisplay,
   loadSandboxStatus,
   loadSettingsSources
 }: {
@@ -69,10 +73,11 @@ function buildSecondarySection({
   theme: ThemeName;
   context: LocalJSXCommandContext;
   loadIDEStatus: LoadIDEStatus;
+  loadModelDisplay: LoadModelDisplay;
   loadSandboxStatus: LoadSandboxStatus;
   loadSettingsSources: LoadSettingsSources;
 }): Property[] {
-  const modelLabel = getModelDisplayLabel(mainLoopModel);
+  const modelLabel = formatModelDisplayLabel(loadModelDisplay(mainLoopModel));
   return [{
     label: 'Model',
     value: modelLabel
@@ -129,6 +134,7 @@ export function StatusPanel(t0) {
     context,
     diagnosticsPromise,
     loadIDEStatus,
+    loadModelDisplay,
     loadPrimaryStatus,
     loadSandboxStatus,
     loadSettingsSources
@@ -149,19 +155,21 @@ export function StatusPanel(t0) {
   }
   let t2;
   const secondarySectionCache = $[1];
-  if (secondarySectionCache === Symbol.for("react.memo_cache_sentinel") || secondarySectionCache.context !== context || secondarySectionCache.loadIDEStatus !== loadIDEStatus || secondarySectionCache.loadSandboxStatus !== loadSandboxStatus || secondarySectionCache.loadSettingsSources !== loadSettingsSources || secondarySectionCache.mainLoopModel !== mainLoopModel || secondarySectionCache.mcp !== mcp || secondarySectionCache.theme !== theme) {
+  if (secondarySectionCache === Symbol.for("react.memo_cache_sentinel") || secondarySectionCache.context !== context || secondarySectionCache.loadIDEStatus !== loadIDEStatus || secondarySectionCache.loadModelDisplay !== loadModelDisplay || secondarySectionCache.loadSandboxStatus !== loadSandboxStatus || secondarySectionCache.loadSettingsSources !== loadSettingsSources || secondarySectionCache.mainLoopModel !== mainLoopModel || secondarySectionCache.mcp !== mcp || secondarySectionCache.theme !== theme) {
     t2 = buildSecondarySection({
       mainLoopModel,
       mcp,
       theme,
       context,
       loadIDEStatus,
+      loadModelDisplay,
       loadSandboxStatus,
       loadSettingsSources
     });
     $[1] = {
       context,
       loadIDEStatus,
+      loadModelDisplay,
       loadSandboxStatus,
       loadSettingsSources,
       mainLoopModel,

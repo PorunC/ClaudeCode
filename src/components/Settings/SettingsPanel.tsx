@@ -4,11 +4,12 @@ import { Suspense, useState } from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
 import type { LoadIDEStatus } from '../../application/status/loadIdeStatus.js'
+import type { LoadModelDisplay } from '../../application/status/loadModelDisplay.js'
 import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import type { LoadSettingsSources } from '../../application/status/loadSettingsSources.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
-import type { Diagnostic } from '../../utils/status.js'
+import type { Diagnostic } from '../../presentation/status/statusTypes.js'
 import { useKeybinding } from '../../keybindings/useKeybinding.js'
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js'
 import { useTerminalSize } from '../../hooks/useTerminalSize.js'
@@ -38,6 +39,7 @@ export type SettingsProps = {
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
   loadIDEStatus: LoadIDEStatus
+  loadModelDisplay: LoadModelDisplay
   loadPrimaryStatus: LoadSettingsPrimaryStatus
   loadSandboxStatus: LoadSandboxStatus
   loadSettingsSources: LoadSettingsSources
@@ -50,6 +52,7 @@ export function SettingsPanel({
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
   loadIDEStatus,
+  loadModelDisplay,
   loadPrimaryStatus,
   loadSandboxStatus,
   loadSettingsSources,
@@ -88,6 +91,7 @@ export function SettingsPanel({
         context={context}
         diagnosticsPromise={diagnosticsPromise}
         loadIDEStatus={loadIDEStatus}
+        loadModelDisplay={loadModelDisplay}
         loadPrimaryStatus={loadPrimaryStatus}
         loadSandboxStatus={loadSandboxStatus}
         loadSettingsSources={loadSettingsSources}

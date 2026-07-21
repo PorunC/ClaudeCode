@@ -11,6 +11,10 @@ describe('Settings command presentation', () => {
       ideClientName: null,
       ideInstallationStatus: null,
     })
+    const loadModelDisplay = () => ({
+      baseLabel: 'Default (claude-sonnet)',
+      claudeAiDefaultDescription: null,
+    })
     const loadPrimaryStatus = () => ({
       sessionId: 'session-123',
       sessionTitle: undefined,
@@ -38,6 +42,7 @@ describe('Settings command presentation', () => {
         defaultTab,
         {
           loadIDEStatus,
+          loadModelDisplay,
           loadPrimaryStatus,
           loadSandboxStatus,
           loadSettingsSources,
@@ -57,6 +62,7 @@ describe('Settings command presentation', () => {
         context,
         defaultTab,
         loadIDEStatus,
+        loadModelDisplay,
         loadPrimaryStatus,
         loadSandboxStatus,
         loadSettingsSources,
@@ -85,6 +91,10 @@ describe('Settings command presentation', () => {
       calls.push('ide')
       throw new Error('IDE status should remain lazy')
     }
+    const loadModelDisplay = () => {
+      calls.push('model')
+      throw new Error('model display should remain lazy')
+    }
     const loadPrimaryStatus = () => {
       calls.push('primary')
       throw new Error('primary status should remain lazy')
@@ -99,6 +109,7 @@ describe('Settings command presentation', () => {
     }
     const call = createSettingsCommandCall('Config', {
       loadIDEStatus,
+      loadModelDisplay,
       loadPrimaryStatus,
       loadSandboxStatus,
       loadSettingsSources,

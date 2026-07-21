@@ -39,3 +39,13 @@ test('ultraplan refinement infrastructure maps launch, queue, and errors', async
     failure,
   ])
 })
+
+test('does not import the legacy Ultraplan command or own runtime composition', async () => {
+  const source = await Bun.file(
+    new URL('./ultraplanRefinement.ts', import.meta.url),
+  ).text()
+
+  expect(source).not.toContain("commands/ultraplan")
+  expect(source).not.toContain('enqueuePendingNotification')
+  expect(source).not.toContain('const defaultDependencies')
+})

@@ -3,15 +3,18 @@ import {
   type RefinePlanWithUltraplanDependencies,
   type RefinePlanWithUltraplanInput,
 } from '../application/plans/refinePlanWithUltraplan.js'
+import { launchUltraplan } from '../commands/ultraplan.js'
 import {
   type UltraplanRefinementInfrastructure,
   type UltraplanRefinementLaunchInput,
-  ultraplanRefinementInfrastructure,
+  createUltraplanRefinementInfrastructure,
 } from '../infrastructure/plans/ultraplanRefinement.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../services/analytics/index.js'
+import { logError } from '../utils/log.js'
+import { enqueuePendingNotification } from '../utils/messageQueueManager.js'
 import { isPlanModeInterviewPhaseEnabled } from '../utils/planModeV2.js'
 
 export type UltraplanRefinementInput = RefinePlanWithUltraplanInput &
@@ -21,6 +24,14 @@ export type UltraplanRefinementComposition = {
   recordPlanExit: RefinePlanWithUltraplanDependencies['recordPlanExit']
   infrastructure: UltraplanRefinementInfrastructure
 }
+
+const ultraplanRefinementInfrastructure =
+  createUltraplanRefinementInfrastructure({
+    launch: launchUltraplan,
+    enqueue: enqueuePendingNotification,
+    reportError: logError,
+    createAbortController: () => new AbortController(),
+  })
 
 export function createUltraplanRefinement(
   composition: UltraplanRefinementComposition,

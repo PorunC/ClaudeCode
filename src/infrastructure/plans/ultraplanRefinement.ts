@@ -1,7 +1,5 @@
-import { launchUltraplan } from '../../commands/ultraplan.js'
+import type { UltraplanLauncher } from '../../application/ports/ultraplanLauncher.js'
 import type { AppState } from '../../state/AppStateStore.js'
-import { logError } from '../../utils/log.js'
-import { enqueuePendingNotification } from '../../utils/messageQueueManager.js'
 
 export type UltraplanRefinementLaunchInput = {
   plan: string
@@ -10,9 +8,9 @@ export type UltraplanRefinementLaunchInput = {
 }
 
 export type UltraplanRefinementInfrastructureDependencies = {
-  launch: typeof launchUltraplan
-  enqueue: typeof enqueuePendingNotification
-  reportError: typeof logError
+  launch: UltraplanLauncher
+  enqueue(message: { value: string; mode: 'task-notification' }): void
+  reportError(error: unknown): void
   createAbortController(): AbortController
 }
 
@@ -22,17 +20,9 @@ export type UltraplanRefinementInfrastructure = {
   report(error: unknown): void
 }
 
-const defaultDependencies: UltraplanRefinementInfrastructureDependencies = {
-  launch: launchUltraplan,
-  enqueue: enqueuePendingNotification,
-  reportError: logError,
-  createAbortController: () => new AbortController(),
-}
-
-/** Adapt the legacy Ultraplan command and notification queue to plan ports. */
+/** Adapt injected Ultraplan and notification ports to the plan flow. */
 export function createUltraplanRefinementInfrastructure(
-  dependencies: UltraplanRefinementInfrastructureDependencies =
-    defaultDependencies,
+  dependencies: UltraplanRefinementInfrastructureDependencies,
 ): UltraplanRefinementInfrastructure {
   return {
     launch: input =>
@@ -51,6 +41,3 @@ export function createUltraplanRefinementInfrastructure(
     report: dependencies.reportError,
   }
 }
-
-export const ultraplanRefinementInfrastructure =
-  createUltraplanRefinementInfrastructure()

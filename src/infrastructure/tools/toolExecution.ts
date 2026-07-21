@@ -18,6 +18,7 @@ import {
 } from '../../application/telemetry/toolDecisionSource.js'
 import { buildSchemaNotSentHint as buildSchemaNotSentHintPolicy } from '../../application/tools/schemaNotSentHint.js'
 import { resolveToolCallInput } from '../../application/tools/resolveToolCallInput.js'
+import { extractHookTimingInfo } from '../../application/hooks/hookTiming.js'
 import {
   getMcpServerBaseUrlFromToolName,
   getMcpServerType,
@@ -625,19 +626,8 @@ async function checkPermissionsAndCallTool(
           onToolProgress(result.message.message)
         } else {
           resultingMessages.push(result.message)
-          const att = result.message.message.attachment
-          if (
-            att &&
-            'command' in att &&
-            att.command !== undefined &&
-            'durationMs' in att &&
-            att.durationMs !== undefined
-          ) {
-            preToolHookInfos.push({
-              command: att.command,
-              durationMs: att.durationMs,
-            })
-          }
+          const timingInfo = extractHookTimingInfo(result.message.message)
+          if (timingInfo) preToolHookInfos.push(timingInfo)
         }
         break
       case 'hookPermissionResult':
@@ -1213,36 +1203,12 @@ async function checkPermissionsAndCallTool(
         }
       } else if (isMcpTool(tool)) {
         hookResults.push(hookResult)
-        if (hookResult.message.type === 'attachment') {
-          const att = hookResult.message.attachment
-          if (
-            'command' in att &&
-            att.command !== undefined &&
-            'durationMs' in att &&
-            att.durationMs !== undefined
-          ) {
-            postToolHookInfos.push({
-              command: att.command,
-              durationMs: att.durationMs,
-            })
-          }
-        }
+        const timingInfo = extractHookTimingInfo(hookResult.message)
+        if (timingInfo) postToolHookInfos.push(timingInfo)
       } else {
         resultingMessages.push(hookResult)
-        if (hookResult.message.type === 'attachment') {
-          const att = hookResult.message.attachment
-          if (
-            'command' in att &&
-            att.command !== undefined &&
-            'durationMs' in att &&
-            att.durationMs !== undefined
-          ) {
-            postToolHookInfos.push({
-              command: att.command,
-              durationMs: att.durationMs,
-            })
-          }
-        }
+        const timingInfo = extractHookTimingInfo(hookResult.message)
+        if (timingInfo) postToolHookInfos.push(timingInfo)
       }
     }
     const postToolHookDurationMs = Date.now() - postToolHookStart

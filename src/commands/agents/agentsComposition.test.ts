@@ -33,19 +33,19 @@ describe('agents command composition', () => {
     )
   })
 
-  test('keeps loading lazy while main supplies the production resolver', () => {
+  test('keeps loading lazy while Bootstrap supplies the production resolver', () => {
     const indexSource = Bun.file(
       new URL('./index.ts', import.meta.url),
     ).text()
     const implementationSource = Bun.file(
       new URL('./agents.tsx', import.meta.url),
     ).text()
-    const mainSource = Bun.file(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = Bun.file(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
     ).text()
 
-    return Promise.all([indexSource, implementationSource, mainSource]).then(
-      ([index, implementation, main]) => {
+    return Promise.all([indexSource, implementationSource, bootstrapSource]).then(
+      ([index, implementation, bootstrap]) => {
         const indexImports = new Bun.Transpiler({ loader: 'ts' }).scanImports(
           index,
         )
@@ -74,11 +74,11 @@ describe('agents command composition', () => {
               imported.path === '../../tools.js',
           ),
         ).toBe(true)
-        expect(main).toContain('configureAgentsCommandLoader(async () => {')
-        expect(main).toContain(
-          "await import('./commands/agents/agents.js')",
+        expect(bootstrap).toContain('configureAgentsCommandLoader(async () => {')
+        expect(bootstrap).toContain(
+          "await import('../commands/agents/agents.js')",
         )
-        expect(main).toContain('createAgentsCommandCall(getTools)')
+        expect(bootstrap).toContain('createAgentsCommandCall(getTools)')
       },
     )
   })

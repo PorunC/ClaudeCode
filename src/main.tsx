@@ -24,7 +24,6 @@ import chalk from 'chalk';
 import { readFileSync } from 'fs';
 import pickBy from 'lodash-es/pickBy.js';
 import uniqBy from 'lodash-es/uniqBy.js';
-import React from 'react';
 import { getOauthConfig } from './constants/oauth.js';
 import { getRemoteSessionUrl } from './constants/product.js';
 import { getSystemContext, getUserContext } from './bootstrap/conversationContext.js';
@@ -145,19 +144,7 @@ import { validateUuid } from './utils/uuid.js';
 import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js';
 import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js';
 import { configureAgentTeamTools } from 'src/bootstrap/agentTeamTools.js';
-import { configureAgentsCommandLoader } from 'src/commands/agents/index.js';
-import { configureTasksCommandLoader } from 'src/commands/tasks/index.js';
-import { configureClearCommandLoader } from 'src/commands/clear/index.js';
-import { configurePermissionsCommandLoader } from 'src/commands/permissions/index.js';
-import { configureMcpCommandLoader } from 'src/commands/mcp/index.js';
-import { configurePluginCommandLoader } from 'src/commands/plugin/index.js';
-import { configureDoctorCommandLoader } from 'src/commands/doctor/index.js';
-import { configureHelpCommandLoader } from 'src/commands/help/index.js';
-import { configureReloadPluginsCommandLoader } from 'src/commands/reload-plugins/index.js';
-import { configureResumeCommandLoader } from 'src/commands/resume/index.js';
-import { configureExtraUsageCommandLoader } from 'src/commands/extra-usage/index.js';
-import { configureExportCommandLoader } from 'src/commands/export/index.js';
-import { configureExitCommandLoader } from 'src/commands/exit/index.js';
+import { configureCommandLoaders } from './bootstrap/commandLoaders.js';
 import { configureInstructionsLoadedHookRuntime } from 'src/utils/claudemd.js';
 import { logPermissionContextForAnts } from 'src/bootstrap/internalLogging.js';
 import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
@@ -490,37 +477,9 @@ export async function main() {
   profileCheckpoint('main_function_start');
   configureAgentTeamTools();
   configureTeleportMessageDeserializer(deserializeMessages);
+  configureCommandLoaders(getTools);
   configureSessionEndHookRuntime(() => import('./bootstrap/sessionEndHooks.js'));
   configureInstructionsLoadedHookRuntime(() => import('./bootstrap/instructionsLoadedHooks.js'));
-  configureAgentsCommandLoader(async () => {
-    const { createAgentsCommandCall } = await import('./commands/agents/agents.js');
-    return { call: createAgentsCommandCall(getTools) };
-  });
-  configureTasksCommandLoader(() => import('./commands/tasks/tasks.js'));
-  configureClearCommandLoader(() => import('./commands/clear/clear.js'));
-  configurePermissionsCommandLoader(() => import('./commands/permissions/permissions.js'));
-  configureMcpCommandLoader(() => import('./commands/mcp/mcp.js'));
-  configurePluginCommandLoader(() => import('./commands/plugin/plugin.js'));
-  configureDoctorCommandLoader(() => import('./commands/doctor/doctor.js'));
-  configureHelpCommandLoader(() => import('./commands/help/help.js'));
-  configureReloadPluginsCommandLoader(() => import('./commands/reload-plugins/reload-plugins.js'));
-  configureResumeCommandLoader(() => import('./commands/resume/resume.js'));
-  configureExportCommandLoader(() => import('./commands/export/export.js'));
-  configureExitCommandLoader(() => import('./bootstrap/sessionExit.js'));
-  configureExtraUsageCommandLoader(async () => {
-    const [command, core, login] = await Promise.all([
-      import('./commands/extra-usage/extra-usage.js'),
-      import('./commands/extra-usage/extra-usage-core.js'),
-      import('./commands/login/login.js'),
-    ]);
-    return {
-      call: command.createExtraUsageCommandCall({
-        runExtraUsage: core.runExtraUsage,
-        renderLogin: props => React.createElement(login.Login, props),
-      }),
-    };
-  });
-
   // Preserve the restored debug alias without registering an invalid
   // multi-character short flag in Commander.
   if (process.argv.includes('-d2e')) {

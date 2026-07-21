@@ -9,7 +9,7 @@ describe('extra usage command composition', () => {
     )
   })
 
-  test('lets main compose the use case and login presentation', () => {
+  test('lets Bootstrap compose the use case and login presentation', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -44,15 +44,15 @@ describe('extra usage command composition', () => {
       "throw new Error('Extra usage command runtime was not configured')",
     )
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain('configureExtraUsageCommandLoader(async () =>')
-    expect(mainSource).toContain(
+    expect(bootstrapSource).toContain('configureExtraUsageCommandLoader(async () =>')
+    expect(bootstrapSource).toContain(
       'call: command.createExtraUsageCommandCall({',
     )
-    expect(mainSource).toContain(
+    expect(bootstrapSource).toContain(
       'renderLogin: props => React.createElement(login.Login, props)',
     )
   })

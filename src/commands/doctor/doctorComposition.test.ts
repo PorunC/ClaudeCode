@@ -30,7 +30,7 @@ describe('doctor command composition', () => {
     }
   })
 
-  test('lets main own the production implementation edge', () => {
+  test('lets Bootstrap own the production implementation edge', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -47,12 +47,12 @@ describe('doctor command composition', () => {
       ),
     ).toBe(false)
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain(
-      "configureDoctorCommandLoader(() => import('./commands/doctor/doctor.js'))",
+    expect(bootstrapSource).toContain(
+      "configureDoctorCommandLoader(() => import('../commands/doctor/doctor.js'))",
     )
   })
 })

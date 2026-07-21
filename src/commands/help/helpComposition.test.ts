@@ -28,7 +28,7 @@ describe('help command composition', () => {
     })
   })
 
-  test('lets main own the production implementation edge', () => {
+  test('lets Bootstrap own the production implementation edge', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -44,12 +44,12 @@ describe('help command composition', () => {
       ),
     ).toBe(false)
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain(
-      "configureHelpCommandLoader(() => import('./commands/help/help.js'))",
+    expect(bootstrapSource).toContain(
+      "configureHelpCommandLoader(() => import('../commands/help/help.js'))",
     )
   })
 })

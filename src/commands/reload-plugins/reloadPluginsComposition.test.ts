@@ -9,7 +9,7 @@ describe('reload plugins command composition', () => {
     )
   })
 
-  test('lets main own the lazy compatibility entrypoint', () => {
+  test('lets Bootstrap own the lazy compatibility entrypoint', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -26,12 +26,12 @@ describe('reload plugins command composition', () => {
       ),
     ).toBe(false)
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain(
-      "configureReloadPluginsCommandLoader(() => import('./commands/reload-plugins/reload-plugins.js'))",
+    expect(bootstrapSource).toContain(
+      "configureReloadPluginsCommandLoader(() => import('../commands/reload-plugins/reload-plugins.js'))",
     )
   })
 })

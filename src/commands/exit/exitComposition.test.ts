@@ -15,7 +15,7 @@ describe('exit command composition', () => {
     )
   })
 
-  test('lets main own the lazy Bootstrap implementation edge', () => {
+  test('lets Bootstrap own the lazy implementation edge', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -32,12 +32,12 @@ describe('exit command composition', () => {
       ),
     ).toBe(false)
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain(
-      "configureExitCommandLoader(() => import('./bootstrap/sessionExit.js'))",
+    expect(bootstrapSource).toContain(
+      "configureExitCommandLoader(() => import('./sessionExit.js'))",
     )
   })
 

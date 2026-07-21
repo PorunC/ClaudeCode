@@ -9,7 +9,7 @@ describe('permissions command composition', () => {
     )
   })
 
-  test('lets main own the production implementation edge', () => {
+  test('lets Bootstrap own the production implementation edge', () => {
     const indexSource = readFileSync(
       new URL('./index.ts', import.meta.url),
       'utf8',
@@ -26,12 +26,12 @@ describe('permissions command composition', () => {
       ),
     ).toBe(false)
 
-    const mainSource = readFileSync(
-      new URL('../../main.tsx', import.meta.url),
+    const bootstrapSource = readFileSync(
+      new URL('../../bootstrap/commandLoaders.ts', import.meta.url),
       'utf8',
     )
-    expect(mainSource).toContain(
-      "configurePermissionsCommandLoader(() => import('./commands/permissions/permissions.js'))",
+    expect(bootstrapSource).toContain(
+      "configurePermissionsCommandLoader(() => import('../commands/permissions/permissions.js'))",
     )
   })
 })

@@ -1,12 +1,22 @@
-import React from 'react';
+import type React from 'react';
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { Text } from '../../ink.js';
 import { countCharInString } from '../../utils/stringUtils.js';
-import type { Input, Output } from './RemoteTriggerTool.js';
-export function renderToolUseMessage(input: Partial<Input>): React.ReactNode {
+
+type RemoteTriggerToolUseMessageInput = {
+  action?: string;
+  trigger_id?: string;
+};
+
+type RemoteTriggerToolResult = {
+  status: number;
+  json: string;
+};
+
+export function renderToolUseMessage(input: RemoteTriggerToolUseMessageInput): React.ReactNode {
   return `${input.action ?? ''}${input.trigger_id ? ` ${input.trigger_id}` : ''}`;
 }
-export function renderToolResultMessage(output: Output): React.ReactNode {
+export function renderToolResultMessage(output: RemoteTriggerToolResult): React.ReactNode {
   const lines = countCharInString(output.json, '\n') + 1;
   return <MessageResponse>
       <Text>

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
   createMemorySelectorUseCase,
+  deriveMemoryDreamStatus,
+  hasRunningDreamTask,
   type MemorySelectorDependencies,
 } from './memoryFileSelector.js'
 
@@ -44,6 +46,18 @@ function createDependencies(
 }
 
 describe('memory selector application use case', () => {
+  test('exposes dream status rules through the application boundary', () => {
+    expect(
+      hasRunningDreamTask({ dream: { type: 'dream', status: 'running' } }),
+    ).toBe(true)
+    expect(
+      deriveMemoryDreamStatus({
+        isRunning: false,
+        lastConsolidatedAt: 42,
+      }),
+    ).toEqual({ kind: 'last-ran', timestamp: 42 })
+  })
+
   test('opens a folder asynchronously after ensuring it exists', async () => {
     const events: unknown[] = []
     let signalOpened = () => {}

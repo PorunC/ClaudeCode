@@ -1,3 +1,11 @@
+export {
+  deriveMemoryDreamStatus,
+  hasRunningDreamTask,
+  type MemoryDreamStatus,
+  type MemoryDreamStatusInput,
+  type MemoryDreamTask,
+} from '../../domain/memory/memoryDreamStatus.js'
+
 export type MemorySelectorDependencies = Readonly<{
   ensureFolder(path: string): Promise<void>
   openFolder(path: string): Promise<unknown>

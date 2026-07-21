@@ -4,7 +4,11 @@ import { use, useEffect, useState } from 'react';
 import type { MemoryFolderOptionsUseCase } from '../../application/memory/buildMemoryFolderOptions.js';
 import type { MemoryFileOptionsUseCase } from '../../application/memory/buildMemoryFileOptions.js';
 import type { MemoryFileSelectionQuery } from '../../application/memory/memoryFileSelection.js';
-import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js';
+import {
+  deriveMemoryDreamStatus,
+  hasRunningDreamTask,
+  type MemorySelectorUseCase,
+} from '../../application/memory/memoryFileSelector.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
@@ -12,8 +16,8 @@ import {
   formatMemoryFolderOption,
   OPEN_MEMORY_FOLDER_PREFIX,
 } from '../../presentation/memory/formatMemoryFolderOption.js';
+import { formatMemoryDreamStatus } from '../../presentation/memory/formatMemoryDreamStatus.js';
 import { useAppState } from '../../state/appStateHooks.js';
-import { formatRelativeTimeAgo } from '../../utils/format.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
 
@@ -82,7 +86,10 @@ export function MemoryFileSelector(t0: Props) {
   useEffect(t2, t3);
   let t4;
   if ($[9] !== isDreamRunning || $[10] !== lastDreamAt) {
-    t4 = isDreamRunning ? "running" : lastDreamAt === null ? "" : lastDreamAt === 0 ? "never" : `last ran ${formatRelativeTimeAgo(new Date(lastDreamAt))}`;
+    t4 = formatMemoryDreamStatus(deriveMemoryDreamStatus({
+      isRunning: isDreamRunning,
+      lastConsolidatedAt: lastDreamAt
+    }));
     $[9] = isDreamRunning;
     $[10] = lastDreamAt;
     $[11] = t4;
@@ -296,10 +303,7 @@ function _temp7(prev_0) {
   return prev_0 !== null && prev_0 > 0 ? prev_0 - 1 : prev_0;
 }
 function _temp6(s_0) {
-  return Object.values(s_0.tasks).some(_temp5);
-}
-function _temp5(t) {
-  return t.type === "dream" && t.status === "running";
+  return hasRunningDreamTask(s_0.tasks);
 }
 function _temp4(opt) {
   return opt.value === lastSelectedPath;

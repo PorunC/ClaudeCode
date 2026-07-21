@@ -6,6 +6,11 @@ import { createConnection } from 'net'
 import * as os from 'os'
 import { basename, join, sep as pathSeparator, resolve } from 'path'
 import { logEvent } from 'src/services/analytics/index.js'
+import {
+  createInitializeIdeIntegrationUseCase,
+  type DetectedIDEInfo,
+  type IdeExtensionInstallationStatus,
+} from '../application/ide/initializeIdeIntegration.js'
 import { getIsScrollDraining, getOriginalCwd } from '../bootstrap/state.js'
 import {
   getKnownIdeDisplayName,
@@ -13,6 +18,7 @@ import {
   isVSCodeIde,
   type IdeType,
 } from '../domain/ide/identity.js'
+import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type {
@@ -52,6 +58,7 @@ export {
 } from '../services/mcp/ideConnectionNotification.js'
 export { isJetBrainsIde, isVSCodeIde }
 export type { IdeType }
+export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 
 function isProcessRunning(pid: number): boolean {
   try {
@@ -94,16 +101,6 @@ type IdeLockfileInfo = {
   useWebSocket: boolean
   runningInWindows: boolean
   authToken?: string
-}
-
-export type DetectedIDEInfo = {
-  name: string
-  port: number
-  workspaceFolders: string[]
-  url: string
-  isValid: boolean
-  authToken?: string
-  ideRunningInWindows?: boolean
 }
 
 type IdeProcessDetectionConfig = {
@@ -518,13 +515,6 @@ export async function cleanupStaleIdeLockfiles(): Promise<void> {
   } catch (error) {
     logError(error as Error)
   }
-}
-
-export interface IDEExtensionInstallationStatus {
-  installed: boolean
-  error: string | null
-  installedVersion: string | null
-  ideType: IdeType | null
 }
 
 export async function maybeInstallIDEExtension(
@@ -1209,74 +1199,15 @@ export async function closeOpenDiffs(
   }
 }
 
-/**
- * Initializes IDE detection and extension installation, then calls the provided callback
- * with the detected IDE information and installation status.
- * @param ideToInstallExtension The ide to install the extension to (if installing from external terminal)
- * @param onIdeDetected Callback to be called when an IDE is detected (including null)
- * @param onInstallationComplete Callback to be called when extension installation is complete
- */
-export async function initializeIdeIntegration(
-  onIdeDetected: (ide: DetectedIDEInfo | null) => void,
-  ideToInstallExtension: IdeType | null,
-  onShowIdeOnboarding: () => void,
-  onInstallationComplete: (
-    status: IDEExtensionInstallationStatus | null,
-  ) => void,
-): Promise<void> {
-  // Don't await so we don't block startup, but return a promise that resolves with the status
-  void findAvailableIDE().then(onIdeDetected)
-
-  const shouldAutoInstall = getGlobalConfig().autoInstallIdeExtension ?? true
-  if (
-    !isEnvTruthy(process.env.CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL) &&
-    shouldAutoInstall
-  ) {
-    const ideType = ideToInstallExtension ?? getTerminalIdeType()
-    if (ideType) {
-      if (isVSCodeIde(ideType)) {
-        void isIDEExtensionInstalled(ideType).then(async isAlreadyInstalled => {
-          void maybeInstallIDEExtension(ideType)
-            .catch(error => {
-              const ideInstallationStatus: IDEExtensionInstallationStatus = {
-                installed: false,
-                error: error.message || 'Installation failed',
-                installedVersion: null,
-                ideType: ideType,
-              }
-              return ideInstallationStatus
-            })
-            .then(status => {
-              onInstallationComplete(status)
-
-              if (status?.installed) {
-                // If we installed and don't yet have an IDE, search again.
-                void findAvailableIDE().then(onIdeDetected)
-              }
-
-              if (
-                !isAlreadyInstalled &&
-                status?.installed === true &&
-                !hasIdeOnboardingDialogBeenShown()
-              ) {
-                onShowIdeOnboarding()
-              }
-            })
-        })
-      } else if (isJetBrainsIde(ideType)) {
-        // Always check installation to populate the sync cache used by status notices
-        void isIDEExtensionInstalled(ideType).then(async installed => {
-          if (
-            installed &&
-            !hasIdeOnboardingDialogBeenShown()
-          ) {
-            onShowIdeOnboarding()
-          }
-        })
-      }
-    }
-  }
-}
+export const initializeIdeIntegration =
+  createInitializeIdeIntegrationUseCase<DetectedIDEInfo>({
+    findAvailableIde: findAvailableIDE,
+    isAutoInstallEnabled: isIdeAutoInstallEnabled,
+    getTerminalIdeType,
+    isIdeExtensionInstalled: isIDEExtensionInstalled,
+    installIdeExtension: maybeInstallIDEExtension,
+    hasOnboardingBeenShown: hasIdeOnboardingDialogBeenShown,
+  })
 
 /**
  * Detects the host IP to use to connect to the extension.

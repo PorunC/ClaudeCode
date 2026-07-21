@@ -1,10 +1,9 @@
 import { c as _c } from "react/compiler-runtime";
 import { useEffect } from 'react';
+import type { DetectedIDEInfo, IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
+import { initializeIdeIntegration, shouldAutoConnectIde } from '../bootstrap/ideIntegration.js';
+import type { IdeType } from '../domain/ide/identity.js';
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js';
-import { getGlobalConfig } from '../utils/config.js';
-import { isEnvDefinedFalsy, isEnvTruthy } from '../utils/envUtils.js';
-import type { DetectedIDEInfo } from '../utils/ide.js';
-import { type IDEExtensionInstallationStatus, type IdeType, initializeIdeIntegration, isSupportedTerminal } from '../utils/ide.js';
 type UseIDEIntegrationProps = {
   autoConnectIdeFlag?: boolean;
   ideToInstallExtension: IdeType | null;
@@ -29,8 +28,10 @@ export function useIDEIntegration(t0) {
         if (!ide) {
           return;
         }
-        const globalConfig = getGlobalConfig();
-        const autoConnectEnabled = (globalConfig.autoConnectIde || autoConnectIdeFlag || isSupportedTerminal() || process.env.CLAUDE_CODE_SSE_PORT || ideToInstallExtension || isEnvTruthy(process.env.CLAUDE_CODE_AUTO_CONNECT_IDE)) && !isEnvDefinedFalsy(process.env.CLAUDE_CODE_AUTO_CONNECT_IDE);
+        const autoConnectEnabled = shouldAutoConnectIde({
+          autoConnectIdeFlag,
+          ideToInstallExtension
+        });
         if (!autoConnectEnabled) {
           return;
         }

@@ -19,6 +19,11 @@ import {
   type IdeType,
 } from '../domain/ide/identity.js'
 import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
+import {
+  getIdeLockfilesPaths,
+  getSortedIdeLockfiles,
+  readIdeLockfile,
+} from '../infrastructure/ide/lockfileStorage.js'
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type {
@@ -27,7 +32,7 @@ import type {
 } from '../services/mcp/types.js'
 import { getGlobalConfig, saveGlobalConfig } from './config.js'
 import { env } from './env.js'
-import { getClaudeConfigHomeDir, isEnvTruthy } from './envUtils.js'
+import { isEnvTruthy } from './envUtils.js'
 import {
   execFileNoThrow,
   execFileNoThrowWithCwd,
@@ -41,15 +46,12 @@ import { getPlatform } from './platform.js'
 import { lt } from './semver.js'
 
 import { createAbortController } from './abortController.js'
-import { logForDebugging } from './debug.js'
 import { envDynamic } from './envDynamic.js'
-import { errorMessage, isFsInaccessible } from './errors.js'
 import {
   checkWSLDistroMatch,
   WindowsToWSLConverter,
 } from './idePathConversion.js'
 import { sleep } from './sleep.js'
-import { jsonParse } from './slowOperations.js'
 
 // Compatibility export for callers that historically imported the MCP
 // notification helper from the IDE utility module.
@@ -59,6 +61,7 @@ export {
 export { isJetBrainsIde, isVSCodeIde }
 export type { IdeType }
 export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
+export { getIdeLockfilesPaths, getSortedIdeLockfiles }
 
 function isProcessRunning(pid: number): boolean {
   try {
@@ -82,25 +85,6 @@ function makeAncestorPidLookup(): () => Promise<Set<number>> {
     }
     return promise
   }
-}
-
-type LockfileJsonContent = {
-  workspaceFolders?: string[]
-  pid?: number
-  ideName?: string
-  transport?: 'ws' | 'sse'
-  runningInWindows?: boolean
-  authToken?: string
-}
-
-type IdeLockfileInfo = {
-  workspaceFolders: string[]
-  port: number
-  pid?: number
-  ideName?: string
-  useWebSocket: boolean
-  runningInWindows: boolean
-  authToken?: string
 }
 
 type IdeProcessDetectionConfig = {
@@ -229,107 +213,6 @@ export function getTerminalIdeType(): IdeType | null {
 }
 
 /**
- * Gets sorted IDE lockfiles from ~/.claude/ide directory
- * @returns Array of full lockfile paths sorted by modification time (newest first)
- */
-export async function getSortedIdeLockfiles(): Promise<string[]> {
-  try {
-    const ideLockFilePaths = await getIdeLockfilesPaths()
-
-    // Collect all lockfiles from all directories
-    const allLockfiles: Array<{ path: string; mtime: Date }>[] =
-      await Promise.all(
-        ideLockFilePaths.map(async ideLockFilePath => {
-          try {
-            const entries = await getFsImplementation().readdir(ideLockFilePath)
-            const lockEntries = entries.filter(file =>
-              file.name.endsWith('.lock'),
-            )
-            // Stat all lockfiles in parallel; skip ones that fail
-            const stats = await Promise.all(
-              lockEntries.map(async file => {
-                const fullPath = join(ideLockFilePath, file.name)
-                try {
-                  const fileStat = await getFsImplementation().stat(fullPath)
-                  return { path: fullPath, mtime: fileStat.mtime }
-                } catch {
-                  return null
-                }
-              }),
-            )
-            return stats.filter(s => s !== null)
-          } catch (error) {
-            // Candidate paths are pushed without pre-checking existence, so
-            // missing/inaccessible dirs are expected here — skip silently.
-            if (!isFsInaccessible(error)) {
-              logError(error)
-            }
-            return []
-          }
-        }),
-      )
-
-    // Flatten and sort all lockfiles by last modified date (newest first)
-    return allLockfiles
-      .flat()
-      .sort((a, b) => b.mtime.getTime() - a.mtime.getTime())
-      .map(file => file.path)
-  } catch (error) {
-    logError(error as Error)
-    return []
-  }
-}
-
-async function readIdeLockfile(path: string): Promise<IdeLockfileInfo | null> {
-  try {
-    const content = await getFsImplementation().readFile(path, {
-      encoding: 'utf-8',
-    })
-
-    let workspaceFolders: string[] = []
-    let pid: number | undefined
-    let ideName: string | undefined
-    let useWebSocket = false
-    let runningInWindows = false
-    let authToken: string | undefined
-
-    try {
-      const parsedContent = jsonParse(content) as LockfileJsonContent
-      if (parsedContent.workspaceFolders) {
-        workspaceFolders = parsedContent.workspaceFolders
-      }
-      pid = parsedContent.pid
-      ideName = parsedContent.ideName
-      useWebSocket = parsedContent.transport === 'ws'
-      runningInWindows = parsedContent.runningInWindows === true
-      authToken = parsedContent.authToken
-    } catch (_) {
-      // Older format- just a list of paths.
-      workspaceFolders = content.split('\n').map(line => line.trim())
-    }
-
-    // Extract the port from the filename (e.g., 12345.lock -> 12345)
-    const filename = path.split(pathSeparator).pop()
-    if (!filename) return null
-
-    const port = filename.replace('.lock', '')
-
-    return {
-      workspaceFolders,
-      port: parseInt(port),
-      pid,
-      ideName,
-      useWebSocket,
-      runningInWindows,
-      authToken,
-    }
-  } catch (error) {
-    logError(error as Error)
-    return null
-  }
-}
-
-/**
  * Checks if the IDE connection is responding by testing if the port is open
  * @param host Host to connect to
  * @param port Port to connect to
@@ -367,88 +250,6 @@ async function checkIdeConnection(
     // Invalid URL or other errors
     return false
   }
-}
-
-/**
- * Resolve the Windows USERPROFILE path. WSL often doesn't pass USERPROFILE
- * through, so fall back to shelling out to powershell.exe. That spawn is
- * ~500ms–2s cold; the value is static per session.
- */
-const getWindowsUserProfile = memoize(async (): Promise<string | undefined> => {
-  if (process.env.USERPROFILE) return process.env.USERPROFILE
-  const { stdout, code } = await execFileNoThrow('powershell.exe', [
-    '-NoProfile',
-    '-NonInteractive',
-    '-Command',
-    '$env:USERPROFILE',
-  ])
-  if (code === 0 && stdout.trim()) return stdout.trim()
-  logForDebugging(
-    'Unable to get Windows USERPROFILE via PowerShell - IDE detection may be incomplete',
-  )
-  return undefined
-})
-
-/**
- * Gets the potential IDE lockfiles directories path based on platform.
- * Paths are not pre-checked for existence — the consumer readdirs each
- * and handles ENOENT. Pre-checking with stat() would double syscalls,
- * and on WSL (where /mnt/c access is 2-10x slower) the per-user-dir
- * stat loop compounded startup latency.
- */
-export async function getIdeLockfilesPaths(): Promise<string[]> {
-  const paths: string[] = [join(getClaudeConfigHomeDir(), 'ide')]
-
-  if (getPlatform() !== 'wsl') {
-    return paths
-  }
-
-  // For Windows, use heuristics to find the potential paths.
-  // See https://learn.microsoft.com/en-us/windows/wsl/filesystems
-
-  const windowsHome = await getWindowsUserProfile()
-
-  if (windowsHome) {
-    const converter = new WindowsToWSLConverter(process.env.WSL_DISTRO_NAME)
-    const wslPath = converter.toLocalPath(windowsHome)
-    paths.push(resolve(wslPath, '.claude', 'ide'))
-  }
-
-  // Construct the path based on the standard Windows WSL locations
-  // This can fail if the current user does not have "List folder contents" permission on C:\Users
-  try {
-    const usersDir = '/mnt/c/Users'
-    const userDirs = await getFsImplementation().readdir(usersDir)
-
-    for (const user of userDirs) {
-      // Skip files (e.g. desktop.ini) — readdir on a file path throws ENOTDIR.
-      // isFsInaccessible covers ENOTDIR, but pre-filtering here avoids the
-      // cost of attempting to readdir non-directories. Symlinks are kept since
-      // Windows creates junction points for user profiles.
-      if (!user.isDirectory() && !user.isSymbolicLink()) {
-        continue
-      }
-      if (
-        user.name === 'Public' ||
-        user.name === 'Default' ||
-        user.name === 'Default User' ||
-        user.name === 'All Users'
-      ) {
-        continue // Skip system directories
-      }
-      paths.push(join(usersDir, user.name, '.claude', 'ide'))
-    }
-  } catch (error: unknown) {
-    if (isFsInaccessible(error)) {
-      // Expected on WSL when C: drive is not mounted or user lacks permissions
-      logForDebugging(
-        `WSL IDE lockfile path detection failed (${error.code}): ${errorMessage(error)}`,
-      )
-    } else {
-      logError(error)
-    }
-  }
-  return paths
 }
 
 /**
@@ -611,7 +412,9 @@ export async function detectIDEs(
     // findAvailableIDE() polls this every 1s for up to 30s; serial I/O here was
     // showing up as ~500ms self-time in CPU profiles.
     const lockfiles = await getSortedIdeLockfiles()
-    const lockfileInfos = await Promise.all(lockfiles.map(readIdeLockfile))
+    const lockfileInfos = await Promise.all(
+      lockfiles.map(lockfilePath => readIdeLockfile(lockfilePath)),
+    )
 
     // Ancestor PID walk shells out (ps in a loop, up to 10x). Make it lazy and
     // single-shot per detectIDEs() call; with the workspace-check-first ordering

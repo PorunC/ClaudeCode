@@ -1279,6 +1279,22 @@ function layerFor(path: string): string | null {
   return first && LAYER_NAMES.has(first) ? first : null
 }
 
+export function getLayerDependencyViolation(
+  importer: string,
+  target: string,
+): string | null {
+  const importerLayer = layerFor(importer)
+  const targetLayer = layerFor(target)
+  if (
+    !importerLayer ||
+    !targetLayer ||
+    ALLOWED_LAYER_IMPORTS[importerLayer]!.has(targetLayer)
+  ) {
+    return null
+  }
+  return `${importer} -> ${target} (${importerLayer} -> ${targetLayer})`
+}
+
 export function getLayerPurityViolations(
   importer: string,
   source: string,
@@ -1346,6 +1362,36 @@ function findNamedImports(
   }
 
   return imports
+}
+
+export function findTypeOnlyImportSpecifiers(source: string): string[] {
+  const specifiers = new Set<string>()
+  const declarationPattern =
+    /(?:^|\n)\s*(?:import|export)\s+type\s+(?:\{[\s\S]*?\}|\*\s*(?:as\s+[\w$]+)?|[\w$]+)\s+from\s+(['"])([^'"]+)\1/g
+
+  for (const match of source.matchAll(declarationPattern)) {
+    specifiers.add(match[2]!)
+  }
+  return [...specifiers].sort()
+}
+
+export function getDeclaredLayerDependencyViolations(
+  importer: string,
+  source: string,
+  sourceFiles: ReadonlySet<string>,
+): string[] {
+  const specifiers = new Set([
+    ...findNamedImports(source).map(imported => imported.specifier),
+    ...findTypeOnlyImportSpecifiers(source),
+  ])
+  const violations: string[] = []
+  for (const specifier of specifiers) {
+    const target = resolveLocalImport(importer, specifier, sourceFiles)
+    if (!target) continue
+    const violation = getLayerDependencyViolation(importer, target)
+    if (violation) violations.push(violation)
+  }
+  return [...new Set(violations)].sort()
 }
 
 function stronglyConnectedComponents(
@@ -1425,6 +1471,9 @@ async function buildGraph(): Promise<{
 
   for (const importer of sourceFiles) {
     const source = await Bun.file(join(ROOT, importer)).text()
+    layerViolations.push(
+      ...getDeclaredLayerDependencyViolations(importer, source, sourceSet),
+    )
     const namedCompatibilityTargets = new Set<string>()
     for (const imported of findNamedImports(source)) {
       const target = resolveLocalImport(importer, imported.specifier, sourceSet)
@@ -1501,17 +1550,8 @@ async function buildGraph(): Promise<{
         staticGraph.get(importer)!.add(target)
       }
 
-      const importerLayer = layerFor(importer)
-      const targetLayer = layerFor(target)
-      if (
-        importerLayer &&
-        targetLayer &&
-        !ALLOWED_LAYER_IMPORTS[importerLayer]!.has(targetLayer)
-      ) {
-        layerViolations.push(
-          `${importer} -> ${target} (${importerLayer} -> ${targetLayer})`,
-        )
-      }
+      const violation = getLayerDependencyViolation(importer, target)
+      if (violation) layerViolations.push(violation)
     }
   }
 
@@ -1540,7 +1580,7 @@ async function buildGraph(): Promise<{
       nonSourceLocalImports,
       unresolvedLocalImports,
     },
-    layerViolations,
+    layerViolations: [...new Set(layerViolations)].sort(),
     layerPurityViolations,
     compatibilityFacadeImports,
     unresolvedLocalImports: [...unresolvedLocalImportEdges].sort(),

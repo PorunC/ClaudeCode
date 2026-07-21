@@ -1,12 +1,75 @@
 import { describe, expect, test } from 'bun:test'
 import {
   classifyLocalImport,
+  findTypeOnlyImportSpecifiers,
   getCycleMetricRegressions,
+  getDeclaredLayerDependencyViolations,
+  getLayerDependencyViolation,
   getLayerPurityViolations,
   getUnexpectedUnresolvedImports,
   isIdeFacadeImportAllowed,
   isMcpConfigFacadeImportAllowed,
 } from './check-architecture.js'
+
+describe('layer dependency policy', () => {
+  test('extracts named, default, namespace, and re-exported type dependencies', () => {
+    expect(
+      findTypeOnlyImportSpecifiers(`
+        import type { ApplicationPort } from '../application/port.js'
+        import type DomainModel from '../domain/model.js'
+        import type * as SharedTypes from '../shared/types.js'
+        export type { PresentationModel } from '../presentation/model.js'
+      `),
+    ).toEqual([
+      '../application/port.js',
+      '../domain/model.js',
+      '../presentation/model.js',
+      '../shared/types.js',
+    ])
+  })
+
+  test('rejects reverse dependencies and allows inward dependencies', () => {
+    expect(
+      getLayerDependencyViolation(
+        'src/application/useCase.ts',
+        'src/presentation/view.tsx',
+      ),
+    ).toBe(
+      'src/application/useCase.ts -> src/presentation/view.tsx (application -> presentation)',
+    )
+    expect(
+      getLayerDependencyViolation(
+        'src/infrastructure/adapter.ts',
+        'src/presentation/view.tsx',
+      ),
+    ).toBe(
+      'src/infrastructure/adapter.ts -> src/presentation/view.tsx (infrastructure -> presentation)',
+    )
+    expect(
+      getLayerDependencyViolation(
+        'src/presentation/view.tsx',
+        'src/application/useCase.ts',
+      ),
+    ).toBeNull()
+  })
+
+  test('connects type declaration scanning to layer enforcement', () => {
+    const sourceFiles = new Set([
+      'src/application/useCase.ts',
+      'src/presentation/view.tsx',
+    ])
+
+    expect(
+      getDeclaredLayerDependencyViolations(
+        'src/application/useCase.ts',
+        "import type { ViewModel } from '../presentation/view.js'",
+        sourceFiles,
+      ),
+    ).toEqual([
+      'src/application/useCase.ts -> src/presentation/view.tsx (application -> presentation)',
+    ])
+  })
+})
 
 describe('local import classification', () => {
   const sourceFiles = new Set([

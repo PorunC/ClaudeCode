@@ -269,10 +269,12 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
         setAllowedChannels([...getAllowedChannels(), ...devChannels.map(markDevelopmentChannel)]);
         setHasDevChannels(true);
       } else {
-        const {
+        const [{
           DevChannelsDialog
-        } = await import('./components/DevChannelsDialog.js');
-        await showSetupDialog(root, done => <DevChannelsDialog channels={devChannels} onAccept={() => {
+        }, {
+          devChannelConsent
+        }] = await Promise.all([import('./components/DevChannelsDialog.js'), import('./bootstrap/devChannelConsent.js')]);
+        await showSetupDialog(root, done => <DevChannelsDialog consent={devChannelConsent} channels={devChannels} onAccept={() => {
           // Mark dev entries per-entry so the allowlist bypass doesn't leak
           // to --channels entries when both flags are passed.
           setAllowedChannels([...getAllowedChannels(), ...devChannels.map(markDevelopmentChannel)]);

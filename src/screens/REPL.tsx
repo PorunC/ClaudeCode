@@ -229,7 +229,7 @@ import { SessionBackgroundHint } from '../components/SessionBackgroundHint.js';
 import { startBackgroundSession } from '../tasks/LocalMainSessionTask.js';
 import { useSessionBackgrounding } from '../hooks/useSessionBackgrounding.js';
 import { diagnosticTracker } from '../infrastructure/diagnostics/ideDiagnosticTracker.js';
-import { markIdeOnboardingDialogAsShown } from '../infrastructure/ide/onboardingState.js';
+import { markIdeOnboardingDialogAsShown } from '../bootstrap/ideOnboarding.js';
 import type { ActiveSpeculationState } from '../services/PromptSuggestion/speculation.js';
 import { handlePromptSuggestionSpeculationAccept } from '../services/PromptSuggestion/promptSuggestion.js';
 import { IdeOnboardingDialog } from '../components/IdeOnboardingDialog.js';

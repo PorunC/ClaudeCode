@@ -1,27 +1,23 @@
 import { c as _c } from "react/compiler-runtime";
 import { feature } from 'bun:bundle';
 import chalk from 'chalk';
-import { mkdir } from 'fs/promises';
 import { join } from 'path';
 import * as React from 'react';
 import { use, useEffect, useState } from 'react';
+import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js';
 import { getOriginalCwd } from '../../bootstrap/state.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
 import { getAutoMemPath, isAutoMemoryEnabled } from '../../memdir/paths.js';
-import { logEvent } from '../../services/analytics/index.js';
 import { isAutoDreamEnabled } from '../../services/autoDream/config.js';
-import { readLastConsolidatedAt } from '../../services/autoDream/consolidationLock.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { getAgentMemoryDir } from '../../tools/AgentTool/agentMemory.js';
-import { openPath } from '../../utils/browser.js';
 import { getMemoryFiles, type MemoryFileInfo } from '../../utils/claudemd.js';
 import { getClaudeConfigHomeDir } from '../../utils/envUtils.js';
 import { getDisplayPath } from '../../utils/file.js';
 import { formatRelativeTimeAgo } from '../../utils/format.js';
 import { projectIsInGitRepo } from '../../utils/memory/versions.js';
-import { updateSettingsForSource } from '../../utils/settings/settings.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
 
@@ -38,12 +34,14 @@ interface ExtendedMemoryFileInfo extends MemoryFileInfo {
 let lastSelectedPath: string | undefined;
 const OPEN_FOLDER_PREFIX = '__open_folder__';
 type Props = {
+  memorySelector: MemorySelectorUseCase;
   onSelect: (path: string) => void;
   onCancel: () => void;
 };
-export function MemoryFileSelector(t0) {
-  const $ = _c(58);
+export function MemoryFileSelector(t0: Props) {
+  const $ = _c(62);
   const {
+    memorySelector,
     onSelect,
     onCancel
   } = t0;
@@ -165,14 +163,15 @@ export function MemoryFileSelector(t0) {
   const isDreamRunning = useAppState(_temp6);
   const [lastDreamAt, setLastDreamAt] = useState(null);
   let t2;
-  if ($[4] !== showDreamRow) {
+  if ($[4] !== showDreamRow || $[58] !== memorySelector) {
     t2 = () => {
       if (!showDreamRow) {
         return;
       }
-      readLastConsolidatedAt().then(setLastDreamAt);
+      memorySelector.readLastConsolidatedAt().then(setLastDreamAt);
     };
     $[4] = showDreamRow;
+    $[58] = memorySelector;
     $[5] = t2;
   } else {
     t2 = $[5];
@@ -201,36 +200,26 @@ export function MemoryFileSelector(t0) {
   const toggleFocused = focusedToggle !== null;
   const lastToggleIndex = showDreamRow ? 1 : 0;
   let t5;
-  if ($[12] !== autoMemoryOn) {
+  if ($[12] !== autoMemoryOn || $[59] !== memorySelector) {
     t5 = function handleToggleAutoMemory() {
       const newValue = !autoMemoryOn;
-      updateSettingsForSource("userSettings", {
-        autoMemoryEnabled: newValue
-      });
-      setAutoMemoryOn(newValue);
-      logEvent("tengu_auto_memory_toggled", {
-        enabled: newValue
-      });
+      memorySelector.toggleAutoMemory(newValue, () => setAutoMemoryOn(newValue));
     };
     $[12] = autoMemoryOn;
+    $[59] = memorySelector;
     $[13] = t5;
   } else {
     t5 = $[13];
   }
   const handleToggleAutoMemory = t5;
   let t6;
-  if ($[14] !== autoDreamOn) {
+  if ($[14] !== autoDreamOn || $[60] !== memorySelector) {
     t6 = function handleToggleAutoDream() {
       const newValue_0 = !autoDreamOn;
-      updateSettingsForSource("userSettings", {
-        autoDreamEnabled: newValue_0
-      });
-      setAutoDreamOn(newValue_0);
-      logEvent("tengu_auto_dream_toggled", {
-        enabled: newValue_0
-      });
+      memorySelector.toggleAutoDream(newValue_0, () => setAutoDreamOn(newValue_0));
     };
     $[14] = autoDreamOn;
+    $[60] = memorySelector;
     $[15] = t6;
   } else {
     t6 = $[15];
@@ -361,19 +350,18 @@ export function MemoryFileSelector(t0) {
     t19 = $[43];
   }
   let t20;
-  if ($[44] !== onSelect) {
+  if ($[44] !== onSelect || $[61] !== memorySelector) {
     t20 = value => {
       if (value.startsWith(OPEN_FOLDER_PREFIX)) {
         const folderPath = value.slice(OPEN_FOLDER_PREFIX.length);
-        mkdir(folderPath, {
-          recursive: true
-        }).catch(_temp8).then(() => openPath(folderPath));
+        memorySelector.openFolder(folderPath);
         return;
       }
       lastSelectedPath = value;
       onSelect(value);
     };
     $[44] = onSelect;
+    $[61] = memorySelector;
     $[45] = t20;
   } else {
     t20 = $[45];
@@ -410,7 +398,6 @@ export function MemoryFileSelector(t0) {
   }
   return t23;
 }
-function _temp8() {}
 function _temp7(prev_0) {
   return prev_0 !== null && prev_0 > 0 ? prev_0 - 1 : prev_0;
 }

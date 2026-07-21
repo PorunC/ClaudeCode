@@ -22,6 +22,7 @@ describe('memory command composition', () => {
     const sources = [
       ['domain', '../domain/memory/memoryDisplayPath.ts', 'ts'],
       ['application', '../application/memory/editMemoryFile.ts', 'ts'],
+      ['selector application', '../application/memory/memoryFileSelector.ts', 'ts'],
       ['presentation', '../presentation/commands/memory.tsx', 'tsx'],
     ] as const
     const forbiddenImports = [
@@ -33,6 +34,10 @@ describe('memory command composition', () => {
       '../../utils/envUtils.js',
       '../../utils/log.js',
       '../../utils/promptEditor.js',
+      '../../utils/browser.js',
+      '../../utils/settings/settings.js',
+      '../../services/analytics/index.js',
+      '../../services/autoDream/consolidationLock.js',
       '../../infrastructure/memory/memoryFileEditor.js',
       '../../infrastructure/memory/memoryPath.js',
     ]
@@ -53,6 +58,29 @@ describe('memory command composition', () => {
         'process.env',
       )
     }
+
+    const selectorSource = readFileSync(
+      new URL(
+        '../components/memory/MemoryFileSelector.tsx',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    const selectorImports = new Bun.Transpiler({ loader: 'tsx' })
+      .scanImports(selectorSource)
+    const selectorSideEffectImports = [
+      'fs/promises',
+      '../../utils/browser.js',
+      '../../utils/settings/settings.js',
+      '../../services/analytics/index.js',
+      '../../services/autoDream/consolidationLock.js',
+    ]
+    expect(
+      selectorImports.filter(imported =>
+        selectorSideEffectImports.includes(imported.path),
+      ),
+      'selector imports concrete side effects',
+    ).toEqual([])
   })
 
   test('binds every restored editing dependency in Bootstrap', () => {
@@ -61,6 +89,7 @@ describe('memory command composition', () => {
       'utf8',
     )
     expect(source).toContain('createMemoryEditorUseCase')
+    expect(source).toContain('createMemorySelectorUseCase')
     expect(source).toContain('clearMemoryFileCaches')
     expect(source).toContain('getMemoryFiles')
     expect(source).toContain('getClaudeConfigHomeDir')
@@ -70,6 +99,13 @@ describe('memory command composition', () => {
     expect(source).toContain('getMemoryEditorEnvironment')
     expect(source).toContain('getMemoryDisplayPath')
     expect(source).toContain('logError')
+    expect(source).toContain('ensureMemorySelectorFolder')
+    expect(source).toContain('openMemorySelectorFolder')
+    expect(source).toContain('setAutoMemoryEnabled')
+    expect(source).toContain('trackAutoMemoryToggle')
+    expect(source).toContain('setAutoDreamEnabled')
+    expect(source).toContain('trackAutoDreamToggle')
+    expect(source).toContain('readLastConsolidatedAt')
     expect(source).toContain('createMemoryCommandCall')
   })
 })

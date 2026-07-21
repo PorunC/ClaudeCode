@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'bun:test'
+import {
+  createMemorySelectorUseCase,
+  type MemorySelectorDependencies,
+} from './memoryFileSelector.js'
+
+function createDependencies(
+  events: unknown[],
+  overrides: Partial<MemorySelectorDependencies> = {},
+): MemorySelectorDependencies {
+  return {
+    ensureFolder: async path => {
+      events.push(['ensure-folder', path])
+    },
+    openFolder: async path => {
+      events.push(['open-folder', path])
+    },
+    setAutoMemoryEnabled: enabled => {
+      events.push(['set-auto-memory', enabled])
+    },
+    trackAutoMemoryToggle: enabled => {
+      events.push(['track-auto-memory', enabled])
+    },
+    setAutoDreamEnabled: enabled => {
+      events.push(['set-auto-dream', enabled])
+    },
+    trackAutoDreamToggle: enabled => {
+      events.push(['track-auto-dream', enabled])
+    },
+    readLastConsolidatedAt: async () => {
+      events.push(['read-last-consolidated-at'])
+      return 123
+    },
+    ...overrides,
+  }
+}
+
+describe('memory selector application use case', () => {
+  test('opens a folder asynchronously after ensuring it exists', async () => {
+    const events: unknown[] = []
+    let signalOpened = () => {}
+    const opened = new Promise<void>(resolve => {
+      signalOpened = resolve
+    })
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events, {
+        openFolder: async path => {
+          events.push(['open-folder', path])
+          signalOpened()
+        },
+      }),
+    )
+
+    expect(selector.openFolder('/memory')).toBeUndefined()
+    expect(events).toEqual([['ensure-folder', '/memory']])
+    await opened
+    expect(events).toEqual([
+      ['ensure-folder', '/memory'],
+      ['open-folder', '/memory'],
+    ])
+  })
+
+  test('still opens the folder when directory creation fails', async () => {
+    const events: unknown[] = []
+    let signalOpened = () => {}
+    const opened = new Promise<void>(resolve => {
+      signalOpened = resolve
+    })
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events, {
+        ensureFolder: async path => {
+          events.push(['ensure-folder', path])
+          throw new Error('unavailable')
+        },
+        openFolder: async path => {
+          events.push(['open-folder', path])
+          signalOpened()
+        },
+      }),
+    )
+
+    selector.openFolder('/memory')
+    await opened
+    expect(events).toEqual([
+      ['ensure-folder', '/memory'],
+      ['open-folder', '/memory'],
+    ])
+  })
+
+  test('preserves settings, UI state, and telemetry ordering', () => {
+    const events: unknown[] = []
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events),
+    )
+
+    selector.toggleAutoMemory(true, () => {
+      events.push(['update-auto-memory-state', true])
+    })
+    selector.toggleAutoDream(false, () => {
+      events.push(['update-auto-dream-state', false])
+    })
+
+    expect(events).toEqual([
+      ['set-auto-memory', true],
+      ['update-auto-memory-state', true],
+      ['track-auto-memory', true],
+      ['set-auto-dream', false],
+      ['update-auto-dream-state', false],
+      ['track-auto-dream', false],
+    ])
+  })
+
+  test('does not track a toggle when its state update throws', () => {
+    const events: unknown[] = []
+    const failure = new Error('state update failed')
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events),
+    )
+
+    expect(() =>
+      selector.toggleAutoMemory(true, () => {
+        events.push(['update-auto-memory-state', true])
+        throw failure
+      }),
+    ).toThrow(failure)
+    expect(events).toEqual([
+      ['set-auto-memory', true],
+      ['update-auto-memory-state', true],
+    ])
+  })
+
+  test('returns the persisted dream timestamp', async () => {
+    const events: unknown[] = []
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events),
+    )
+
+    await expect(selector.readLastConsolidatedAt()).resolves.toBe(123)
+    expect(events).toEqual([['read-last-consolidated-at']])
+  })
+})

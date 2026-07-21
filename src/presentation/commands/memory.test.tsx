@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import type { MemoryEditorUseCase } from '../../application/memory/editMemoryFile.js'
+import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js'
 import {
   createMemoryCommandCall,
   formatMemoryEditResult,
@@ -48,8 +49,14 @@ describe('/memory presentation', () => {
         throw new Error('not used until selection')
       },
     }
+    const memorySelector: MemorySelectorUseCase = {
+      openFolder: () => {},
+      toggleAutoMemory: () => {},
+      toggleAutoDream: () => {},
+      readLastConsolidatedAt: async () => 0,
+    }
     const onDone = () => {}
-    const call = createMemoryCommandCall(memoryEditor)
+    const call = createMemoryCommandCall(memoryEditor, memorySelector)
     const result = await call(onDone, {} as never, '')
 
     expect(isValidElement<MemoryCommandProps>(result)).toBe(true)
@@ -57,7 +64,7 @@ describe('/memory presentation', () => {
       throw new Error('expected memory command')
     }
     expect(result.type).toBe(MemoryCommand)
-    expect(result.props).toEqual({ memoryEditor, onDone })
+    expect(result.props).toEqual({ memoryEditor, memorySelector, onDone })
     expect(events).toEqual(['prepare'])
   })
 

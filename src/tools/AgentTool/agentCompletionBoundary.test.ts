@@ -1,0 +1,30 @@
+import { expect, test } from 'bun:test'
+import { readFileSync } from 'fs'
+
+test('Agent completion belongs to Application with Bootstrap telemetry binding', () => {
+  const application = readFileSync(
+    new URL('../../application/agents/finalizeAgentTool.ts', import.meta.url),
+    'utf8',
+  )
+  const bootstrap = readFileSync(
+    new URL('../../bootstrap/agentCompletion.ts', import.meta.url),
+    'utf8',
+  )
+  const implementation = readFileSync(
+    new URL('./implementation.tsx', import.meta.url),
+    'utf8',
+  ).split('//# sourceMappingURL', 1)[0]!
+  const facade = readFileSync(new URL('./agentToolUtils.ts', import.meta.url), 'utf8')
+
+  expect(application).not.toMatch(/\b(?:Bun|process|fetch|require)\b/)
+  expect(application).not.toContain('@anthropic-ai/sdk')
+  expect(application).toContain('recordCompletion')
+  expect(application).toContain('countAgentToolUses')
+  expect(bootstrap).toContain('logEvent')
+  expect(bootstrap).toContain('finalizeAgentToolApplication')
+  expect(implementation).toContain(
+    "from '../../bootstrap/agentCompletion.js'",
+  )
+  expect(implementation).not.toContain('finalizeAgentTool,')
+  expect(facade).toContain("from '../../bootstrap/agentCompletion.js'")
+})

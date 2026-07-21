@@ -1,6 +1,8 @@
 import { feature } from 'bun:bundle'
 import { z } from 'zod/v4'
 import { clearInvokedSkillsForAgent } from '../../bootstrap/state.js'
+import { finalizeAgentTool as finalizeAgentToolApplication } from '../../bootstrap/agentCompletion.js'
+import { countAgentToolUses } from '../../application/agents/finalizeAgentTool.js'
 import { extractTextContent } from '../../domain/conversation/messageText.js'
 import {
   ALL_AGENT_DISALLOWED_TOOLS,
@@ -53,7 +55,6 @@ import {
 } from '../../utils/permissions/yoloClassifier.js'
 import { emitTaskProgress as emitTaskProgressEvent } from '../../utils/task/sdkProgress.js'
 import { isInProcessTeammate } from '../../utils/teammateContext.js'
-import { getTokenCountFromUsage } from '../../domain/conversation/tokenAccounting.js'
 import { EXIT_PLAN_MODE_V2_TOOL_NAME } from '../ExitPlanModeTool/constants.js'
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME } from './constants.js'
 import type { AgentDefinition } from './loadAgentsDir.js'
@@ -258,17 +259,7 @@ export const agentToolResultSchema = lazySchema(() =>
 export type AgentToolResult = z.input<ReturnType<typeof agentToolResultSchema>>
 
 export function countToolUses(messages: MessageType[]): number {
-  let count = 0
-  for (const m of messages) {
-    if (m.type === 'assistant') {
-      for (const block of m.message.content) {
-        if (block.type === 'tool_use') {
-          count++
-        }
-      }
-    }
-  }
-  return count
+  return countAgentToolUses(messages)
 }
 
 export function finalizeAgentTool(
@@ -283,75 +274,11 @@ export function finalizeAgentTool(
     isAsync: boolean
   },
 ): AgentToolResult {
-  const {
-    prompt,
-    resolvedAgentModel,
-    isBuiltInAgent,
-    startTime,
-    agentType,
-    isAsync,
-  } = metadata
-
-  const lastAssistantMessage = getLastAssistantMessage(agentMessages)
-  if (lastAssistantMessage === undefined) {
-    throw new Error('No assistant messages found')
-  }
-  // Extract text content from the agent's response. If the final assistant
-  // message is a pure tool_use block (loop exited mid-turn), fall back to
-  // the most recent assistant message that has text content.
-  let content = lastAssistantMessage.message.content.filter(
-    _ => _.type === 'text',
-  )
-  if (content.length === 0) {
-    for (let i = agentMessages.length - 1; i >= 0; i--) {
-      const m = agentMessages[i]!
-      if (m.type !== 'assistant') continue
-      const textBlocks = m.message.content.filter(_ => _.type === 'text')
-      if (textBlocks.length > 0) {
-        content = textBlocks
-        break
-      }
-    }
-  }
-
-  const totalTokens = getTokenCountFromUsage(lastAssistantMessage.message.usage)
-  const totalToolUseCount = countToolUses(agentMessages)
-
-  logEvent('tengu_agent_tool_completed', {
-    agent_type:
-      agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    model:
-      resolvedAgentModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    prompt_char_count: prompt.length,
-    response_char_count: content.length,
-    assistant_message_count: agentMessages.length,
-    total_tool_uses: totalToolUseCount,
-    duration_ms: Date.now() - startTime,
-    total_tokens: totalTokens,
-    is_built_in_agent: isBuiltInAgent,
-    is_async: isAsync,
-  })
-
-  // Signal to inference that this subagent's cache chain can be evicted.
-  const lastRequestId = lastAssistantMessage.requestId
-  if (lastRequestId) {
-    logEvent('tengu_cache_eviction_hint', {
-      scope:
-        'subagent_end' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      last_request_id:
-        lastRequestId as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    })
-  }
-
-  return {
+  return finalizeAgentToolApplication(
+    agentMessages,
     agentId,
-    agentType,
-    content,
-    totalDurationMs: Date.now() - startTime,
-    totalTokens,
-    totalToolUseCount,
-    usage: lastAssistantMessage.message.usage,
-  }
+    metadata,
+  ) as unknown as AgentToolResult
 }
 
 /**

@@ -15,6 +15,12 @@ import type { FallbackToolResolver } from '../../application/ports/toolFallback.
 import {
   decisionReasonToOTelSource,
 } from '../../application/telemetry/toolDecisionSource.js'
+import {
+  getMcpServerBaseUrlFromToolName,
+  getMcpServerType,
+  type McpServerType,
+} from '../mcp/toolServerMetadata.js'
+export type { McpServerType } from '../mcp/toolServerMetadata.js'
 import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
@@ -115,13 +121,7 @@ import {
   McpAuthError,
   McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from '../../services/mcp/client.js'
-import { mcpInfoFromString } from '../../services/mcp/mcpStringUtils.js'
-import { normalizeNameForMCP } from '../../services/mcp/normalization.js'
-import type { MCPServerConnection } from '../../services/mcp/types.js'
-import {
-  getLoggingSafeMcpBaseUrl,
-  getMcpServerScopeFromToolName,
-} from '../../services/mcp/utils.js'
+import { getMcpServerScopeFromToolName } from '../../services/mcp/utils.js'
 import {
   resolveHookPermissionDecision,
   runPostToolUseFailureHooks,
@@ -178,71 +178,6 @@ export type MessageUpdateLazy<M extends Message = Message> = {
     toolUseID: string
     modifyContext: (context: ToolUseContext) => ToolUseContext
   }
-}
-
-export type McpServerType =
-  | 'stdio'
-  | 'sse'
-  | 'http'
-  | 'ws'
-  | 'sdk'
-  | 'sse-ide'
-  | 'ws-ide'
-  | 'claudeai-proxy'
-  | undefined
-
-function findMcpServerConnection(
-  toolName: string,
-  mcpClients: MCPServerConnection[],
-): MCPServerConnection | undefined {
-  if (!toolName.startsWith('mcp__')) {
-    return undefined
-  }
-
-  const mcpInfo = mcpInfoFromString(toolName)
-  if (!mcpInfo) {
-    return undefined
-  }
-
-  // mcpInfo.serverName is normalized (e.g., "claude_ai_Slack"), but client.name
-  // is the original name (e.g., "claude.ai Slack"). Normalize both for comparison.
-  return mcpClients.find(
-    client => normalizeNameForMCP(client.name) === mcpInfo.serverName,
-  )
-}
-
-/**
- * Extracts the MCP server transport type from a tool name.
- * Returns the server type (stdio, sse, http, ws, sdk, etc.) for MCP tools,
- * or undefined for built-in tools.
- */
-function getMcpServerType(
-  toolName: string,
-  mcpClients: MCPServerConnection[],
-): McpServerType {
-  const serverConnection = findMcpServerConnection(toolName, mcpClients)
-
-  if (serverConnection?.type === 'connected') {
-    // Handle stdio configs where type field is optional (defaults to 'stdio')
-    return serverConnection.config.type ?? 'stdio'
-  }
-
-  return undefined
-}
-
-/**
- * Extracts the MCP server base URL for a tool by looking up its server connection.
- * Returns undefined for stdio servers, built-in tools, or if the server is not connected.
- */
-function getMcpServerBaseUrlFromToolName(
-  toolName: string,
-  mcpClients: MCPServerConnection[],
-): string | undefined {
-  const serverConnection = findMcpServerConnection(toolName, mcpClients)
-  if (serverConnection?.type !== 'connected') {
-    return undefined
-  }
-  return getLoggingSafeMcpBaseUrl(serverConnection.config)
 }
 
 export async function* runToolUse(
@@ -405,7 +340,7 @@ function streamedCheckPermissionsAndCallTool(
   messageId: string,
   requestId: string | undefined,
   mcpServerType: McpServerType,
-  mcpServerBaseUrl: ReturnType<typeof getLoggingSafeMcpBaseUrl>,
+  mcpServerBaseUrl: string | undefined,
   hookRuntime: ToolExecutionHookRuntime,
 ): AsyncIterable<MessageUpdateLazy> {
   // This is a bit of a hack to get progress events and final results
@@ -514,7 +449,7 @@ async function checkPermissionsAndCallTool(
   messageId: string,
   requestId: string | undefined,
   mcpServerType: McpServerType,
-  mcpServerBaseUrl: ReturnType<typeof getLoggingSafeMcpBaseUrl>,
+  mcpServerBaseUrl: string | undefined,
   hookRuntime: ToolExecutionHookRuntime,
   onToolProgress: (
     progress: ToolProgress<ToolProgressData> | ProgressMessage<HookProgress>,

@@ -27,16 +27,12 @@ import { createSignal } from 'src/utils/signal.js'
 type RegisteredHookMatcher = HookCallbackMatcher | PluginHookMatcher
 
 import type { SessionId } from 'src/domain/conversation/ids.js'
+import type { ChannelEntry } from '../domain/channels/channelEntry.js'
 
 // DO NOT ADD MORE STATE HERE - BE JUDICIOUS WITH GLOBAL STATE
 
-// dev: true on entries that came via --dangerously-load-development-channels.
-// The allowlist gate checks this per-entry (not the session-wide
-// hasDevChannels bit) so passing both flags doesn't let the dev dialog's
-// acceptance leak allowlist-bypass to the --channels entries.
-export type ChannelEntry =
-  | { kind: 'plugin'; name: string; marketplace: string; dev?: boolean }
-  | { kind: 'server'; name: string; dev?: boolean }
+// Compatibility export for callers migrating off bootstrap state.
+export type { ChannelEntry } from '../domain/channels/channelEntry.js'
 
 export type AttributedCounter = {
   add(value: number, additionalAttributes?: Attributes): void

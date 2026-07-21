@@ -3,9 +3,10 @@ import { appendFileSync } from 'fs';
 import React from 'react';
 import { logEvent } from 'src/services/analytics/index.js';
 import { gracefulShutdown, gracefulShutdownSync } from 'src/utils/gracefulShutdown.js';
-import { type ChannelEntry, getAllowedChannels, setAllowedChannels, setHasDevChannels, setSessionTrustAccepted, setStatsStore } from './bootstrap/state.js';
+import { getAllowedChannels, setAllowedChannels, setHasDevChannels, setSessionTrustAccepted, setStatsStore } from './bootstrap/state.js';
 import type { Command } from './commands.js';
 import { createStatsStore, type StatsStore } from './context/stats.js';
+import { markDevelopmentChannel, type ChannelEntry } from './domain/channels/channelEntry.js';
 import { getSystemContext } from './bootstrap/conversationContext.js';
 import { initializeTelemetryAfterTrust } from './entrypoints/init.js';
 import { isSynchronizedOutputSupported } from './ink/terminal.js';
@@ -265,10 +266,7 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
       // (hasNonDev check); the allowlist bypass it also grants is moot
       // since the gate blocks upstream.
       if (!isChannelsEnabled() || !getClaudeAIOAuthTokens()?.accessToken) {
-        setAllowedChannels([...getAllowedChannels(), ...devChannels.map(c => ({
-          ...c,
-          dev: true
-        }))]);
+        setAllowedChannels([...getAllowedChannels(), ...devChannels.map(markDevelopmentChannel)]);
         setHasDevChannels(true);
       } else {
         const {
@@ -277,10 +275,7 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
         await showSetupDialog(root, done => <DevChannelsDialog channels={devChannels} onAccept={() => {
           // Mark dev entries per-entry so the allowlist bypass doesn't leak
           // to --channels entries when both flags are passed.
-          setAllowedChannels([...getAllowedChannels(), ...devChannels.map(c => ({
-            ...c,
-            dev: true
-          }))]);
+          setAllowedChannels([...getAllowedChannels(), ...devChannels.map(markDevelopmentChannel)]);
           setHasDevChannels(true);
           void done();
         }} />);

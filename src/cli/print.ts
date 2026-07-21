@@ -283,6 +283,7 @@ import {
 import { modelSupportsAdaptiveThinking } from 'src/utils/thinking.js'
 import { modelSupportsAutoMode } from 'src/utils/betas.js'
 import { ensureModelStringsInitialized } from 'src/utils/model/modelStrings.js'
+import type { ChannelEntry } from 'src/domain/channels/channelEntry.js'
 import {
   getSessionId,
   setMainLoopModelOverride,
@@ -295,7 +296,6 @@ import {
   getMainThreadAgentType,
   getAllowedChannels,
   setAllowedChannels,
-  type ChannelEntry,
 } from 'src/bootstrap/state.js'
 import { runWithWorkload, WORKLOAD_CRON } from 'src/utils/workloadContext.js'
 import type { UUID } from 'crypto'

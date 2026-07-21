@@ -4,21 +4,15 @@ import * as React from 'react';
 import { color, Text } from '../ink.js';
 import type { MCPServerConnection } from '../services/mcp/types.js';
 import { getAccountInformation, isClaudeAISubscriber } from './auth.js';
-import { getLargeMemoryFiles, getMemoryFiles, MAX_MEMORY_CHARACTER_COUNT } from './claudemd.js';
-import { getDoctorDiagnostic } from './doctorDiagnostic.js';
 import { getAWSRegion, getDefaultVertexRegion, isEnvTruthy } from './envUtils.js';
-import { getDisplayPath } from './file.js';
-import { formatNumber } from './format.js';
 import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
 import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
 import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
 import { getAPIProvider } from './model/providers.js';
 import { getMTLSConfig } from './mtls.js';
-import { checkInstall } from './nativeInstaller/index.js';
 import { getProxyUrl } from './proxy.js';
 import { SandboxManager } from './sandbox/sandbox-adapter.js';
-import { getSettingsWithAllErrors } from './settings/allErrors.js';
 import { getEnabledSettingSources, getSettingSourceDisplayNameCapitalized } from './settings/constants.js';
 import { getManagedFileSettingsPresence, getPolicySettingsOrigin, getSettingsForSource } from './settings/settings.js';
 import type { ThemeName } from './theme.js';
@@ -27,6 +21,11 @@ export type Property = {
   value: React.ReactNode | Array<string>;
 };
 export type Diagnostic = React.ReactNode;
+export {
+  loadMemoryDiagnostics as buildMemoryDiagnostics,
+  loadInstallationDiagnostics as buildInstallationDiagnostics,
+  loadInstallationHealthDiagnostics as buildInstallationHealthDiagnostics
+} from '../infrastructure/diagnostics/settingsDiagnostics.js';
 export function buildSandboxProperties(): Property[] {
   if ("external" !== 'ant') {
     return [];
@@ -115,16 +114,6 @@ export function buildMcpProperties(clients: MCPServerConnection[] = [], theme: T
     value: `${parts.join(', ')} ${color('inactive', theme)('· /mcp')}`
   }];
 }
-export async function buildMemoryDiagnostics(): Promise<Diagnostic[]> {
-  const files = await getMemoryFiles();
-  const largeFiles = getLargeMemoryFiles(files);
-  const diagnostics: Diagnostic[] = [];
-  largeFiles.forEach(file => {
-    const displayPath = getDisplayPath(file.path);
-    diagnostics.push(`Large ${displayPath} will impact performance (${formatNumber(file.content.length)} chars > ${formatNumber(MAX_MEMORY_CHARACTER_COUNT)})`);
-  });
-  return diagnostics;
-}
 export function buildSettingSourcesProperties(): Property[] {
   const enabledSources = getEnabledSettingSources();
 
@@ -173,31 +162,6 @@ export function buildSettingSourcesProperties(): Property[] {
     label: 'Setting sources',
     value: sourceNames
   }];
-}
-export async function buildInstallationDiagnostics(): Promise<Diagnostic[]> {
-  const installWarnings = await checkInstall();
-  return installWarnings.map(warning => warning.message);
-}
-export async function buildInstallationHealthDiagnostics(): Promise<Diagnostic[]> {
-  const diagnostic = await getDoctorDiagnostic();
-  const items: Diagnostic[] = [];
-  const {
-    errors: validationErrors
-  } = getSettingsWithAllErrors();
-  if (validationErrors.length > 0) {
-    const invalidFiles = Array.from(new Set(validationErrors.map(error => error.file)));
-    const fileList = invalidFiles.join(', ');
-    items.push(`Found invalid settings files: ${fileList}. They will be ignored.`);
-  }
-
-  // Add warnings from doctor diagnostic (includes leftover installations, config mismatches, etc.)
-  diagnostic.warnings.forEach(warning => {
-    items.push(warning.issue);
-  });
-  if (diagnostic.hasUpdatePermissions === false) {
-    items.push('No write permissions for auto-updates (requires sudo)');
-  }
-  return items;
 }
 export function buildAccountProperties(): Property[] {
   const accountInfo = getAccountInformation();

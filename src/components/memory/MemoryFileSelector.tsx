@@ -1,30 +1,28 @@
 import { c as _c } from "react/compiler-runtime";
-import { feature } from 'bun:bundle';
-import chalk from 'chalk';
 import * as React from 'react';
 import { use, useEffect, useState } from 'react';
+import type { MemoryFolderOptionsUseCase } from '../../application/memory/buildMemoryFolderOptions.js';
 import type { MemoryFileOptionsUseCase } from '../../application/memory/buildMemoryFileOptions.js';
 import type { MemoryFileSelectionQuery } from '../../application/memory/memoryFileSelection.js';
 import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js';
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
-import { getAutoMemPath, isAutoMemoryEnabled } from '../../memdir/paths.js';
+import { isAutoMemoryEnabled } from '../../memdir/paths.js';
+import {
+  formatMemoryFolderOption,
+  OPEN_MEMORY_FOLDER_PREFIX,
+} from '../../presentation/memory/formatMemoryFolderOption.js';
 import { isAutoDreamEnabled } from '../../services/autoDream/config.js';
 import { useAppState } from '../../state/appStateHooks.js';
-import { getAgentMemoryDir } from '../../tools/AgentTool/agentMemory.js';
 import { formatRelativeTimeAgo } from '../../utils/format.js';
 import { Select } from '../CustomSelect/index.js';
 import { ListItem } from '../design-system/ListItem.js';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
-const teamMemPaths = feature('TEAMMEM') ? require('../../memdir/teamMemPaths.js') as typeof import('../../memdir/teamMemPaths.js') : null;
-/* eslint-enable @typescript-eslint/no-require-imports */
-
 // Remember last selected path
 let lastSelectedPath: string | undefined;
-const OPEN_FOLDER_PREFIX = '__open_folder__';
 type Props = {
+  memoryFolderOptions: MemoryFolderOptionsUseCase;
   memoryFileOptions: MemoryFileOptionsUseCase;
   memoryFiles: MemoryFileSelectionQuery;
   memorySelector: MemorySelectorUseCase;
@@ -34,6 +32,7 @@ type Props = {
 export function MemoryFileSelector(t0: Props) {
   const $ = _c(62);
   const {
+    memoryFolderOptions,
     memoryFileOptions,
     memoryFiles,
     memorySelector,
@@ -42,46 +41,8 @@ export function MemoryFileSelector(t0: Props) {
   } = t0;
   const existingMemoryFiles = use(memoryFiles.getFiles());
   const memoryOptions = memoryFileOptions.build(existingMemoryFiles);
-  const folderOptions = [];
   const agentDefinitions = useAppState(_temp3);
-  if (isAutoMemoryEnabled()) {
-    let t1;
-    if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-      t1 = {
-        label: "Open auto-memory folder",
-        value: `${OPEN_FOLDER_PREFIX}${getAutoMemPath()}`,
-        description: ""
-      };
-      $[0] = t1;
-    } else {
-      t1 = $[0];
-    }
-    folderOptions.push(t1);
-    if (feature("TEAMMEM") && teamMemPaths.isTeamMemoryEnabled()) {
-      let t2;
-      if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
-        t2 = {
-          label: "Open team memory folder",
-          value: `${OPEN_FOLDER_PREFIX}${teamMemPaths.getTeamMemPath()}`,
-          description: ""
-        };
-        $[1] = t2;
-      } else {
-        t2 = $[1];
-      }
-      folderOptions.push(t2);
-    }
-    for (const agent of agentDefinitions.activeAgents) {
-      if (agent.memory) {
-        const agentDir = getAgentMemoryDir(agent.agentType, agent.memory);
-        folderOptions.push({
-          label: `Open ${chalk.bold(agent.agentType)} agent memory`,
-          value: `${OPEN_FOLDER_PREFIX}${agentDir}`,
-          description: `${agent.memory} scope`
-        });
-      }
-    }
-  }
+  const folderOptions = memoryFolderOptions.list(agentDefinitions.activeAgents).map(option => formatMemoryFolderOption(option));
   memoryOptions.push(...folderOptions);
   let t1;
   if ($[2] !== memoryOptions) {
@@ -287,8 +248,8 @@ export function MemoryFileSelector(t0: Props) {
   let t20;
   if ($[44] !== onSelect || $[61] !== memorySelector) {
     t20 = value => {
-      if (value.startsWith(OPEN_FOLDER_PREFIX)) {
-        const folderPath = value.slice(OPEN_FOLDER_PREFIX.length);
+      if (value.startsWith(OPEN_MEMORY_FOLDER_PREFIX)) {
+        const folderPath = value.slice(OPEN_MEMORY_FOLDER_PREFIX.length);
         memorySelector.openFolder(folderPath);
         return;
       }

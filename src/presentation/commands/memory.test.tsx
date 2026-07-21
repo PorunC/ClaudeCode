@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { isValidElement } from 'react'
+import type { MemoryFolderOptionsUseCase } from '../../application/memory/buildMemoryFolderOptions.js'
 import type { MemoryFileOptionsUseCase } from '../../application/memory/buildMemoryFileOptions.js'
 import type { MemoryEditorUseCase } from '../../application/memory/editMemoryFile.js'
 import type { MemoryFileSelectionQuery } from '../../application/memory/memoryFileSelection.js'
@@ -67,12 +68,16 @@ describe('/memory presentation', () => {
     const memoryFileOptions: MemoryFileOptionsUseCase = {
       build: () => [],
     }
+    const memoryFolderOptions: MemoryFolderOptionsUseCase = {
+      list: () => [],
+    }
     const onDone = () => {}
     const call = createMemoryCommandCall(
       memoryEditor,
       memorySelector,
       memoryFiles,
       memoryFileOptions,
+      memoryFolderOptions,
     )
     const result = await call(onDone, {} as never, '')
 
@@ -83,6 +88,7 @@ describe('/memory presentation', () => {
     expect(result.type).toBe(MemoryCommand)
     expect(result.props).toEqual({
       memoryEditor,
+      memoryFolderOptions,
       memoryFileOptions,
       memoryFiles,
       memorySelector,

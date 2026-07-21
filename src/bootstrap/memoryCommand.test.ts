@@ -22,8 +22,10 @@ describe('memory command composition', () => {
     const sources = [
       ['domain', '../domain/memory/memoryDisplayPath.ts', 'ts'],
       ['option domain', '../domain/memory/memoryFileOptions.ts', 'ts'],
+      ['folder domain', '../domain/memory/memoryFolderOptions.ts', 'ts'],
       ['application', '../application/memory/editMemoryFile.ts', 'ts'],
       ['option application', '../application/memory/buildMemoryFileOptions.ts', 'ts'],
+      ['folder application', '../application/memory/buildMemoryFolderOptions.ts', 'ts'],
       ['selection application', '../application/memory/memoryFileSelection.ts', 'ts'],
       ['selector application', '../application/memory/memoryFileSelector.ts', 'ts'],
       ['presentation', '../presentation/commands/memory.tsx', 'tsx'],
@@ -72,6 +74,7 @@ describe('memory command composition', () => {
     const selectorImports = new Bun.Transpiler({ loader: 'tsx' })
       .scanImports(selectorSource)
     const selectorSideEffectImports = [
+      'bun:bundle',
       'path',
       'fs/promises',
       '../../bootstrap/state.js',
@@ -80,6 +83,8 @@ describe('memory command composition', () => {
       '../../utils/envUtils.js',
       '../../utils/file.js',
       '../../utils/memory/versions.js',
+      '../../tools/AgentTool/agentMemory.js',
+      '../../memdir/teamMemPaths.js',
       '../../utils/settings/settings.js',
       '../../services/analytics/index.js',
       '../../services/autoDream/consolidationLock.js',
@@ -90,6 +95,9 @@ describe('memory command composition', () => {
       ),
       'selector imports concrete side effects',
     ).toEqual([])
+    expect(selectorSource).not.toContain('getAutoMemPath')
+    expect(selectorSource).not.toContain('teamMemPaths')
+    expect(selectorSource).not.toContain('getAgentMemoryDir')
   })
 
   test('binds every restored memory dependency in Bootstrap', () => {
@@ -99,6 +107,7 @@ describe('memory command composition', () => {
     )
     expect(source).toContain('createMemoryEditorUseCase')
     expect(source).toContain('createMemoryFileOptionsUseCase')
+    expect(source).toContain('memoryFolderOptions')
     expect(source).toContain('createMemoryFileSelectionQuery')
     expect(source).toContain('createMemorySelectorUseCase')
     expect(source).toContain('clearMemoryFileCaches')

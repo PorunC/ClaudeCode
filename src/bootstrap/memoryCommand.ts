@@ -27,6 +27,7 @@ import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
 import { getDisplayPath } from '../utils/file.js'
 import { logError } from '../utils/log.js'
 import { projectIsInGitRepo } from '../utils/memory/versions.js'
+import { memoryFolderOptions } from './memoryFolderOptions.js'
 import { getOriginalCwd } from './state.js'
 
 const memoryEditor = createMemoryEditorUseCase({
@@ -67,4 +68,5 @@ export const call = createMemoryCommandCall(
   memorySelector,
   memoryFiles,
   memoryFileOptions,
+  memoryFolderOptions,
 )

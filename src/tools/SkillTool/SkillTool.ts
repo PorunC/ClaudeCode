@@ -74,7 +74,7 @@ import {
   renderToolUseMessage,
   renderToolUseProgressMessage,
   renderToolUseRejectedMessage,
-} from './UI.js'
+} from './presentationRuntime.js'
 
 /**
  * Gets all commands including MCP skills/prompts from AppState.

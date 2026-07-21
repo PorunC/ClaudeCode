@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test'
 import {
   isJetBrainsIde,
   isVSCodeIde,
+  toIDEDisplayName,
 } from '../domain/ide/identity.js'
 import {
   isJetBrainsIde as compatibilityIsJetBrainsIde,
   isVSCodeIde as compatibilityIsVSCodeIde,
-  toIDEDisplayName,
+  toIDEDisplayName as compatibilityDisplayName,
 } from '../utils/ide.js'
 
 test('preserves the legacy IDE classifier identities', () => {
@@ -15,6 +16,7 @@ test('preserves the legacy IDE classifier identities', () => {
 })
 
 test('keeps the legacy display facade behavior over the domain catalog', () => {
+  expect(compatibilityDisplayName).toBe(toIDEDisplayName)
   expect(toIDEDisplayName('cursor')).toBe('Cursor')
   expect(toIDEDisplayName('intellij')).toBe('IntelliJ IDEA')
   expect(toIDEDisplayName(null)).toBe('IDE')

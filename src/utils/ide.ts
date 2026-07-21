@@ -1,6 +1,4 @@
-import capitalize from 'lodash-es/capitalize.js'
-import memoize from 'lodash-es/memoize.js'
-import { basename, sep as pathSeparator, resolve } from 'path'
+import { sep as pathSeparator, resolve } from 'path'
 import {
   createInitializeIdeIntegrationUseCase,
   type DetectedIDEInfo,
@@ -8,15 +6,21 @@ import {
 } from '../application/ide/initializeIdeIntegration.js'
 import { cleanupStaleIdeLockfiles } from '../bootstrap/ideLockfileCleanup.js'
 import {
+  getTerminalIdeType,
+  isSupportedJetBrainsTerminal,
+  isSupportedTerminal,
+  isSupportedVSCodeTerminal,
+} from '../bootstrap/ideTerminal.js'
+import {
   detectRunningIDEs,
   detectRunningIDEsCached,
   resetDetectRunningIDEs,
 } from '../bootstrap/ideRunningDetection.js'
 import { getIsScrollDraining, getOriginalCwd } from '../bootstrap/state.js'
 import {
-  getKnownIdeDisplayName,
   isJetBrainsIde,
   isVSCodeIde,
+  toIDEDisplayName,
   type IdeType,
 } from '../domain/ide/identity.js'
 import { resolveIdeConnectionHost } from '../infrastructure/ide/connectionProbe.js'
@@ -40,7 +44,6 @@ import type {
   ConnectedMCPServer,
   MCPServerConnection,
 } from '../services/mcp/types.js'
-import { env } from './env.js'
 import { isEnvTruthy } from './envUtils.js'
 import { getAncestorPidsAsync } from './genericProcessUtils.js'
 import { logError } from './log.js'
@@ -59,7 +62,7 @@ import { sleep } from './sleep.js'
 export {
   notifyIdeConnected as maybeNotifyIDEConnected,
 } from '../services/mcp/ideConnectionNotification.js'
-export { isJetBrainsIde, isVSCodeIde }
+export { isJetBrainsIde, isVSCodeIde, toIDEDisplayName }
 export type { IdeType }
 export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 export { getIdeLockfilesPaths, getSortedIdeLockfiles }
@@ -68,6 +71,12 @@ export {
   detectRunningIDEs,
   detectRunningIDEsCached,
   resetDetectRunningIDEs,
+}
+export {
+  getTerminalIdeType,
+  isSupportedJetBrainsTerminal,
+  isSupportedTerminal,
+  isSupportedVSCodeTerminal,
 }
 export {
   isCursorInstalled,
@@ -90,29 +99,6 @@ function makeAncestorPidLookup(): () => Promise<Set<number>> {
     }
     return promise
   }
-}
-
-export const isSupportedVSCodeTerminal = memoize(() => {
-  return isVSCodeIde(env.terminal as IdeType)
-})
-
-export const isSupportedJetBrainsTerminal = memoize(() => {
-  return isJetBrainsIde(envDynamic.terminal as IdeType)
-})
-
-export const isSupportedTerminal = memoize(() => {
-  return (
-    isSupportedVSCodeTerminal() ||
-    isSupportedJetBrainsTerminal() ||
-    Boolean(process.env.FORCE_CODE_TERMINAL)
-  )
-})
-
-export function getTerminalIdeType(): IdeType | null {
-  if (!isSupportedTerminal()) {
-    return null
-  }
-  return env.terminal as IdeType
 }
 
 let currentIDESearch: AbortController | null = null
@@ -349,51 +335,6 @@ export function getIdeClientName(
     : isSupportedTerminal()
       ? toIDEDisplayName(envDynamic.terminal)
       : null
-}
-
-const EDITOR_DISPLAY_NAMES: Record<string, string> = {
-  code: 'VS Code',
-  cursor: 'Cursor',
-  windsurf: 'Windsurf',
-  antigravity: 'Antigravity',
-  vi: 'Vim',
-  vim: 'Vim',
-  nano: 'nano',
-  notepad: 'Notepad',
-  'start /wait notepad': 'Notepad',
-  emacs: 'Emacs',
-  subl: 'Sublime Text',
-  atom: 'Atom',
-}
-
-export function toIDEDisplayName(terminal: string | null): string {
-  if (!terminal) return 'IDE'
-
-  const knownDisplayName = getKnownIdeDisplayName(terminal)
-  if (knownDisplayName) {
-    return knownDisplayName
-  }
-
-  // Check editor command names (exact match first)
-  const editorName = EDITOR_DISPLAY_NAMES[terminal.toLowerCase().trim()]
-  if (editorName) {
-    return editorName
-  }
-
-  // Extract command name from path/arguments (e.g., "/usr/bin/code --wait" -> "code")
-  const command = terminal.split(' ')[0]
-  const commandName = command ? basename(command).toLowerCase() : null
-  if (commandName) {
-    const mappedName = EDITOR_DISPLAY_NAMES[commandName]
-    if (mappedName) {
-      return mappedName
-    }
-    // Fallback: capitalize the command basename
-    return capitalize(commandName)
-  }
-
-  // Fallback: capitalize first letter
-  return capitalize(terminal)
 }
 
 export { callIdeRpc }

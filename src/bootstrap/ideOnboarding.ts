@@ -8,10 +8,8 @@ import {
 } from '../domain/ide/identity.js'
 import type { IdeOnboardingDialogRuntime } from '../presentation/ide/IdeOnboardingDialog.js'
 import { env } from '../utils/env.js'
-import {
-  getTerminalIdeType,
-  toIDEDisplayName,
-} from '../utils/ide.js'
+import { toIDEDisplayName } from '../domain/ide/identity.js'
+import { getTerminalIdeType } from './ideTerminal.js'
 
 export const hasIdeOnboardingDialogBeenShown =
   hasIdeOnboardingDialogBeenShownState

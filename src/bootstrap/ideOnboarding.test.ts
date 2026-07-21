@@ -11,10 +11,10 @@ import {
 } from './ideOnboarding.js'
 import { env } from '../utils/env.js'
 import {
-  getTerminalIdeType,
   isJetBrainsIde,
   toIDEDisplayName,
-} from '../utils/ide.js'
+} from '../domain/ide/identity.js'
+import { getTerminalIdeType } from './ideTerminal.js'
 
 test('preserves the historical dialog state identities through composition', async () => {
   const legacy = await import('../components/IdeOnboardingDialog.js')

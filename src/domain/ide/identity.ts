@@ -1,3 +1,6 @@
+import capitalize from 'lodash-es/capitalize.js'
+import { basename } from 'path'
+
 export type IdeType =
   | 'cursor'
   | 'windsurf'
@@ -46,6 +49,21 @@ const IDE_IDENTITIES = {
   androidstudio: { kind: 'jetbrains', displayName: 'Android Studio' },
 } as const satisfies Readonly<Record<IdeType, IdeIdentity>>
 
+const EDITOR_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  code: 'VS Code',
+  cursor: 'Cursor',
+  windsurf: 'Windsurf',
+  antigravity: 'Antigravity',
+  vi: 'Vim',
+  vim: 'Vim',
+  nano: 'nano',
+  notepad: 'Notepad',
+  'start /wait notepad': 'Notepad',
+  emacs: 'Emacs',
+  subl: 'Sublime Text',
+  atom: 'Atom',
+}
+
 export function isVSCodeIde(ide: IdeType | null): boolean {
   if (!ide) return false
   const identity = IDE_IDENTITIES[ide]
@@ -63,4 +81,22 @@ export function getKnownIdeDisplayName(
 ): string | undefined {
   if (!ide) return undefined
   return IDE_IDENTITIES[ide as IdeType]?.displayName
+}
+
+export function toIDEDisplayName(terminal: string | null): string {
+  if (!terminal) return 'IDE'
+
+  const knownDisplayName = getKnownIdeDisplayName(terminal)
+  if (knownDisplayName) return knownDisplayName
+
+  const editorName = EDITOR_DISPLAY_NAMES[terminal.toLowerCase().trim()]
+  if (editorName) return editorName
+
+  const command = terminal.split(' ')[0]
+  const commandName = command ? basename(command).toLowerCase() : null
+  if (commandName) {
+    return EDITOR_DISPLAY_NAMES[commandName] ?? capitalize(commandName)
+  }
+
+  return capitalize(terminal)
 }

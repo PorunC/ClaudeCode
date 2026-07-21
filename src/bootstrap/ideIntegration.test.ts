@@ -6,6 +6,7 @@ import {
 import { initializeIdeIntegration as compatibilityInitialize } from '../utils/ide.js'
 
 test('preserves the established initializer function contract', () => {
+  expect(compatibilityInitialize).toBe(initializeIdeIntegration)
   expect(initializeIdeIntegration.name).toBe('initializeIdeIntegration')
   expect(initializeIdeIntegration.length).toBe(4)
   expect(initializeIdeIntegration.constructor.name).toBe('AsyncFunction')
@@ -27,11 +28,15 @@ test('composes integration runtime and keeps the hook free of runtime reads', as
   expect(bootstrap).toContain('/infrastructure/ide/integrationSettings.js')
   expect(bootstrap).toContain('/infrastructure/ide/onboardingState.js')
   expect(bootstrap).toContain("from './ideTerminal.js'")
-  expect(compatibility).toContain(
-    '/application/ide/initializeIdeIntegration.js',
+  expect(compatibility).toContain('/bootstrap/ideIntegration.js')
+  expect(compatibility).not.toContain(
+    'createInitializeIdeIntegrationUseCase',
   )
-  expect(compatibility).toContain(
+  expect(compatibility).not.toContain(
     '/infrastructure/ide/integrationSettings.js',
+  )
+  expect(compatibility).not.toContain(
+    '/infrastructure/ide/onboardingState.js',
   )
   expect(compatibility).not.toContain(
     'process.env.CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL',

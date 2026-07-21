@@ -1,12 +1,10 @@
 import type { DetectedIDEInfo } from '../application/ide/discoverIdeConnections.js'
-import {
-  createInitializeIdeIntegrationUseCase,
-  type IdeExtensionInstallationStatus,
-} from '../application/ide/initializeIdeIntegration.js'
+import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js'
 import {
   detectIDEs,
   findAvailableIDE,
 } from '../bootstrap/ideConnectionDiscovery.js'
+import { initializeIdeIntegration } from '../bootstrap/ideIntegration.js'
 import { cleanupStaleIdeLockfiles } from '../bootstrap/ideLockfileCleanup.js'
 import {
   getTerminalIdeType,
@@ -32,12 +30,10 @@ import {
   isWindsurfInstalled,
   maybeInstallIDEExtension,
 } from '../infrastructure/ide/extensionInstallation.js'
-import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
 import {
   getIdeLockfilesPaths,
   getSortedIdeLockfiles,
 } from '../infrastructure/ide/lockfileStorage.js'
-import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type {
   ConnectedMCPServer,
@@ -56,6 +52,7 @@ export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 export { getIdeLockfilesPaths, getSortedIdeLockfiles }
 export { cleanupStaleIdeLockfiles }
 export { detectIDEs, findAvailableIDE }
+export { initializeIdeIntegration }
 export {
   detectRunningIDEs,
   detectRunningIDEsCached,
@@ -140,13 +137,3 @@ export async function closeOpenDiffs(
     // This prevents exceptions if the IDE doesn't support this operation
   }
 }
-
-export const initializeIdeIntegration =
-  createInitializeIdeIntegrationUseCase<DetectedIDEInfo>({
-    findAvailableIde: findAvailableIDE,
-    isAutoInstallEnabled: isIdeAutoInstallEnabled,
-    getTerminalIdeType,
-    isIdeExtensionInstalled: isIDEExtensionInstalled,
-    installIdeExtension: maybeInstallIDEExtension,
-    hasOnboardingBeenShown: hasIdeOnboardingDialogBeenShown,
-  })

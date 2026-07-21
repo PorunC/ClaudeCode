@@ -9,6 +9,12 @@ import {
 } from '../services/analytics/index.js'
 import { gracefulShutdownSync } from '../utils/gracefulShutdown.js'
 
+export const getTeleportErrors = getTeleportPrerequisiteErrors
+
+export function cancelTeleportPrerequisiteFlow(): void {
+  gracefulShutdownSync(0)
+}
+
 /** Compose teleport prerequisite detection, presentation, logging, and exit behavior. */
 export function createTeleportPrerequisiteCheck(
   root: Root,
@@ -16,13 +22,13 @@ export function createTeleportPrerequisiteCheck(
   return errorsToIgnore =>
     ensureTeleportPrerequisites(
       {
-        detectErrors: getTeleportPrerequisiteErrors,
+        detectErrors: getTeleportErrors,
         presentErrors: ignored =>
           presentTeleportPrerequisiteErrors(
             root,
             {
-              detectErrors: getTeleportPrerequisiteErrors,
-              onCancel: () => gracefulShutdownSync(0),
+              detectErrors: getTeleportErrors,
+              onCancel: cancelTeleportPrerequisiteFlow,
             },
             ignored,
           ),

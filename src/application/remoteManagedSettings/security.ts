@@ -4,9 +4,20 @@ import {
 
 export type SecurityCheckResult = 'approved' | 'rejected' | 'no_check_needed'
 
+export type ManagedSettingsSecurityEvent =
+  | 'shown'
+  | 'accepted'
+  | 'rejected'
+
+export type ManagedSettingsApprovalDecision = (approved: boolean) => void
+
 export type ManagedSettingsSecurityDependencies = {
   isInteractive(): boolean
-  requestApproval(settings: unknown): Promise<boolean>
+  requestApproval(
+    settings: unknown,
+    onDecision: ManagedSettingsApprovalDecision,
+  ): Promise<boolean>
+  trackEvent(event: ManagedSettingsSecurityEvent): void
 }
 
 export type ManagedSettingsSecurityCheck = (
@@ -27,7 +38,12 @@ export async function checkManagedSettingsSecurity(
   )
   if (assessment !== 'approval_required') return 'no_check_needed'
 
-  return (await dependencies.requestApproval(newSettings))
-    ? 'approved'
-    : 'rejected'
+  dependencies.trackEvent('shown')
+  const approved = await dependencies.requestApproval(
+    newSettings,
+    decision => {
+      dependencies.trackEvent(decision ? 'accepted' : 'rejected')
+    },
+  )
+  return approved ? 'approved' : 'rejected'
 }

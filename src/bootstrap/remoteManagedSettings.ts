@@ -2,6 +2,7 @@ import {
   checkManagedSettingsSecurity,
   type ManagedSettingsSecurityCheck,
 } from '../application/remoteManagedSettings/security.js'
+import { trackManagedSettingsSecurityEvent } from '../infrastructure/remoteManagedSettings/securityTelemetry.js'
 import { requestManagedSettingsApproval } from '../presentation/remoteManagedSettings/securityDialog.js'
 import { getIsInteractive } from './state.js'
 import { gracefulShutdownSync } from '../utils/gracefulShutdown.js'
@@ -17,8 +18,12 @@ export function createRemoteManagedSettingsSecurity(): RemoteManagedSettingsSecu
   const check: ManagedSettingsSecurityCheck = (cachedSettings, newSettings) =>
     checkManagedSettingsSecurity(cachedSettings, newSettings, {
       isInteractive: getIsInteractive,
-      requestApproval: settings =>
-        requestManagedSettingsApproval(settings as SettingsJson),
+      requestApproval: (settings, onDecision) =>
+        requestManagedSettingsApproval(
+          settings as SettingsJson,
+          onDecision,
+        ),
+      trackEvent: trackManagedSettingsSecurityEvent,
     })
 
   return {

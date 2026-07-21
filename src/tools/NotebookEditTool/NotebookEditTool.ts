@@ -25,7 +25,7 @@ import {
   renderToolUseErrorMessage,
   renderToolUseMessage,
   renderToolUseRejectedMessage,
-} from './UI.js'
+} from './presentationRuntime.js'
 
 export const inputSchema = lazySchema(() =>
   z.strictObject({

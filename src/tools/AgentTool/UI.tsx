@@ -8,10 +8,10 @@ import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShort
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
 import { FallbackToolUseRejectedMessage } from '../../components/FallbackToolUseRejectedMessage.js';
-import { Markdown } from '../../components/Markdown.js';
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
+import { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js';
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js';
 import { findToolByName, type Tools } from '../../Tool.js';
@@ -34,6 +34,7 @@ import type {
 } from './contract.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
+export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
 
 /**
@@ -184,63 +185,6 @@ function processProgressMessages(messages: ProgressMessage<Progress>[], tools: T
 }
 const ESTIMATED_LINES_PER_TOOL = 9;
 const TERMINAL_BUFFER_LINES = 7;
-export function AgentPromptDisplay(t0) {
-  const $ = _c(3);
-  const {
-    prompt,
-    dim: t1
-  } = t0;
-  t1 === undefined ? false : t1;
-  let t2;
-  if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-    t2 = <Text color="success" bold={true}>Prompt:</Text>;
-    $[0] = t2;
-  } else {
-    t2 = $[0];
-  }
-  let t3;
-  if ($[1] !== prompt) {
-    t3 = <Box flexDirection="column">{t2}<Box paddingLeft={2}><Markdown>{prompt}</Markdown></Box></Box>;
-    $[1] = prompt;
-    $[2] = t3;
-  } else {
-    t3 = $[2];
-  }
-  return t3;
-}
-export function AgentResponseDisplay(t0) {
-  const $ = _c(5);
-  const {
-    content
-  } = t0;
-  let t1;
-  if ($[0] === Symbol.for("react.memo_cache_sentinel")) {
-    t1 = <Text color="success" bold={true}>Response:</Text>;
-    $[0] = t1;
-  } else {
-    t1 = $[0];
-  }
-  let t2;
-  if ($[1] !== content) {
-    t2 = content.map(_temp);
-    $[1] = content;
-    $[2] = t2;
-  } else {
-    t2 = $[2];
-  }
-  let t3;
-  if ($[3] !== t2) {
-    t3 = <Box flexDirection="column">{t1}{t2}</Box>;
-    $[3] = t2;
-    $[4] = t3;
-  } else {
-    t3 = $[4];
-  }
-  return t3;
-}
-function _temp(block, index) {
-  return <Box key={index} paddingLeft={2} marginTop={index === 0 ? 0 : 1}><Markdown>{block.text}</Markdown></Box>;
-}
 type VerboseAgentTranscriptProps = {
   progressMessages: ProgressMessage<Progress>[];
   tools: Tools;

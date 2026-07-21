@@ -12,6 +12,7 @@ import { getQuerySourceForAgent } from 'src/utils/promptCategory.js';
 import { z } from 'zod/v4';
 import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js';
 import { composeAgentWorktreeCleanup } from '../../bootstrap/agentWorktreeCleanup.js';
+import { continueComposedBackgroundedAgent } from '../../bootstrap/agentAsyncLifecycle.js';
 import {
   agentToolInputSchema,
   isAgentBackgroundTasksDisabled,
@@ -47,7 +48,7 @@ import {
   validateNestedAgentTeamSpawn,
 } from '../../domain/agents/agentTeamSpawnPolicy.js';
 import { buildAgentToolResultContent } from '../../domain/agents/agentToolResultContent.js';
-import { completeAgentTask as completeAsyncAgent, createActivityDescriptionResolver, createProgressTracker, enqueueAgentNotification, failAgentTask as failAsyncAgent, getProgressUpdate, getTokenCountFromTracker, isLocalAgentTask, killAsyncAgent, registerAgentForeground, registerAsyncAgent, unregisterAgentForeground, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
+import { createActivityDescriptionResolver, createProgressTracker, getProgressUpdate, isLocalAgentTask, registerAgentForeground, registerAsyncAgent, unregisterAgentForeground, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
 import { asAgentId } from '../../types/ids.js';
 import { runWithAgentContext } from '../../utils/agentContext.js';
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
@@ -77,7 +78,7 @@ import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
 import { BackgroundHint } from '../BashTool/presentationRuntime.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
 import { setAgentColor } from './agentColorManager.js';
-import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
+import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
 import type {
@@ -836,133 +837,34 @@ export function createAgentTool(
                 // Workload: inherited via ALS at `void` invocation time,
                 // same as the async-from-start path above.
                 // Continue agent in background and return async result
-                void runWithAgentContext(syncAgentContext, async () => {
-                  let stopBackgroundedSummarization: (() => void) | undefined;
-                  try {
-                    // Clean up the foreground iterator so its finally block runs
-                    // (releases MCP connections, session hooks, prompt cache tracking, etc.)
-                    // Timeout prevents blocking if MCP server cleanup hangs.
-                    // .catch() prevents unhandled rejection if timeout wins the race.
-                    await Promise.race([agentIterator.return(undefined).catch(() => {}), sleep(1000)]);
-                    // Initialize progress tracking from existing messages
-                    const tracker = createProgressTracker();
-                    const resolveActivity2 = createActivityDescriptionResolver(toolUseContext.options.tools);
-                    for (const existingMsg of agentMessages) {
-                      updateProgressFromMessage(tracker, existingMsg, resolveActivity2, toolUseContext.options.tools);
-                    }
-                    for await (const msg of runAgent({
-                      ...runAgentParams,
-                      isAsync: true,
-                      // Agent is now running in background
-                      override: {
-                        ...runAgentParams.override,
-                        agentId: asAgentId(backgroundedTaskId),
-                        abortController: task.abortController
-                      },
-                      onCacheSafeParams: getSdkAgentProgressSummariesEnabled() ? (params: CacheSafeParams) => {
-                        const {
-                          stop
-                        } = startAgentSummarization(backgroundedTaskId, asAgentId(backgroundedTaskId), params, rootSetAppState);
-                        stopBackgroundedSummarization = stop;
-                      } : undefined
-                    })) {
-                      agentMessages.push(msg);
-
-                      // Track progress for backgrounded agents
-                      updateProgressFromMessage(tracker, msg, resolveActivity2, toolUseContext.options.tools);
-                      updateAsyncAgentProgress(backgroundedTaskId, getProgressUpdate(tracker), rootSetAppState);
-                      const lastToolName = getLastToolUseName(msg);
-                      if (lastToolName) {
-                        emitTaskProgress(tracker, backgroundedTaskId, toolUseContext.toolUseId, description, startTime, lastToolName);
-                      }
-                    }
-                    const agentResult = finalizeComposedAgentTool(agentMessages, backgroundedTaskId, metadata);
-
-                    // Mark task completed FIRST so TaskOutput(block=true)
-                    // unblocks immediately. classifyHandoffIfNeeded and
-                    // cleanupWorktreeIfNeeded can hang — they must not gate
-                    // the status transition (gh-20236).
-                    completeAsyncAgent(agentResult, rootSetAppState);
-
-                    // Extract text from agent result content for the notification
-                    let finalMessage = extractTextContent(agentResult.content, '\n');
-                    if (feature('TRANSCRIPT_CLASSIFIER')) {
-                      const backgroundedAppState = toolUseContext.getAppState();
-                      const handoffWarning = await classifyHandoffIfNeeded({
-                        agentMessages,
-                        tools: toolUseContext.options.tools,
-                        toolPermissionContext: backgroundedAppState.toolPermissionContext,
-                        abortSignal: task.abortController!.signal,
-                        subagentType: selectedAgent.agentType,
-                        totalToolUseCount: agentResult.totalToolUseCount
-                      });
-                      if (handoffWarning) {
-                        finalMessage = `${handoffWarning}\n\n${finalMessage}`;
-                      }
-                    }
-
-                    // Clean up worktree before notification so we can include it
-                    const worktreeResult = await cleanupWorktreeIfNeeded();
-                    enqueueAgentNotification({
-                      taskId: backgroundedTaskId,
-                      description,
-                      status: 'completed',
-                      setAppState: rootSetAppState,
-                      finalMessage,
-                      usage: {
-                        totalTokens: getTokenCountFromTracker(tracker),
-                        toolUses: agentResult.totalToolUseCount,
-                        durationMs: agentResult.totalDurationMs
-                      },
-                      toolUseId: toolUseContext.toolUseId,
-                      ...worktreeResult
-                    });
-                  } catch (error) {
-                    if (error instanceof AbortError) {
-                      // Transition status BEFORE worktree cleanup so
-                      // TaskOutput unblocks even if git hangs (gh-20236).
-                      killAsyncAgent(backgroundedTaskId, rootSetAppState);
-                      logEvent('tengu_agent_tool_terminated', {
-                        agent_type: metadata.agentType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                        model: metadata.resolvedAgentModel as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-                        duration_ms: Date.now() - metadata.startTime,
-                        is_async: true,
-                        is_built_in_agent: metadata.isBuiltInAgent,
-                        reason: 'user_cancel_background' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-                      });
-                      const worktreeResult = await cleanupWorktreeIfNeeded();
-                      const partialResult = extractPartialResult(agentMessages);
-                      enqueueAgentNotification({
-                        taskId: backgroundedTaskId,
-                        description,
-                        status: 'killed',
-                        setAppState: rootSetAppState,
-                        toolUseId: toolUseContext.toolUseId,
-                        finalMessage: partialResult,
-                        ...worktreeResult
-                      });
-                      return;
-                    }
-                    const errMsg = errorMessage(error);
-                    failAsyncAgent(backgroundedTaskId, errMsg, rootSetAppState);
-                    const worktreeResult = await cleanupWorktreeIfNeeded();
-                    enqueueAgentNotification({
-                      taskId: backgroundedTaskId,
-                      description,
-                      status: 'failed',
-                      error: errMsg,
-                      setAppState: rootSetAppState,
-                      toolUseId: toolUseContext.toolUseId,
-                      ...worktreeResult
-                    });
-                  } finally {
-                    stopBackgroundedSummarization?.();
-                    clearInvokedSkillsForAgent(syncAgentId);
-                    clearDumpState(syncAgentId);
-                    // Note: worktree cleanup is done before enqueueAgentNotification
-                    // in both try and catch paths so we can include worktree info
-                  }
-                });
+                void runWithAgentContext(syncAgentContext, () =>
+                  continueComposedBackgroundedAgent({
+                    taskId: backgroundedTaskId,
+                    abortController: task.abortController!,
+                    agentIterator,
+                    makeStream: onCacheSafeParams =>
+                      runAgent({
+                        ...runAgentParams,
+                        isAsync: true,
+                        override: {
+                          ...runAgentParams.override,
+                          agentId: asAgentId(backgroundedTaskId),
+                          abortController: task.abortController!,
+                        },
+                        onCacheSafeParams,
+                      }),
+                    initialMessages: agentMessages,
+                    metadata,
+                    description,
+                    toolUseContext,
+                    rootSetAppState,
+                    agentIdForCleanup: syncAgentId,
+                    enableSummarization:
+                      getSdkAgentProgressSummariesEnabled(),
+                    getWorktreeResult: cleanupWorktreeIfNeeded,
+                    classifyHandoff: input => classifyHandoffIfNeeded(input),
+                  }),
+                );
 
                 // Return async_launched result immediately
                 const canReadOutputFile = toolUseContext.options.tools.some(t => toolMatchesName(t, FILE_READ_TOOL_NAME) || toolMatchesName(t, BASH_TOOL_NAME));

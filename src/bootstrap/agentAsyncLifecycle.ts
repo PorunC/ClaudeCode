@@ -5,6 +5,10 @@ import {
   type AgentAsyncLifecycleDependencies as AgentAsyncLifecyclePorts,
   type AgentLifecycleResult,
 } from '../application/agents/runAsyncAgentLifecycle.js'
+import {
+  continueBackgroundedAgent,
+  type ContinueBackgroundedAgentDependencies,
+} from '../application/agents/continueBackgroundedAgent.js'
 import type { AgentCompletionMetadata } from '../application/agents/finalizeAgentTool.js'
 import { clearInvokedSkillsForAgent } from './state.js'
 import { finalizeAgentTool } from './agentCompletion.js'
@@ -37,6 +41,7 @@ import {
   updateProgressFromMessage,
 } from '../tasks/LocalAgentTask/LocalAgentTask.js'
 import { emitTaskProgress as emitTaskProgressEvent } from '../utils/task/sdkProgress.js'
+import { sleep } from '../utils/sleep.js'
 
 type SetAppState = (update: (previous: AppState) => AppState) => void
 
@@ -89,26 +94,12 @@ export type ComposedAgentAsyncLifecycleInput = {
   classifyHandoff: AgentAsyncLifecycleDependencies['classifyHandoff']
 }
 
-/** Compose concrete task, telemetry, and ToolUseContext adapters once. */
-export function runComposedAgentAsyncLifecycle(
-  input: ComposedAgentAsyncLifecycleInput,
-): Promise<void> {
-  const {
-    taskId,
-    abortController,
-    makeStream,
-    metadata,
-    description,
-    toolUseContext,
-    rootSetAppState,
-    agentIdForCleanup,
-    enableSummarization,
-    getWorktreeResult,
-    classifyHandoff,
-  } = input
+function createAgentAsyncLifecycleDependencies(
+  toolUseContext: ToolUseContext,
+  classifyHandoff: AgentAsyncLifecycleDependencies['classifyHandoff'],
+): AgentAsyncLifecycleDependencies {
   const tools = toolUseContext.options.tools
-
-  const dependencies: AgentAsyncLifecycleDependencies = {
+  return {
     createProgressTracker,
     createActivityDescriptionResolver,
     updateProgressFromMessage,
@@ -182,6 +173,29 @@ export function runComposedAgentAsyncLifecycle(
       clearDumpState(id)
     },
   }
+}
+
+/** Compose concrete task, telemetry, and ToolUseContext adapters once. */
+export function runComposedAgentAsyncLifecycle(
+  input: ComposedAgentAsyncLifecycleInput,
+): Promise<void> {
+  const {
+    taskId,
+    abortController,
+    makeStream,
+    metadata,
+    description,
+    toolUseContext,
+    rootSetAppState,
+    agentIdForCleanup,
+    enableSummarization,
+    getWorktreeResult,
+    classifyHandoff,
+  } = input
+  const dependencies = createAgentAsyncLifecycleDependencies(
+    toolUseContext,
+    classifyHandoff,
+  )
 
   return runAsyncAgentLifecycleApplication({
     taskId,
@@ -194,6 +208,62 @@ export function runComposedAgentAsyncLifecycle(
     agentIdForCleanup,
     enableSummarization,
     getWorktreeResult,
+    dependencies,
+  })
+}
+
+export type ComposedContinueBackgroundedAgentInput = {
+  taskId: string
+  abortController: AbortController
+  agentIterator: AsyncGenerator<Message, void>
+  makeStream(
+    onCacheSafeParams: ((params: CacheSafeParams) => void) | undefined,
+  ): AsyncGenerator<Message, void>
+  initialMessages: Message[]
+  metadata: AgentCompletionMetadata
+  description: string
+  toolUseContext: ToolUseContext
+  rootSetAppState: SetAppState
+  agentIdForCleanup: string
+  enableSummarization: boolean
+  getWorktreeResult(): Promise<{
+    worktreePath?: string
+    worktreeBranch?: string
+  }>
+  classifyHandoff: AgentAsyncLifecycleDependencies['classifyHandoff']
+}
+
+/** Compose the continuation path after a foreground Agent is backgrounded. */
+export function continueComposedBackgroundedAgent(
+  input: ComposedContinueBackgroundedAgentInput,
+): Promise<void> {
+  const dependencies: ContinueBackgroundedAgentDependencies<
+    AppState,
+    Tools,
+    ProgressTracker,
+    CacheSafeParams,
+    AppState['toolPermissionContext']
+  > = {
+    ...createAgentAsyncLifecycleDependencies(
+      input.toolUseContext,
+      input.classifyHandoff,
+    ),
+    sleep,
+  }
+
+  return continueBackgroundedAgent({
+    taskId: input.taskId,
+    abortController: input.abortController,
+    agentIterator: input.agentIterator,
+    makeStream: input.makeStream,
+    initialMessages: input.initialMessages,
+    metadata: input.metadata,
+    description: input.description,
+    toolUseId: input.toolUseContext.toolUseId,
+    rootSetAppState: input.rootSetAppState,
+    agentIdForCleanup: input.agentIdForCleanup,
+    enableSummarization: input.enableSummarization,
+    getWorktreeResult: input.getWorktreeResult,
     dependencies,
   })
 }

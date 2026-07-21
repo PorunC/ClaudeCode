@@ -32,7 +32,7 @@ export type AgentLifecycleNotification = {
 
 export type AgentLifecycleTermination = {
   metadata: AgentCompletionMetadata
-  reason: 'user_kill_async'
+  reason: 'user_kill_async' | 'user_cancel_background'
   durationMs: number
 }
 

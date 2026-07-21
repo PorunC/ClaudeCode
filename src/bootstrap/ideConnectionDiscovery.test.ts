@@ -16,7 +16,13 @@ test('preserves IDE connection discovery facade identities', () => {
 })
 
 test('keeps discovery I/O in composition and out of active callers', async () => {
-  const [compatibility, integration, command, statusIndicator] =
+  const [
+    compatibility,
+    integration,
+    command,
+    statusIndicator,
+    statusNotifications,
+  ] =
     await Promise.all([
       Bun.file(new URL('../utils/ide.ts', import.meta.url)).text(),
       Bun.file(new URL('./ideIntegration.ts', import.meta.url)).text(),
@@ -27,6 +33,9 @@ test('keeps discovery I/O in composition and out of active callers', async () =>
           import.meta.url,
         ),
       ).text(),
+      Bun.file(
+        new URL('./ideStatusNotifications.ts', import.meta.url),
+      ).text(),
     ])
 
   expect(compatibility).toContain('/bootstrap/ideConnectionDiscovery.js')
@@ -35,7 +44,11 @@ test('keeps discovery I/O in composition and out of active callers', async () =>
   expect(compatibility).not.toContain('CLAUDE_CODE_IDE_SKIP_VALID_CHECK')
   expect(integration).toContain("from './ideConnectionDiscovery.js'")
   expect(command).toContain('/bootstrap/ideConnectionDiscovery.js')
-  expect(statusIndicator).toContain(
+  expect(statusIndicator).toContain('/bootstrap/ideStatusNotifications.js')
+  expect(statusIndicator).not.toContain(
     '/bootstrap/ideConnectionDiscovery.js',
+  )
+  expect(statusNotifications).toContain(
+    "from './ideConnectionDiscovery.js'",
   )
 })

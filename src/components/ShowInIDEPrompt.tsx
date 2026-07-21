@@ -1,9 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
-import { basename, relative } from 'path';
 import React from 'react';
 import { Box, Text } from '../ink.js';
-import { isSupportedVSCodeTerminal } from '../bootstrap/ideTerminal.js';
-import { getCwd } from '../utils/cwd.js';
+import { showInIdePromptQueries } from '../bootstrap/showInIdePrompt.js';
 import { Select } from './CustomSelect/index.js';
 import { Pane } from './design-system/Pane.js';
 import type { PermissionOption, PermissionOptionWithLabel } from './permissions/FilePermissionDialog/permissionOptions.js';
@@ -49,7 +47,8 @@ export function ShowInIDEPrompt(t0) {
   }
   let t2;
   if ($[2] !== symlinkTarget) {
-    t2 = symlinkTarget && <Text color="warning">{relative(getCwd(), symlinkTarget).startsWith("..") ? `This will modify ${symlinkTarget} (outside working directory) via a symlink` : `Symlink target: ${symlinkTarget}`}</Text>;
+    const symlinkContext = symlinkTarget && showInIdePromptQueries.getSymlinkContext(symlinkTarget);
+    t2 = symlinkContext && <Text color="warning">{symlinkContext.isOutsideWorkingDirectory ? `This will modify ${symlinkContext.target} (outside working directory) via a symlink` : `Symlink target: ${symlinkContext.target}`}</Text>;
     $[2] = symlinkTarget;
     $[3] = t2;
   } else {
@@ -57,14 +56,14 @@ export function ShowInIDEPrompt(t0) {
   }
   let t3;
   if ($[4] === Symbol.for("react.memo_cache_sentinel")) {
-    t3 = isSupportedVSCodeTerminal() && <Text dimColor={true}>Save file to continue…</Text>;
+    t3 = showInIdePromptQueries.shouldShowSaveFileHint() && <Text dimColor={true}>Save file to continue…</Text>;
     $[4] = t3;
   } else {
     t3 = $[4];
   }
   let t4;
   if ($[5] !== filePath) {
-    t4 = basename(filePath);
+    t4 = showInIdePromptQueries.getFileName(filePath);
     $[5] = filePath;
     $[6] = t4;
   } else {

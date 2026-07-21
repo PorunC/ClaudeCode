@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'bun:test'
+import { call as configCall } from '../commands/config/config.js'
+import { call as statusCall } from '../commands/status/status.js'
+import { call as usageCall } from '../commands/usage/usage.js'
+import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
+import {
+  configSettingsCommandCall,
+  statusSettingsCommandCall,
+  usageSettingsCommandCall,
+} from './settingsCommands.js'
+
+describe('Settings command composition', () => {
+  test('preserves every lazy command call through its compatibility facade', () => {
+    expect(configCall).toBe(configSettingsCommandCall)
+    expect(statusCall).toBe(statusSettingsCommandCall)
+    expect(usageCall).toBe(usageSettingsCommandCall)
+  })
+
+  test('binds production loading once and threads it through Settings', async () => {
+    const [bootstrapSource, settingsSource, configSource] = await Promise.all([
+      Bun.file(new URL('./settingsCommands.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL('../components/Settings/SettingsPanel.tsx', import.meta.url),
+      ).text(),
+      Bun.file(
+        new URL('../components/Settings/Config.tsx', import.meta.url),
+      ).text(),
+    ])
+
+    expect(bootstrapSource).toContain('createSettingsCommandCall')
+    expect(bootstrapSource).toContain("'Config'")
+    expect(bootstrapSource).toContain("'Status'")
+    expect(bootstrapSource).toContain("'Usage'")
+    expect(bootstrapSource.match(/loadOutputStyleCatalog/g)?.length).toBe(4)
+    expect(settingsSource).toContain(
+      'loadOutputStyleCatalog={loadOutputStyleCatalog}',
+    )
+    expect(configSource).toContain(
+      "from '../../presentation/settings/OutputStylePicker.js'",
+    )
+    expect(configSource).toContain(
+      'loadCatalog={loadOutputStyleCatalog}',
+    )
+    expect(configSource).not.toContain("from '../OutputStylePicker.js'")
+
+    const element = await configSettingsCommandCall(
+      () => {},
+      {} as never,
+      '',
+    )
+    if (!element || typeof element !== 'object' || !('props' in element)) {
+      throw new Error('expected composed Settings element')
+    }
+    expect(element.props.loadOutputStyleCatalog).toBe(
+      loadOutputStyleCatalog,
+    )
+  })
+})

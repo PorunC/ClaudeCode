@@ -5,6 +5,7 @@ import { Box, Text, useTheme, useThemeSetting, useTerminalFocus } from '../../in
 import type { KeyboardEvent } from '../../ink/events/keyboard-event.js';
 import * as React from 'react';
 import { useState, useCallback } from 'react';
+import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js';
 import { useKeybinding, useKeybindings } from '../../keybindings/useKeybinding.js';
 import figures from 'figures';
 import { type GlobalConfig, saveGlobalConfig, getCurrentProjectConfig, type OutputStyle } from '../../utils/config.js';
@@ -26,7 +27,7 @@ import { ClaudeMdExternalIncludesDialog } from '../ClaudeMdExternalIncludesDialo
 import { ChannelDowngradeDialog, type ChannelDowngradeChoice } from '../ChannelDowngradeDialog.js';
 import { Dialog } from '../design-system/Dialog.js';
 import { Select } from '../CustomSelect/index.js';
-import { OutputStylePicker } from '../OutputStylePicker.js';
+import { OutputStylePicker, type OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js';
 import { LanguagePicker } from '../LanguagePicker.js';
 import { getExternalClaudeMdIncludes, getMemoryFiles, hasExternalClaudeMdIncludes } from 'src/utils/claudemd.js';
 import { KeyboardShortcutHint } from '../design-system/KeyboardShortcutHint.js';
@@ -58,6 +59,7 @@ type Props = {
   setTabsHidden: (hidden: boolean) => void;
   onIsSearchModeChange?: (inSearchMode: boolean) => void;
   contentHeight?: number;
+  loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>;
 };
 type SettingBase = {
   id: string;
@@ -89,7 +91,8 @@ export function Config({
   context,
   setTabsHidden,
   onIsSearchModeChange,
-  contentHeight
+  contentHeight,
+  loadOutputStyleCatalog
 }: Props): React.ReactNode {
   const {
     headerFocused,
@@ -1532,7 +1535,7 @@ export function Config({
             </Byline>
           </Text>
         </> : showSubmenu === 'OutputStyle' ? <>
-          <OutputStylePicker initialStyle={currentOutputStyle} onComplete={style => {
+          <OutputStylePicker loadCatalog={loadOutputStyleCatalog} initialStyle={currentOutputStyle} onComplete={style => {
         isDirty.current = true;
         setCurrentOutputStyle(style ?? DEFAULT_OUTPUT_STYLE_NAME);
         setShowSubmenu(null);

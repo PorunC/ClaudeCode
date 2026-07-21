@@ -231,10 +231,13 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
     // consent for an unavailable feature is pointless. The
     // verifyAutoModeGateAccess notification will explain why instead.
     if (permissionMode === 'auto' && !hasAutoModeOptIn()) {
-      const {
+      const [{
         AutoModeOptInDialog
-      } = await import('./components/AutoModeOptInDialog.js');
-      await showSetupDialog(root, done => <AutoModeOptInDialog onAccept={done} onDecline={() => gracefulShutdownSync(1)} declineExits />);
+      }, {
+        autoModeOptInConsent,
+        declineAutoModeAtStartup
+      }] = await Promise.all([import('./components/AutoModeOptInDialog.js'), import('./bootstrap/autoModeOptInConsent.js')]);
+      await showSetupDialog(root, done => <AutoModeOptInDialog consent={autoModeOptInConsent} onAccept={done} onDecline={declineAutoModeAtStartup} declineExits />);
     }
   }
 

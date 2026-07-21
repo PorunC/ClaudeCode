@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import figures from 'figures';
 import * as React from 'react';
 import { color, Text } from '../ink.js';
+import { formatAccountStatusProperties, formatAPIProviderStatusProperties, type APIProviderStatus } from '../presentation/status/authStatusProperties.js';
 import type { MCPServerConnection } from '../services/mcp/types.js';
 import { getAccountInformation, isClaudeAISubscriber } from './auth.js';
 import { getAWSRegion, getDefaultVertexRegion, isEnvTruthy } from './envUtils.js';
@@ -165,157 +166,50 @@ export function buildSettingSourcesProperties(): Property[] {
 }
 export function buildAccountProperties(): Property[] {
   const accountInfo = getAccountInformation();
-  if (!accountInfo) {
-    return [];
-  }
-  const properties: Property[] = [];
-  if (accountInfo.subscription) {
-    properties.push({
-      label: 'Login method',
-      value: `${accountInfo.subscription} Account`
-    });
-  }
-  if (accountInfo.tokenSource) {
-    properties.push({
-      label: 'Auth token',
-      value: accountInfo.tokenSource
-    });
-  }
-  if (accountInfo.apiKeySource) {
-    properties.push({
-      label: 'API key',
-      value: accountInfo.apiKeySource
-    });
-  }
-
-  // Hide sensitive account info in demo mode
-  if (accountInfo.organization && !process.env.IS_DEMO) {
-    properties.push({
-      label: 'Organization',
-      value: accountInfo.organization
-    });
-  }
-  if (accountInfo.email && !process.env.IS_DEMO) {
-    properties.push({
-      label: 'Email',
-      value: accountInfo.email
-    });
-  }
-  return properties;
+  return formatAccountStatusProperties(accountInfo, Boolean(process.env.IS_DEMO));
 }
 export function buildAPIProviderProperties(): Property[] {
   const apiProvider = getAPIProvider();
-  const properties: Property[] = [];
-  if (apiProvider !== 'firstParty') {
-    const providerLabel = {
-      bedrock: 'AWS Bedrock',
-      vertex: 'Google Vertex AI',
-      foundry: 'Microsoft Foundry'
-    }[apiProvider];
-    properties.push({
-      label: 'API provider',
-      value: providerLabel
-    });
-  }
+  let providerStatus: APIProviderStatus = {
+    apiProvider
+  };
   if (apiProvider === 'firstParty') {
-    const anthropicBaseUrl = process.env.ANTHROPIC_BASE_URL;
-    if (anthropicBaseUrl) {
-      properties.push({
-        label: 'Anthropic base URL',
-        value: anthropicBaseUrl
-      });
-    }
+    providerStatus = {
+      ...providerStatus,
+      anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL
+    };
   } else if (apiProvider === 'bedrock') {
-    const bedrockBaseUrl = process.env.BEDROCK_BASE_URL;
-    if (bedrockBaseUrl) {
-      properties.push({
-        label: 'Bedrock base URL',
-        value: bedrockBaseUrl
-      });
-    }
-    properties.push({
-      label: 'AWS region',
-      value: getAWSRegion()
-    });
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_BEDROCK_AUTH)) {
-      properties.push({
-        value: 'AWS auth skipped'
-      });
-    }
+    providerStatus = {
+      ...providerStatus,
+      bedrockBaseUrl: process.env.BEDROCK_BASE_URL,
+      awsRegion: getAWSRegion(),
+      isBedrockAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_BEDROCK_AUTH)
+    };
   } else if (apiProvider === 'vertex') {
-    const vertexBaseUrl = process.env.VERTEX_BASE_URL;
-    if (vertexBaseUrl) {
-      properties.push({
-        label: 'Vertex base URL',
-        value: vertexBaseUrl
-      });
-    }
-    const gcpProject = process.env.ANTHROPIC_VERTEX_PROJECT_ID;
-    if (gcpProject) {
-      properties.push({
-        label: 'GCP project',
-        value: gcpProject
-      });
-    }
-    properties.push({
-      label: 'Default region',
-      value: getDefaultVertexRegion()
-    });
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_VERTEX_AUTH)) {
-      properties.push({
-        value: 'GCP auth skipped'
-      });
-    }
+    providerStatus = {
+      ...providerStatus,
+      vertexBaseUrl: process.env.VERTEX_BASE_URL,
+      gcpProject: process.env.ANTHROPIC_VERTEX_PROJECT_ID,
+      defaultVertexRegion: getDefaultVertexRegion(),
+      isVertexAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_VERTEX_AUTH)
+    };
   } else if (apiProvider === 'foundry') {
-    const foundryBaseUrl = process.env.ANTHROPIC_FOUNDRY_BASE_URL;
-    if (foundryBaseUrl) {
-      properties.push({
-        label: 'Microsoft Foundry base URL',
-        value: foundryBaseUrl
-      });
-    }
-    const foundryResource = process.env.ANTHROPIC_FOUNDRY_RESOURCE;
-    if (foundryResource) {
-      properties.push({
-        label: 'Microsoft Foundry resource',
-        value: foundryResource
-      });
-    }
-    if (isEnvTruthy(process.env.CLAUDE_CODE_SKIP_FOUNDRY_AUTH)) {
-      properties.push({
-        value: 'Microsoft Foundry auth skipped'
-      });
-    }
+    providerStatus = {
+      ...providerStatus,
+      foundryBaseUrl: process.env.ANTHROPIC_FOUNDRY_BASE_URL,
+      foundryResource: process.env.ANTHROPIC_FOUNDRY_RESOURCE,
+      isFoundryAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_FOUNDRY_AUTH)
+    };
   }
   const proxyUrl = getProxyUrl();
-  if (proxyUrl) {
-    properties.push({
-      label: 'Proxy',
-      value: proxyUrl
-    });
-  }
   const mtlsConfig = getMTLSConfig();
-  if (process.env.NODE_EXTRA_CA_CERTS) {
-    properties.push({
-      label: 'Additional CA cert(s)',
-      value: process.env.NODE_EXTRA_CA_CERTS
-    });
-  }
-  if (mtlsConfig) {
-    if (mtlsConfig.cert && process.env.CLAUDE_CODE_CLIENT_CERT) {
-      properties.push({
-        label: 'mTLS client cert',
-        value: process.env.CLAUDE_CODE_CLIENT_CERT
-      });
-    }
-    if (mtlsConfig.key && process.env.CLAUDE_CODE_CLIENT_KEY) {
-      properties.push({
-        label: 'mTLS client key',
-        value: process.env.CLAUDE_CODE_CLIENT_KEY
-      });
-    }
-  }
-  return properties;
+  return formatAPIProviderStatusProperties({
+    ...providerStatus,
+    proxyUrl,
+    additionalCACertificates: process.env.NODE_EXTRA_CA_CERTS,
+    mtlsClientCertificate: mtlsConfig?.cert ? process.env.CLAUDE_CODE_CLIENT_CERT : undefined,
+    mtlsClientKey: mtlsConfig?.key ? process.env.CLAUDE_CODE_CLIENT_KEY : undefined
+  });
 }
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
   let modelLabel = modelDisplayString(mainLoopModel);

@@ -1,4 +1,3 @@
-import { execa } from 'execa'
 import capitalize from 'lodash-es/capitalize.js'
 import memoize from 'lodash-es/memoize.js'
 import { basename, sep as pathSeparator, resolve } from 'path'
@@ -8,6 +7,11 @@ import {
   type IdeExtensionInstallationStatus,
 } from '../application/ide/initializeIdeIntegration.js'
 import { cleanupStaleIdeLockfiles } from '../bootstrap/ideLockfileCleanup.js'
+import {
+  detectRunningIDEs,
+  detectRunningIDEsCached,
+  resetDetectRunningIDEs,
+} from '../bootstrap/ideRunningDetection.js'
 import { getIsScrollDraining, getOriginalCwd } from '../bootstrap/state.js'
 import {
   getKnownIdeDisplayName,
@@ -61,6 +65,11 @@ export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 export { getIdeLockfilesPaths, getSortedIdeLockfiles }
 export { cleanupStaleIdeLockfiles }
 export {
+  detectRunningIDEs,
+  detectRunningIDEsCached,
+  resetDetectRunningIDEs,
+}
+export {
   isCursorInstalled,
   isIDEExtensionInstalled,
   isVSCodeInstalled,
@@ -81,108 +90,6 @@ function makeAncestorPidLookup(): () => Promise<Set<number>> {
     }
     return promise
   }
-}
-
-type IdeProcessDetectionConfig = {
-  processKeywordsMac: string[]
-  processKeywordsWindows: string[]
-  processKeywordsLinux: string[]
-}
-
-const ideProcessDetectionConfigs: Record<
-  IdeType,
-  IdeProcessDetectionConfig
-> = {
-  cursor: {
-    processKeywordsMac: ['Cursor Helper', 'Cursor.app'],
-    processKeywordsWindows: ['cursor.exe'],
-    processKeywordsLinux: ['cursor'],
-  },
-  windsurf: {
-    processKeywordsMac: ['Windsurf Helper', 'Windsurf.app'],
-    processKeywordsWindows: ['windsurf.exe'],
-    processKeywordsLinux: ['windsurf'],
-  },
-  vscode: {
-    processKeywordsMac: ['Visual Studio Code', 'Code Helper'],
-    processKeywordsWindows: ['code.exe'],
-    processKeywordsLinux: ['code'],
-  },
-  intellij: {
-    processKeywordsMac: ['IntelliJ IDEA'],
-    processKeywordsWindows: ['idea64.exe'],
-    processKeywordsLinux: ['idea', 'intellij'],
-  },
-  pycharm: {
-    processKeywordsMac: ['PyCharm'],
-    processKeywordsWindows: ['pycharm64.exe'],
-    processKeywordsLinux: ['pycharm'],
-  },
-  webstorm: {
-    processKeywordsMac: ['WebStorm'],
-    processKeywordsWindows: ['webstorm64.exe'],
-    processKeywordsLinux: ['webstorm'],
-  },
-  phpstorm: {
-    processKeywordsMac: ['PhpStorm'],
-    processKeywordsWindows: ['phpstorm64.exe'],
-    processKeywordsLinux: ['phpstorm'],
-  },
-  rubymine: {
-    processKeywordsMac: ['RubyMine'],
-    processKeywordsWindows: ['rubymine64.exe'],
-    processKeywordsLinux: ['rubymine'],
-  },
-  clion: {
-    processKeywordsMac: ['CLion'],
-    processKeywordsWindows: ['clion64.exe'],
-    processKeywordsLinux: ['clion'],
-  },
-  goland: {
-    processKeywordsMac: ['GoLand'],
-    processKeywordsWindows: ['goland64.exe'],
-    processKeywordsLinux: ['goland'],
-  },
-  rider: {
-    processKeywordsMac: ['Rider'],
-    processKeywordsWindows: ['rider64.exe'],
-    processKeywordsLinux: ['rider'],
-  },
-  datagrip: {
-    processKeywordsMac: ['DataGrip'],
-    processKeywordsWindows: ['datagrip64.exe'],
-    processKeywordsLinux: ['datagrip'],
-  },
-  appcode: {
-    processKeywordsMac: ['AppCode'],
-    processKeywordsWindows: ['appcode.exe'],
-    processKeywordsLinux: ['appcode'],
-  },
-  dataspell: {
-    processKeywordsMac: ['DataSpell'],
-    processKeywordsWindows: ['dataspell64.exe'],
-    processKeywordsLinux: ['dataspell'],
-  },
-  aqua: {
-    processKeywordsMac: [], // Do not auto-detect since aqua is too common
-    processKeywordsWindows: ['aqua64.exe'],
-    processKeywordsLinux: [],
-  },
-  gateway: {
-    processKeywordsMac: [], // Do not auto-detect since gateway is too common
-    processKeywordsWindows: ['gateway64.exe'],
-    processKeywordsLinux: [],
-  },
-  fleet: {
-    processKeywordsMac: [], // Do not auto-detect since fleet is too common
-    processKeywordsWindows: ['fleet.exe'],
-    processKeywordsLinux: [],
-  },
-  androidstudio: {
-    processKeywordsMac: ['Android Studio'],
-    processKeywordsWindows: ['studio64.exe'],
-    processKeywordsLinux: ['android-studio'],
-  },
 }
 
 export const isSupportedVSCodeTerminal = memoize(() => {
@@ -422,116 +329,6 @@ export function hasAccessToIDEExtensionDiffFeature(
   return mcpClients.some(
     client => client.type === 'connected' && client.name === 'ide',
   )
-}
-
-// Cache for IDE detection results
-let cachedRunningIDEs: IdeType[] | null = null
-
-/**
- * Internal implementation of IDE detection.
- */
-async function detectRunningIDEsImpl(): Promise<IdeType[]> {
-  const runningIDEs: IdeType[] = []
-
-  try {
-    const platform = getPlatform()
-    if (platform === 'macos') {
-      // On macOS, use ps with process name matching
-      const result = await execa(
-        'ps aux | grep -E "Visual Studio Code|Code Helper|Cursor Helper|Windsurf Helper|IntelliJ IDEA|PyCharm|WebStorm|PhpStorm|RubyMine|CLion|GoLand|Rider|DataGrip|AppCode|DataSpell|Aqua|Gateway|Fleet|Android Studio" | grep -v grep',
-        { shell: true, reject: false },
-      )
-      const stdout = result.stdout ?? ''
-      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
-        for (const keyword of config.processKeywordsMac) {
-          if (stdout.includes(keyword)) {
-            runningIDEs.push(ide as IdeType)
-            break
-          }
-        }
-      }
-    } else if (platform === 'windows') {
-      // On Windows, use tasklist with findstr for multiple patterns
-      const result = await execa(
-        'tasklist | findstr /I "Code.exe Cursor.exe Windsurf.exe idea64.exe pycharm64.exe webstorm64.exe phpstorm64.exe rubymine64.exe clion64.exe goland64.exe rider64.exe datagrip64.exe appcode.exe dataspell64.exe aqua64.exe gateway64.exe fleet.exe studio64.exe"',
-        { shell: true, reject: false },
-      )
-      const stdout = result.stdout ?? ''
-
-      const normalizedStdout = stdout.toLowerCase()
-
-      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
-        for (const keyword of config.processKeywordsWindows) {
-          if (normalizedStdout.includes(keyword.toLowerCase())) {
-            runningIDEs.push(ide as IdeType)
-            break
-          }
-        }
-      }
-    } else if (platform === 'linux') {
-      // On Linux, use ps with process name matching
-      const result = await execa(
-        'ps aux | grep -E "code|cursor|windsurf|idea|pycharm|webstorm|phpstorm|rubymine|clion|goland|rider|datagrip|dataspell|aqua|gateway|fleet|android-studio" | grep -v grep',
-        { shell: true, reject: false },
-      )
-      const stdout = result.stdout ?? ''
-
-      const normalizedStdout = stdout.toLowerCase()
-
-      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
-        for (const keyword of config.processKeywordsLinux) {
-          if (normalizedStdout.includes(keyword)) {
-            if (ide !== 'vscode') {
-              runningIDEs.push(ide as IdeType)
-              break
-            } else if (
-              !normalizedStdout.includes('cursor') &&
-              !normalizedStdout.includes('appcode')
-            ) {
-              // Special case conflicting keywords from some of the IDEs.
-              runningIDEs.push(ide as IdeType)
-              break
-            }
-          }
-        }
-      }
-    }
-  } catch (error) {
-    // If process detection fails, return empty array
-    logError(error as Error)
-  }
-
-  return runningIDEs
-}
-
-/**
- * Detects running IDEs and returns an array of IdeType for those that are running.
- * This performs fresh detection (~150ms) and updates the cache for subsequent
- * detectRunningIDEsCached() calls.
- */
-export async function detectRunningIDEs(): Promise<IdeType[]> {
-  const result = await detectRunningIDEsImpl()
-  cachedRunningIDEs = result
-  return result
-}
-
-/**
- * Returns cached IDE detection results, or performs detection if cache is empty.
- * Use this for performance-sensitive paths like tips where fresh results aren't needed.
- */
-export async function detectRunningIDEsCached(): Promise<IdeType[]> {
-  if (cachedRunningIDEs === null) {
-    return detectRunningIDEs()
-  }
-  return cachedRunningIDEs
-}
-
-/**
- * Resets the cache for detectRunningIDEsCached.
- * Exported for testing - allows resetting state between tests.
- */
-export function resetDetectRunningIDEs(): void {
-  cachedRunningIDEs = null
 }
 
 export function getConnectedIdeName(

@@ -22,12 +22,13 @@ import {
   type McpServerType,
 } from '../mcp/toolServerMetadata.js'
 export type { McpServerType } from '../mcp/toolServerMetadata.js'
+import { classifyToolError } from '../telemetry/toolErrorClassification.js'
+export { classifyToolError }
 import {
   buildToolParametersForTelemetry,
   buildToolSpanAttributes,
   getToolFileExtensionForAnalytics,
 } from '../telemetry/toolExecutionDetails.js'
-import { classifyErrorDescriptor } from '../../shared/errors/classifyError.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import {
   extractToolInputForTelemetry,
@@ -72,9 +73,7 @@ import { logForDebugging } from '../../utils/debug.js'
 import {
   AbortError,
   errorMessage,
-  getErrnoCode,
   ShellError,
-  TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
 } from '../../utils/errors.js'
 import { logError } from '../../utils/log.js'
 import { createUserMessage } from '../messages/createUserMessage.js'
@@ -135,30 +134,6 @@ export const HOOK_TIMING_DISPLAY_THRESHOLD_MS = 500
 /** Log a debug warning when hooks/permission-decision block for this long. Matches
  * BashTool's PROGRESS_THRESHOLD_MS — the collapsed view feels stuck past this. */
 const SLOW_PHASE_LOG_THRESHOLD_MS = 2000
-
-/**
- * Classify a tool execution error into a telemetry-safe string.
- *
- * In minified/external builds, `error.constructor.name` is mangled into
- * short identifiers like "nJT" or "Chq" — useless for diagnostics.
- * This function extracts structured, telemetry-safe information instead:
- * - TelemetrySafeError: use its telemetryMessage (already vetted)
- * - Node.js fs errors: log the error code (ENOENT, EACCES, etc.)
- * - Known error types: use their unminified name
- * - Fallback: "Error" (better than a mangled 3-char identifier)
- */
-export function classifyToolError(error: unknown): string {
-  const isError = error instanceof Error
-  return classifyErrorDescriptor({
-    isError,
-    telemetryMessage:
-      error instanceof TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-        ? error.telemetryMessage
-        : undefined,
-    errnoCode: isError ? getErrnoCode(error) : undefined,
-    name: isError ? error.name : undefined,
-  })
-}
 
 function getNextImagePasteId(messages: Message[]): number {
   let maxId = 0

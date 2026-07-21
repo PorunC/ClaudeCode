@@ -5,6 +5,7 @@ import type { LoadSettingsDiagnostics } from '../../application/diagnostics/load
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
 import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
+import type { LoadSettingsSources } from '../../application/status/loadSettingsSources.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
 import type { Diagnostic } from '../../utils/status.js'
 import { useKeybinding } from '../../keybindings/useKeybinding.js'
@@ -37,6 +38,7 @@ export type SettingsProps = {
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
   loadPrimaryStatus: LoadSettingsPrimaryStatus
   loadSandboxStatus: LoadSandboxStatus
+  loadSettingsSources: LoadSettingsSources
 }
 
 export function SettingsPanel({
@@ -47,6 +49,7 @@ export function SettingsPanel({
   loadOutputStyleCatalog,
   loadPrimaryStatus,
   loadSandboxStatus,
+  loadSettingsSources,
 }: SettingsProps): React.ReactNode {
   const [selectedTab, setSelectedTab] = useState<string>(defaultTab)
   const [tabsHidden, setTabsHidden] = useState(false)
@@ -83,6 +86,7 @@ export function SettingsPanel({
         diagnosticsPromise={diagnosticsPromise}
         loadPrimaryStatus={loadPrimaryStatus}
         loadSandboxStatus={loadSandboxStatus}
+        loadSettingsSources={loadSettingsSources}
       />
     </Tab>,
     <Tab key="config" title="Config">

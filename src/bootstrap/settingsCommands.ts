@@ -3,10 +3,12 @@ import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from './settingsPrimaryStatus.js'
 import { loadSettingsSandboxStatus } from './settingsSandboxStatus.js'
+import { loadSettingsSources } from './settingsSources.js'
 
 const settingsCommandDependencies = {
   loadPrimaryStatus: loadSettingsPrimaryStatus,
   loadSandboxStatus: loadSettingsSandboxStatus,
+  loadSettingsSources,
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
 }

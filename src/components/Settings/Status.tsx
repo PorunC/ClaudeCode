@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import { loadSettingsSandboxStatus } from '../../bootstrap/settingsSandboxStatus.js'
+import { loadSettingsSources } from '../../bootstrap/settingsSources.js'
 import {
   StatusPanel,
   type StatusPanelProps,
@@ -8,7 +9,9 @@ import {
 
 export type StatusProps = Omit<
   StatusPanelProps,
-  'loadPrimaryStatus' | 'loadSandboxStatus'
+  | 'loadPrimaryStatus'
+  | 'loadSandboxStatus'
+  | 'loadSettingsSources'
 >
 
 export { loadSettingsDiagnostics as buildDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
@@ -20,6 +23,7 @@ export function Status(props: StatusProps): React.ReactNode {
       {...props}
       loadPrimaryStatus={loadSettingsPrimaryStatus}
       loadSandboxStatus={loadSettingsSandboxStatus}
+      loadSettingsSources={loadSettingsSources}
     />
   )
 }

@@ -3,6 +3,7 @@ import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import { loadSettingsSandboxStatus } from '../../bootstrap/settingsSandboxStatus.js'
+import { loadSettingsSources } from '../../bootstrap/settingsSources.js'
 import {
   SettingsPanel,
   type SettingsProps as SettingsPanelProps,
@@ -12,6 +13,7 @@ export type SettingsProps = Omit<
   SettingsPanelProps,
   | 'loadPrimaryStatus'
   | 'loadSandboxStatus'
+  | 'loadSettingsSources'
   | 'loadOutputStyleCatalog'
   | 'loadSettingsDiagnostics'
 >
@@ -23,6 +25,7 @@ export function Settings(props: SettingsProps): React.ReactNode {
       {...props}
       loadPrimaryStatus={loadSettingsPrimaryStatus}
       loadSandboxStatus={loadSettingsSandboxStatus}
+      loadSettingsSources={loadSettingsSources}
       loadSettingsDiagnostics={loadSettingsDiagnostics}
       loadOutputStyleCatalog={loadOutputStyleCatalog}
     />

@@ -8,8 +8,6 @@ import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
 import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
 import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
-import { getEnabledSettingSources, getSettingSourceDisplayNameCapitalized } from './settings/constants.js';
-import { getManagedFileSettingsPresence, getPolicySettingsOrigin, getSettingsForSource } from './settings/settings.js';
 import type { ThemeName } from './theme.js';
 export type Property = {
   label?: string;
@@ -104,55 +102,7 @@ export function buildMcpProperties(clients: MCPServerConnection[] = [], theme: T
     value: `${parts.join(', ')} ${color('inactive', theme)('· /mcp')}`
   }];
 }
-export function buildSettingSourcesProperties(): Property[] {
-  const enabledSources = getEnabledSettingSources();
-
-  // Filter to only sources that actually have settings loaded
-  const sourcesWithSettings = enabledSources.filter(source => {
-    const settings = getSettingsForSource(source);
-    return settings !== null && Object.keys(settings).length > 0;
-  });
-
-  // Map internal names to user-friendly names
-  // For policySettings, distinguish between remote and local (or skip if neither exists)
-  const sourceNames = sourcesWithSettings.map(source => {
-    if (source === 'policySettings') {
-      const origin = getPolicySettingsOrigin();
-      if (origin === null) {
-        return null; // Skip - no policy settings exist
-      }
-      switch (origin) {
-        case 'remote':
-          return 'Enterprise managed settings (remote)';
-        case 'plist':
-          return 'Enterprise managed settings (plist)';
-        case 'hklm':
-          return 'Enterprise managed settings (HKLM)';
-        case 'file':
-          {
-            const {
-              hasBase,
-              hasDropIns
-            } = getManagedFileSettingsPresence();
-            if (hasBase && hasDropIns) {
-              return 'Enterprise managed settings (file + drop-ins)';
-            }
-            if (hasDropIns) {
-              return 'Enterprise managed settings (drop-ins)';
-            }
-            return 'Enterprise managed settings (file)';
-          }
-        case 'hkcu':
-          return 'Enterprise managed settings (HKCU)';
-      }
-    }
-    return getSettingSourceDisplayNameCapitalized(source);
-  }).filter((name): name is string => name !== null);
-  return [{
-    label: 'Setting sources',
-    value: sourceNames
-  }];
-}
+export { buildSettingSourcesProperties } from '../bootstrap/settingsSourceProperties.js';
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
   let modelLabel = modelDisplayString(mainLoopModel);
   if (mainLoopModel === null && isClaudeAISubscriber()) {

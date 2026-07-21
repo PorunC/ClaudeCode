@@ -3,6 +3,7 @@ import type { LoadSettingsDiagnostics } from '../../application/diagnostics/load
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
 import type { LoadSandboxStatus } from '../../application/status/loadSandboxStatus.js'
 import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
+import type { LoadSettingsSources } from '../../application/status/loadSettingsSources.js'
 import {
   SettingsPanel,
   type SettingsDefaultTab,
@@ -14,6 +15,7 @@ import type { Diagnostic } from '../../utils/status.js'
 export type SettingsCommandDependencies = Readonly<{
   loadPrimaryStatus: LoadSettingsPrimaryStatus
   loadSandboxStatus: LoadSandboxStatus
+  loadSettingsSources: LoadSettingsSources
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
 }>
@@ -30,6 +32,7 @@ export function createSettingsCommandCall(
       defaultTab={defaultTab}
       loadPrimaryStatus={dependencies.loadPrimaryStatus}
       loadSandboxStatus={dependencies.loadSandboxStatus}
+      loadSettingsSources={dependencies.loadSettingsSources}
       loadSettingsDiagnostics={dependencies.loadSettingsDiagnostics}
       loadOutputStyleCatalog={dependencies.loadOutputStyleCatalog}
     />

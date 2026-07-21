@@ -16,6 +16,11 @@ describe('Settings command presentation', () => {
       },
     })
     const loadSandboxStatus = () => null
+    const loadSettingsSources = () => ({
+      sourcesWithSettings: [],
+      policyOrigin: null,
+      managedFileSettingsPresence: null,
+    })
     const loadSettingsDiagnostics = async () => ['diagnostic']
     const loadOutputStyleCatalog = async (): Promise<OutputStyleCatalog> => ({
       default: null,
@@ -29,6 +34,7 @@ describe('Settings command presentation', () => {
         {
           loadPrimaryStatus,
           loadSandboxStatus,
+          loadSettingsSources,
           loadSettingsDiagnostics,
           loadOutputStyleCatalog,
         },
@@ -46,6 +52,7 @@ describe('Settings command presentation', () => {
         defaultTab,
         loadPrimaryStatus,
         loadSandboxStatus,
+        loadSettingsSources,
         loadSettingsDiagnostics,
         loadOutputStyleCatalog,
       })
@@ -65,7 +72,7 @@ describe('Settings command presentation', () => {
     expect(importPaths).not.toContain('../../utils/cwd.js')
   })
 
-  test('does not eagerly call the primary or sandbox status loaders', async () => {
+  test('does not eagerly call Status loaders', async () => {
     const calls: string[] = []
     const loadPrimaryStatus = () => {
       calls.push('primary')
@@ -75,9 +82,14 @@ describe('Settings command presentation', () => {
       calls.push('sandbox')
       throw new Error('sandbox status should remain lazy')
     }
+    const loadSettingsSources = () => {
+      calls.push('settings-sources')
+      throw new Error('Settings sources should remain lazy')
+    }
     const call = createSettingsCommandCall('Config', {
       loadPrimaryStatus,
       loadSandboxStatus,
+      loadSettingsSources,
       loadSettingsDiagnostics: async () => [],
       loadOutputStyleCatalog: async () => ({ default: null }),
     })

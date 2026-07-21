@@ -20,12 +20,23 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
     ),
     'utf8',
   )
+  const cleanupApplication = readFileSync(
+    new URL(
+      '../../application/agents/cleanupForegroundAgent.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  )
   const bootstrap = readFileSync(
     new URL('../../bootstrap/agentCompletion.ts', import.meta.url),
     'utf8',
   )
   const lifecycleBootstrap = readFileSync(
     new URL('../../bootstrap/agentAsyncLifecycle.ts', import.meta.url),
+    'utf8',
+  )
+  const cleanupBootstrap = readFileSync(
+    new URL('../../bootstrap/agentForegroundCleanup.ts', import.meta.url),
     'utf8',
   )
   const implementation = readFileSync(
@@ -46,16 +57,22 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
   )
   expect(continuationApplication).not.toContain('@anthropic-ai/sdk')
   expect(continuationApplication).toContain('agentIterator')
+  expect(cleanupApplication).not.toMatch(
+    /\b(?:Bun|process|fetch|require|Date)\b/,
+  )
+  expect(cleanupApplication).toContain('cleanupWorktree')
   expect(bootstrap).toContain('logEvent')
   expect(bootstrap).toContain('finalizeAgentToolApplication')
   expect(lifecycleBootstrap).toContain('runAsyncAgentLifecycleApplication')
   expect(lifecycleBootstrap).toContain('continueBackgroundedAgent')
   expect(lifecycleBootstrap).not.toContain('AgentTool/agentToolUtils')
+  expect(cleanupBootstrap).toContain('cleanupForegroundAgent')
   expect(implementation).toContain(
     "from '../../bootstrap/agentCompletion.js'",
   )
   expect(implementation).not.toContain('finalizeAgentTool,')
   expect(implementation).toContain('continueComposedBackgroundedAgent')
+  expect(implementation).toContain('cleanupComposedForegroundAgent')
   expect(facade).toContain("from '../../bootstrap/agentCompletion.js'")
   expect(facade).toContain('runComposedAgentAsyncLifecycle')
 })

@@ -13,13 +13,14 @@ import { z } from 'zod/v4';
 import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js';
 import { composeAgentWorktreeCleanup } from '../../bootstrap/agentWorktreeCleanup.js';
 import { continueComposedBackgroundedAgent } from '../../bootstrap/agentAsyncLifecycle.js';
+import { cleanupComposedForegroundAgent } from '../../bootstrap/agentForegroundCleanup.js';
 import {
   agentToolInputSchema,
   isAgentBackgroundTasksDisabled,
 } from '../../bootstrap/agentToolInputSchema.js';
 import { finalizeAgentTool as finalizeComposedAgentTool } from '../../bootstrap/agentCompletion.js';
 import { remoteAgentLauncher } from '../../bootstrap/remoteAgentLaunch.js';
-import { clearInvokedSkillsForAgent, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
+import { getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
 import { enhanceSystemPromptWithEnvDetails, getSystemPrompt } from '../../constants/prompts.js';
 import { extractTextContent } from '../../domain/conversation/messageText.js';
 import { isSyntheticMessage } from '../../domain/conversation/messageRules.js';
@@ -27,7 +28,6 @@ import { isCoordinatorMode } from '../../coordinator/coordinatorMode.js';
 import { startAgentSummarization } from '../../services/AgentSummary/agentSummary.js';
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js';
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from '../../services/analytics/index.js';
-import { clearDumpState } from '../../bootstrap/dumpPrompts.js';
 import {
   waitForAgentMcpReadiness,
   type AgentMcpReadinessSnapshot,
@@ -48,7 +48,7 @@ import {
   validateNestedAgentTeamSpawn,
 } from '../../domain/agents/agentTeamSpawnPolicy.js';
 import { buildAgentToolResultContent } from '../../domain/agents/agentToolResultContent.js';
-import { createActivityDescriptionResolver, createProgressTracker, getProgressUpdate, isLocalAgentTask, registerAgentForeground, registerAsyncAgent, unregisterAgentForeground, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
+import { createActivityDescriptionResolver, createProgressTracker, getProgressUpdate, isLocalAgentTask, registerAgentForeground, registerAsyncAgent, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
 import { asAgentId } from '../../types/ids.js';
 import { runWithAgentContext } from '../../utils/agentContext.js';
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
@@ -65,7 +65,6 @@ import { getAgentModel } from '../../utils/model/agent.js';
 import type { AgentToolInput } from '../../presentation/agents/agentToolInputSchema.js';
 import type { PermissionResult } from '../../utils/permissions/PermissionResult.js';
 import { filterDeniedAgents, getDenyRuleForAgent } from '../../utils/permissions/permissionRuntime.js';
-import { enqueueSdkEvent } from '../../utils/sdkEventQueue.js';
 import { sleep } from '../../utils/sleep.js';
 import { buildEffectiveSystemPrompt } from '../../utils/systemPrompt.js';
 import { asSystemPrompt } from '../../utils/systemPromptType.js';
@@ -978,58 +977,22 @@ export function createAgentTool(
           // Store the error to handle after cleanup
           syncAgentError = toError(error);
         } finally {
-          // Clear the background hint UI
-          if (toolUseContext.setToolJSX) {
-            toolUseContext.setToolJSX(null);
-          }
-
-          // Stop foreground summarization. Idempotent — if already stopped at
-          // the backgrounding transition, this is a no-op. The backgrounded
-          // closure owns a separate stop function (stopBackgroundedSummarization).
-          stopForegroundSummarization?.();
-
-          // Unregister foreground task if agent completed without being backgrounded
-          if (foregroundTaskId) {
-            unregisterAgentForeground(foregroundTaskId, rootSetAppState);
-            // Notify SDK consumers (e.g. VS Code subagent panel) that this
-            // foreground agent is done. Goes through drainSdkEvents() — does
-            // NOT trigger the print.ts XML task_notification parser or the LLM loop.
-            if (!wasBackgrounded) {
-              const progress = getProgressUpdate(syncTracker);
-              enqueueSdkEvent({
-                type: 'system',
-                subtype: 'task_notification',
-                task_id: foregroundTaskId,
-                tool_use_id: toolUseContext.toolUseId,
-                status: syncAgentError ? 'failed' : wasAborted ? 'stopped' : 'completed',
-                output_file: '',
-                summary: description,
-                usage: {
-                  total_tokens: progress.tokenCount,
-                  tool_uses: progress.toolUseCount,
-                  duration_ms: Date.now() - agentStartTime
-                }
-              });
-            }
-          }
-
-          // Clean up scoped skills so they don't accumulate in the global map
-          clearInvokedSkillsForAgent(syncAgentId);
-
-          // Clean up dumpState entry for this agent to prevent unbounded growth
-          // Skip if backgrounded — the backgrounded agent's finally handles cleanup
-          if (!wasBackgrounded) {
-            clearDumpState(syncAgentId);
-          }
-
-          // Cancel auto-background timer if agent completed before it fired
-          cancelAutoBackground?.();
-
-          // Clean up worktree if applicable (in finally to handle abort/error paths)
-          // Skip if backgrounded — the background continuation is still running in it
-          if (!wasBackgrounded) {
-            worktreeResult = await cleanupWorktreeIfNeeded();
-          }
+          worktreeResult = await cleanupComposedForegroundAgent({
+            foregroundTaskId,
+            wasBackgrounded,
+            syncAgentError,
+            wasAborted,
+            syncTracker,
+            agentStartTime,
+            description,
+            toolUseId: toolUseContext.toolUseId,
+            agentId: syncAgentId,
+            toolUseContext,
+            rootSetAppState,
+            stopSummarization: stopForegroundSummarization,
+            cancelAutoBackground,
+            cleanupWorktree: cleanupWorktreeIfNeeded,
+          });
         }
 
         // Re-throw abort errors

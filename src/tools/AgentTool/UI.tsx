@@ -3,7 +3,6 @@ import * as React from 'react';
 import { CtrlOToExpand } from 'src/components/CtrlOToExpand.js';
 import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShortcutHint.js';
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
-import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
 import { buildAgentGroupViewModel, getAgentDisplayType } from '../../presentation/agents/agentGroupModel.js';
@@ -17,7 +16,6 @@ import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
 import type { Theme } from '../../utils/theme.js';
 import type {
-  AgentMessageRenderer,
   AgentToolInputParser,
   Progress,
 } from './contract.js';
@@ -26,13 +24,13 @@ import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import {
   formatAgentSearchReadSummary,
   getSearchOrReadInfo,
-  renderToolUseProgressMessage as renderComposedToolUseProgressMessage,
 } from './presentationRuntime.js';
 export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
 export {
   renderToolResultMessage,
   renderToolUseProgressMessage,
   renderToolUseRejectedMessage,
+  renderToolUseErrorMessage,
 } from './presentationRuntime.js';
 export function renderToolUseMessage({
   description,
@@ -66,26 +64,6 @@ export function renderToolUseTag(input: Partial<{
     return null;
   }
   return <>{tags}</>;
-}
-export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'], {
-  progressMessagesForMessage,
-  tools,
-  verbose,
-  isTranscriptMode
-}: {
-  progressMessagesForMessage: ProgressMessage<Progress>[];
-  tools: Tools;
-  verbose: boolean;
-  isTranscriptMode?: boolean;
-}, renderMessage: AgentMessageRenderer): React.ReactNode {
-  return <>
-      {renderComposedToolUseProgressMessage(progressMessagesForMessage, {
-      tools,
-      verbose,
-      isTranscriptMode
-    }, renderMessage)}
-      <FallbackToolUseErrorMessage result={result} verbose={verbose} />
-    </>;
 }
 export function renderGroupedAgentToolUse(toolUses: Array<{
   param: ToolUseBlockParam;

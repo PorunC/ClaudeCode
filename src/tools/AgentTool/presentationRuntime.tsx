@@ -1,6 +1,11 @@
 import type React from 'react'
+import type { ToolResultBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js'
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js'
+import {
+  renderAgentToolErrorMessage,
+  type AgentToolErrorPresentationDependencies,
+} from '../../presentation/agents/AgentToolError.js'
 import {
   renderAgentToolProgressMessage,
   type AgentToolProgressPresentationDependencies,
@@ -25,6 +30,7 @@ import {
   type AgentSearchReadInfo,
   type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js'
+import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js'
 import type { Tools } from '../../Tool.js'
 import type {
   AssistantMessage,
@@ -128,6 +134,19 @@ const progressPresentationDependencies: AgentToolProgressPresentationDependencie
     ),
 }
 
+const errorPresentationDependencies: AgentToolErrorPresentationDependencies<
+  ProgressMessage<Progress>,
+  Tools,
+  ToolResultBlockParam['content'],
+  AgentMessageRenderer
+> = {
+  renderProgress: (progressMessages, options, renderMessage) =>
+    renderToolUseProgressMessage(progressMessages, options, renderMessage),
+  renderFallback: (result, verbose) => (
+    <FallbackToolUseErrorMessage result={result} verbose={verbose} />
+  ),
+}
+
 export function renderToolUseProgressMessage(
   progressMessages: ProgressMessage<Progress>[],
   options: {
@@ -156,6 +175,24 @@ export function renderToolUseProgressMessage(
         style: request.style,
       }),
     progressPresentationDependencies,
+  )
+}
+
+export function renderToolUseErrorMessage(
+  result: ToolResultBlockParam['content'],
+  options: {
+    progressMessagesForMessage: ProgressMessage<Progress>[]
+    tools: Tools
+    verbose: boolean
+    isTranscriptMode?: boolean
+  },
+  renderMessage: AgentMessageRenderer,
+): React.ReactNode {
+  return renderAgentToolErrorMessage(
+    result,
+    options,
+    renderMessage,
+    errorPresentationDependencies,
   )
 }
 

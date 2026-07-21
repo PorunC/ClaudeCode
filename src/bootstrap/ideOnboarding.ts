@@ -2,13 +2,15 @@ import {
   hasIdeOnboardingDialogBeenShown as hasIdeOnboardingDialogBeenShownState,
   markIdeOnboardingDialogAsShown as markIdeOnboardingDialogAsShownState,
 } from '../infrastructure/ide/onboardingState.js'
+import {
+  isJetBrainsIde,
+  type IdeType,
+} from '../domain/ide/identity.js'
 import type { IdeOnboardingDialogRuntime } from '../presentation/ide/IdeOnboardingDialog.js'
 import { env } from '../utils/env.js'
 import {
   getTerminalIdeType,
-  isJetBrainsIde,
   toIDEDisplayName,
-  type IdeType,
 } from '../utils/ide.js'
 
 export const hasIdeOnboardingDialogBeenShown =

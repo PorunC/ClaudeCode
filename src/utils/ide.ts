@@ -7,6 +7,12 @@ import * as os from 'os'
 import { basename, join, sep as pathSeparator, resolve } from 'path'
 import { logEvent } from 'src/services/analytics/index.js'
 import { getIsScrollDraining, getOriginalCwd } from '../bootstrap/state.js'
+import {
+  getKnownIdeDisplayName,
+  isJetBrainsIde,
+  isVSCodeIde,
+  type IdeType,
+} from '../domain/ide/identity.js'
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { callIdeRpc } from '../services/mcp/client.js'
 import type {
@@ -44,6 +50,8 @@ import { jsonParse } from './slowOperations.js'
 export {
   notifyIdeConnected as maybeNotifyIDEConnected,
 } from '../services/mcp/ideConnectionNotification.js'
+export { isJetBrainsIde, isVSCodeIde }
+export type { IdeType }
 
 function isProcessRunning(pid: number): boolean {
   try {
@@ -98,173 +106,106 @@ export type DetectedIDEInfo = {
   ideRunningInWindows?: boolean
 }
 
-export type IdeType =
-  | 'cursor'
-  | 'windsurf'
-  | 'vscode'
-  | 'pycharm'
-  | 'intellij'
-  | 'webstorm'
-  | 'phpstorm'
-  | 'rubymine'
-  | 'clion'
-  | 'goland'
-  | 'rider'
-  | 'datagrip'
-  | 'appcode'
-  | 'dataspell'
-  | 'aqua'
-  | 'gateway'
-  | 'fleet'
-  | 'androidstudio'
-
-type IdeConfig = {
-  ideKind: 'vscode' | 'jetbrains'
-  displayName: string
+type IdeProcessDetectionConfig = {
   processKeywordsMac: string[]
   processKeywordsWindows: string[]
   processKeywordsLinux: string[]
 }
 
-const supportedIdeConfigs: Record<IdeType, IdeConfig> = {
+const ideProcessDetectionConfigs: Record<
+  IdeType,
+  IdeProcessDetectionConfig
+> = {
   cursor: {
-    ideKind: 'vscode',
-    displayName: 'Cursor',
     processKeywordsMac: ['Cursor Helper', 'Cursor.app'],
     processKeywordsWindows: ['cursor.exe'],
     processKeywordsLinux: ['cursor'],
   },
   windsurf: {
-    ideKind: 'vscode',
-    displayName: 'Windsurf',
     processKeywordsMac: ['Windsurf Helper', 'Windsurf.app'],
     processKeywordsWindows: ['windsurf.exe'],
     processKeywordsLinux: ['windsurf'],
   },
   vscode: {
-    ideKind: 'vscode',
-    displayName: 'VS Code',
     processKeywordsMac: ['Visual Studio Code', 'Code Helper'],
     processKeywordsWindows: ['code.exe'],
     processKeywordsLinux: ['code'],
   },
   intellij: {
-    ideKind: 'jetbrains',
-    displayName: 'IntelliJ IDEA',
     processKeywordsMac: ['IntelliJ IDEA'],
     processKeywordsWindows: ['idea64.exe'],
     processKeywordsLinux: ['idea', 'intellij'],
   },
   pycharm: {
-    ideKind: 'jetbrains',
-    displayName: 'PyCharm',
     processKeywordsMac: ['PyCharm'],
     processKeywordsWindows: ['pycharm64.exe'],
     processKeywordsLinux: ['pycharm'],
   },
   webstorm: {
-    ideKind: 'jetbrains',
-    displayName: 'WebStorm',
     processKeywordsMac: ['WebStorm'],
     processKeywordsWindows: ['webstorm64.exe'],
     processKeywordsLinux: ['webstorm'],
   },
   phpstorm: {
-    ideKind: 'jetbrains',
-    displayName: 'PhpStorm',
     processKeywordsMac: ['PhpStorm'],
     processKeywordsWindows: ['phpstorm64.exe'],
     processKeywordsLinux: ['phpstorm'],
   },
   rubymine: {
-    ideKind: 'jetbrains',
-    displayName: 'RubyMine',
     processKeywordsMac: ['RubyMine'],
     processKeywordsWindows: ['rubymine64.exe'],
     processKeywordsLinux: ['rubymine'],
   },
   clion: {
-    ideKind: 'jetbrains',
-    displayName: 'CLion',
     processKeywordsMac: ['CLion'],
     processKeywordsWindows: ['clion64.exe'],
     processKeywordsLinux: ['clion'],
   },
   goland: {
-    ideKind: 'jetbrains',
-    displayName: 'GoLand',
     processKeywordsMac: ['GoLand'],
     processKeywordsWindows: ['goland64.exe'],
     processKeywordsLinux: ['goland'],
   },
   rider: {
-    ideKind: 'jetbrains',
-    displayName: 'Rider',
     processKeywordsMac: ['Rider'],
     processKeywordsWindows: ['rider64.exe'],
     processKeywordsLinux: ['rider'],
   },
   datagrip: {
-    ideKind: 'jetbrains',
-    displayName: 'DataGrip',
     processKeywordsMac: ['DataGrip'],
     processKeywordsWindows: ['datagrip64.exe'],
     processKeywordsLinux: ['datagrip'],
   },
   appcode: {
-    ideKind: 'jetbrains',
-    displayName: 'AppCode',
     processKeywordsMac: ['AppCode'],
     processKeywordsWindows: ['appcode.exe'],
     processKeywordsLinux: ['appcode'],
   },
   dataspell: {
-    ideKind: 'jetbrains',
-    displayName: 'DataSpell',
     processKeywordsMac: ['DataSpell'],
     processKeywordsWindows: ['dataspell64.exe'],
     processKeywordsLinux: ['dataspell'],
   },
   aqua: {
-    ideKind: 'jetbrains',
-    displayName: 'Aqua',
     processKeywordsMac: [], // Do not auto-detect since aqua is too common
     processKeywordsWindows: ['aqua64.exe'],
     processKeywordsLinux: [],
   },
   gateway: {
-    ideKind: 'jetbrains',
-    displayName: 'Gateway',
     processKeywordsMac: [], // Do not auto-detect since gateway is too common
     processKeywordsWindows: ['gateway64.exe'],
     processKeywordsLinux: [],
   },
   fleet: {
-    ideKind: 'jetbrains',
-    displayName: 'Fleet',
     processKeywordsMac: [], // Do not auto-detect since fleet is too common
     processKeywordsWindows: ['fleet.exe'],
     processKeywordsLinux: [],
   },
   androidstudio: {
-    ideKind: 'jetbrains',
-    displayName: 'Android Studio',
     processKeywordsMac: ['Android Studio'],
     processKeywordsWindows: ['studio64.exe'],
     processKeywordsLinux: ['android-studio'],
   },
-}
-
-export function isVSCodeIde(ide: IdeType | null): boolean {
-  if (!ide) return false
-  const config = supportedIdeConfigs[ide]
-  return config && config.ideKind === 'vscode'
-}
-
-export function isJetBrainsIde(ide: IdeType | null): boolean {
-  if (!ide) return false
-  const config = supportedIdeConfigs[ide]
-  return config && config.ideKind === 'jetbrains'
 }
 
 export const isSupportedVSCodeTerminal = memoize(() => {
@@ -1074,7 +1015,7 @@ async function detectRunningIDEsImpl(): Promise<IdeType[]> {
         { shell: true, reject: false },
       )
       const stdout = result.stdout ?? ''
-      for (const [ide, config] of Object.entries(supportedIdeConfigs)) {
+      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
         for (const keyword of config.processKeywordsMac) {
           if (stdout.includes(keyword)) {
             runningIDEs.push(ide as IdeType)
@@ -1092,7 +1033,7 @@ async function detectRunningIDEsImpl(): Promise<IdeType[]> {
 
       const normalizedStdout = stdout.toLowerCase()
 
-      for (const [ide, config] of Object.entries(supportedIdeConfigs)) {
+      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
         for (const keyword of config.processKeywordsWindows) {
           if (normalizedStdout.includes(keyword.toLowerCase())) {
             runningIDEs.push(ide as IdeType)
@@ -1110,7 +1051,7 @@ async function detectRunningIDEsImpl(): Promise<IdeType[]> {
 
       const normalizedStdout = stdout.toLowerCase()
 
-      for (const [ide, config] of Object.entries(supportedIdeConfigs)) {
+      for (const [ide, config] of Object.entries(ideProcessDetectionConfigs)) {
         for (const keyword of config.processKeywordsLinux) {
           if (normalizedStdout.includes(keyword)) {
             if (ide !== 'vscode') {
@@ -1204,9 +1145,9 @@ const EDITOR_DISPLAY_NAMES: Record<string, string> = {
 export function toIDEDisplayName(terminal: string | null): string {
   if (!terminal) return 'IDE'
 
-  const config = supportedIdeConfigs[terminal as IdeType]
-  if (config) {
-    return config.displayName
+  const knownDisplayName = getKnownIdeDisplayName(terminal)
+  if (knownDisplayName) {
+    return knownDisplayName
   }
 
   // Check editor command names (exact match first)

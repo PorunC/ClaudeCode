@@ -15,6 +15,7 @@ import type { FallbackToolResolver } from '../../application/ports/toolFallback.
 import {
   decisionReasonToOTelSource,
 } from '../../application/telemetry/toolDecisionSource.js'
+import { buildSchemaNotSentHint as buildSchemaNotSentHintPolicy } from '../../application/tools/schemaNotSentHint.js'
 import {
   getMcpServerBaseUrlFromToolName,
   getMcpServerType,
@@ -427,16 +428,24 @@ export function buildSchemaNotSentHint(
   // computation is fragile. These two gates prevent pointing at a ToolSearch
   // that isn't callable; occasional misfires (Haiku, tst-auto below threshold)
   // cost one extra round-trip on an already-failing path.
-  if (!isToolSearchEnabledOptimistic()) return null
-  if (!isToolSearchToolAvailable(tools)) return null
-  if (!isDeferredTool(tool)) return null
-  const discovered = extractDiscoveredToolNames(messages)
-  if (discovered.has(tool.name)) return null
-  return (
-    `\n\nThis tool's schema was not sent to the API — it was not in the discovered-tool set derived from message history. ` +
-    `Without the schema in your prompt, typed parameters (arrays, numbers, booleans) get emitted as strings and the client-side parser rejects them. ` +
-    `Load the tool first: call ${TOOL_SEARCH_TOOL_NAME} with query "select:${tool.name}", then retry this call.`
-  )
+  const toolSearchEnabled = isToolSearchEnabledOptimistic()
+  if (!toolSearchEnabled) return null
+
+  const toolSearchAvailable = isToolSearchToolAvailable(tools)
+  if (!toolSearchAvailable) return null
+
+  const deferredTool = isDeferredTool(tool)
+  if (!deferredTool) return null
+
+  const discoveredToolNames = extractDiscoveredToolNames(messages)
+  return buildSchemaNotSentHintPolicy({
+    toolName: tool.name,
+    toolSearchEnabled,
+    toolSearchAvailable,
+    deferredTool,
+    discoveredToolNames,
+    toolSearchToolName: TOOL_SEARCH_TOOL_NAME,
+  })
 }
 
 async function checkPermissionsAndCallTool(

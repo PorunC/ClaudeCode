@@ -1,5 +1,7 @@
 import { mkdir } from 'fs/promises'
+import { isAutoMemoryEnabled } from '../../memdir/paths.js'
 import { logEvent } from '../../services/analytics/index.js'
+import { isAutoDreamEnabled } from '../../services/autoDream/config.js'
 import { readLastConsolidatedAt } from '../../services/autoDream/consolidationLock.js'
 import { openPath } from '../../utils/browser.js'
 import { updateSettingsForSource } from '../../utils/settings/settings.js'
@@ -28,4 +30,8 @@ export function trackAutoDreamToggle(enabled: boolean): void {
   logEvent('tengu_auto_dream_toggled', { enabled })
 }
 
-export { readLastConsolidatedAt }
+export {
+  isAutoDreamEnabled,
+  isAutoMemoryEnabled,
+  readLastConsolidatedAt,
+}

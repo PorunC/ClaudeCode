@@ -56,6 +56,8 @@ describe('/memory presentation', () => {
       openFolder: () => {},
       toggleAutoMemory: () => {},
       toggleAutoDream: () => {},
+      isAutoMemoryEnabled: () => true,
+      isAutoDreamEnabled: () => false,
       readLastConsolidatedAt: async () => 0,
     }
     const memoryFiles: MemoryFileSelectionQuery = {

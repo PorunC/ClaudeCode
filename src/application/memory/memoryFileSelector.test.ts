@@ -27,6 +27,14 @@ function createDependencies(
     trackAutoDreamToggle: enabled => {
       events.push(['track-auto-dream', enabled])
     },
+    isAutoMemoryEnabled: () => {
+      events.push(['read-auto-memory'])
+      return true
+    },
+    isAutoDreamEnabled: () => {
+      events.push(['read-auto-dream'])
+      return false
+    },
     readLastConsolidatedAt: async () => {
       events.push(['read-last-consolidated-at'])
       return 123
@@ -126,6 +134,22 @@ describe('memory selector application use case', () => {
     expect(events).toEqual([
       ['set-auto-memory', true],
       ['update-auto-memory-state', true],
+    ])
+  })
+
+  test('reads initial toggle settings through the injected ports', () => {
+    const events: unknown[] = []
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events),
+    )
+
+    expect(selector.isAutoMemoryEnabled()).toBe(true)
+    expect(selector.isAutoDreamEnabled()).toBe(false)
+    expect(selector.isAutoMemoryEnabled()).toBe(true)
+    expect(events).toEqual([
+      ['read-auto-memory'],
+      ['read-auto-dream'],
+      ['read-auto-memory'],
     ])
   })
 

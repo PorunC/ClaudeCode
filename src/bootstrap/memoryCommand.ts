@@ -11,6 +11,8 @@ import { createMemoryFileSelectionQuery } from '../infrastructure/memory/memoryF
 import { getMemoryDisplayPath } from '../infrastructure/memory/memoryPath.js'
 import {
   ensureMemorySelectorFolder,
+  isAutoDreamEnabled,
+  isAutoMemoryEnabled,
   openMemorySelectorFolder,
   readLastConsolidatedAt,
   setAutoDreamEnabled,
@@ -49,6 +51,8 @@ const memorySelector = createMemorySelectorUseCase({
   trackAutoMemoryToggle,
   setAutoDreamEnabled,
   trackAutoDreamToggle,
+  isAutoMemoryEnabled,
+  isAutoDreamEnabled,
   readLastConsolidatedAt,
 })
 

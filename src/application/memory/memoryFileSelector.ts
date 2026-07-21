@@ -5,6 +5,8 @@ export type MemorySelectorDependencies = Readonly<{
   trackAutoMemoryToggle(enabled: boolean): void
   setAutoDreamEnabled(enabled: boolean): void
   trackAutoDreamToggle(enabled: boolean): void
+  isAutoMemoryEnabled(): boolean
+  isAutoDreamEnabled(): boolean
   readLastConsolidatedAt(): Promise<number>
 }>
 
@@ -12,6 +14,8 @@ export type MemorySelectorUseCase = Readonly<{
   openFolder(path: string): void
   toggleAutoMemory(enabled: boolean, updateState: () => void): void
   toggleAutoDream(enabled: boolean, updateState: () => void): void
+  isAutoMemoryEnabled(): boolean
+  isAutoDreamEnabled(): boolean
   readLastConsolidatedAt(): Promise<number>
 }>
 
@@ -39,6 +43,14 @@ export function createMemorySelectorUseCase(
       dependencies.setAutoDreamEnabled(enabled)
       updateState()
       dependencies.trackAutoDreamToggle(enabled)
+    },
+
+    isAutoMemoryEnabled() {
+      return dependencies.isAutoMemoryEnabled()
+    },
+
+    isAutoDreamEnabled() {
+      return dependencies.isAutoDreamEnabled()
     },
 
     readLastConsolidatedAt() {

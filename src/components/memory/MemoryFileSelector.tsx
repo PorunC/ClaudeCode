@@ -8,12 +8,10 @@ import type { MemorySelectorUseCase } from '../../application/memory/memoryFileS
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
-import { isAutoMemoryEnabled } from '../../memdir/paths.js';
 import {
   formatMemoryFolderOption,
   OPEN_MEMORY_FOLDER_PREFIX,
 } from '../../presentation/memory/formatMemoryFolderOption.js';
-import { isAutoDreamEnabled } from '../../services/autoDream/config.js';
 import { useAppState } from '../../state/appStateHooks.js';
 import { formatRelativeTimeAgo } from '../../utils/format.js';
 import { Select } from '../CustomSelect/index.js';
@@ -53,9 +51,9 @@ export function MemoryFileSelector(t0: Props) {
     t1 = $[3];
   }
   const initialPath = t1;
-  const [autoMemoryOn, setAutoMemoryOn] = useState(isAutoMemoryEnabled);
-  const [autoDreamOn, setAutoDreamOn] = useState(isAutoDreamEnabled);
-  const [showDreamRow] = useState(isAutoMemoryEnabled);
+  const [autoMemoryOn, setAutoMemoryOn] = useState(memorySelector.isAutoMemoryEnabled);
+  const [autoDreamOn, setAutoDreamOn] = useState(memorySelector.isAutoDreamEnabled);
+  const [showDreamRow] = useState(memorySelector.isAutoMemoryEnabled);
   const isDreamRunning = useAppState(_temp6);
   const [lastDreamAt, setLastDreamAt] = useState(null);
   let t2;

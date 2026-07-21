@@ -84,9 +84,11 @@ describe('memory command composition', () => {
       '../../utils/file.js',
       '../../utils/memory/versions.js',
       '../../tools/AgentTool/agentMemory.js',
+      '../../memdir/paths.js',
       '../../memdir/teamMemPaths.js',
       '../../utils/settings/settings.js',
       '../../services/analytics/index.js',
+      '../../services/autoDream/config.js',
       '../../services/autoDream/consolidationLock.js',
     ]
     expect(
@@ -98,6 +100,12 @@ describe('memory command composition', () => {
     expect(selectorSource).not.toContain('getAutoMemPath')
     expect(selectorSource).not.toContain('teamMemPaths')
     expect(selectorSource).not.toContain('getAgentMemoryDir')
+    expect(selectorSource).toContain(
+      'useState(memorySelector.isAutoMemoryEnabled)',
+    )
+    expect(selectorSource).toContain(
+      'useState(memorySelector.isAutoDreamEnabled)',
+    )
   })
 
   test('binds every restored memory dependency in Bootstrap', () => {
@@ -126,6 +134,8 @@ describe('memory command composition', () => {
     expect(source).toContain('trackAutoMemoryToggle')
     expect(source).toContain('setAutoDreamEnabled')
     expect(source).toContain('trackAutoDreamToggle')
+    expect(source).toContain('isAutoMemoryEnabled')
+    expect(source).toContain('isAutoDreamEnabled')
     expect(source).toContain('readLastConsolidatedAt')
     expect(source).toContain('getOriginalCwd')
     expect(source).toContain('projectIsInGitRepo')

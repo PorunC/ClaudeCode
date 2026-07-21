@@ -21,6 +21,13 @@ import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/gr
 import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from '../../services/analytics/index.js';
 import { clearDumpState } from '../../bootstrap/dumpPrompts.js';
 import {
+  waitForAgentMcpReadiness,
+  type AgentMcpReadinessSnapshot,
+} from '../../application/agents/agentMcpReadiness.js';
+import {
+  formatAgentMcpRequirementError,
+} from '../../domain/agents/agentMcpRequirements.js';
+import {
   isAgentBackgroundRequested,
   resolveAgentAutoBackgroundMs,
   shouldRunAgentAsync,
@@ -70,7 +77,7 @@ import type {
 } from './contract.js';
 import { buildForkedMessages, buildWorktreeNotice, FORK_AGENT, isForkSubagentEnabled, isInForkChild } from './forkSubagent.js';
 import type { AgentDefinition } from './loadAgentsDir.js';
-import { filterAgentsByMcpRequirements, hasRequiredMcpServers, isBuiltInAgent } from './loadAgentsDir.js';
+import { filterAgentsByMcpRequirements, isBuiltInAgent } from './loadAgentsDir.js';
 import { getPrompt } from './prompt.js';
 import { runAgent } from './runAgent.js';
 import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './presentationRuntime.js';
@@ -104,6 +111,21 @@ function getAutoBackgroundMs(): number {
         false,
       ),
   });
+}
+
+function toAgentMcpReadinessSnapshot(appState: {
+  mcp: {
+    clients: readonly { name: string; type: string }[]
+    tools: readonly { name?: string }[]
+  }
+}): AgentMcpReadinessSnapshot {
+  return {
+    clients: appState.mcp.clients.map(client => ({
+      name: client.name,
+      status: client.type,
+    })),
+    toolNames: appState.mcp.tools.map(tool => tool.name),
+  }
 }
 
 // Multi-agent type constants are defined inline inside gated blocks to enable dead code elimination
@@ -399,43 +421,24 @@ export function createAgentTool(
     // Check if required MCP servers have tools available
     // A server that's connected but not authenticated won't have any tools
     if (requiredMcpServers?.length) {
-      // If any required servers are still pending (connecting), wait for them
-      // before checking tool availability. This avoids a race condition where
-      // the agent is invoked before MCP servers finish connecting.
-      const hasPendingRequiredServers = appState.mcp.clients.some(c => c.type === 'pending' && requiredMcpServers.some(pattern => c.name.toLowerCase().includes(pattern.toLowerCase())));
-      let currentAppState = appState;
-      if (hasPendingRequiredServers) {
-        const MAX_WAIT_MS = 30_000;
-        const POLL_INTERVAL_MS = 500;
-        const deadline = Date.now() + MAX_WAIT_MS;
-        while (Date.now() < deadline) {
-          await sleep(POLL_INTERVAL_MS);
-          currentAppState = toolUseContext.getAppState();
-
-          // Early exit: if any required server has already failed, no point
-          // waiting for other pending servers — the check will fail regardless.
-          const hasFailedRequiredServer = currentAppState.mcp.clients.some(c => c.type === 'failed' && requiredMcpServers.some(pattern => c.name.toLowerCase().includes(pattern.toLowerCase())));
-          if (hasFailedRequiredServer) break;
-          const stillPending = currentAppState.mcp.clients.some(c => c.type === 'pending' && requiredMcpServers.some(pattern => c.name.toLowerCase().includes(pattern.toLowerCase())));
-          if (!stillPending) break;
-        }
-      }
-
-      // Get servers that actually have tools (meaning they're connected AND authenticated)
-      const serversWithTools: string[] = [];
-      for (const tool of currentAppState.mcp.tools) {
-        if (tool.name?.startsWith('mcp__')) {
-          // Extract server name from tool name (format: mcp__serverName__toolName)
-          const parts = tool.name.split('__');
-          const serverName = parts[1];
-          if (serverName && !serversWithTools.includes(serverName)) {
-            serversWithTools.push(serverName);
-          }
-        }
-      }
-      if (!hasRequiredMcpServers(selectedAgent, serversWithTools)) {
-        const missing = requiredMcpServers.filter(pattern => !serversWithTools.some(server => server.toLowerCase().includes(pattern.toLowerCase())));
-        throw new Error(`Agent '${selectedAgent.agentType}' requires MCP servers matching: ${missing.join(', ')}. ` + `MCP servers with tools: ${serversWithTools.length > 0 ? serversWithTools.join(', ') : 'none'}. ` + `Use /mcp to configure and authenticate the required MCP servers.`);
+      const readiness = await waitForAgentMcpReadiness({
+        requiredServerPatterns: requiredMcpServers,
+        initialSnapshot: toAgentMcpReadinessSnapshot(appState),
+        dependencies: {
+          now: Date.now,
+          sleep,
+          readSnapshot: () =>
+            toAgentMcpReadinessSnapshot(toolUseContext.getAppState()),
+        },
+      });
+      if (readiness.missingPatterns.length > 0) {
+        throw new Error(
+          formatAgentMcpRequirementError({
+            agentType: selectedAgent.agentType,
+            missingPatterns: readiness.missingPatterns,
+            availableServers: readiness.availableServers,
+          }),
+        );
       }
     }
 

@@ -3,6 +3,7 @@ import memoize from 'lodash-es/memoize.js'
 import { basename } from 'path'
 import type { SettingSource } from 'src/utils/settings/constants.js'
 import { z } from 'zod/v4'
+import { hasRequiredMcpServerPatterns } from '../../domain/agents/agentMcpRequirements.js'
 import { isAutoMemoryEnabled } from '../../memdir/paths.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -230,15 +231,7 @@ export function hasRequiredMcpServers(
   agent: AgentDefinition,
   availableServers: string[],
 ): boolean {
-  if (!agent.requiredMcpServers || agent.requiredMcpServers.length === 0) {
-    return true
-  }
-  // Each required pattern must match at least one available server (case-insensitive)
-  return agent.requiredMcpServers.every(pattern =>
-    availableServers.some(server =>
-      server.toLowerCase().includes(pattern.toLowerCase()),
-    ),
-  )
+  return hasRequiredMcpServerPatterns(agent.requiredMcpServers, availableServers)
 }
 
 /**

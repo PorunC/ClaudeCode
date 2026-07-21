@@ -50,7 +50,7 @@ import { teleportToRemote } from '../../utils/teleport.js';
 import { getAssistantMessageContentLength } from '../../bootstrap/conversationTokens.js';
 import { createAgentId } from '../../utils/uuid.js';
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
-import { BackgroundHint } from '../BashTool/UI.js';
+import { BackgroundHint } from '../BashTool/presentationRuntime.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
 import { setAgentColor } from './agentColorManager.js';
 import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, extractPartialResult, finalizeAgentTool, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';

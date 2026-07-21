@@ -142,7 +142,7 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
         TrustDialog
       }, {
         workspaceTrustConsent
-      }] = await Promise.all([import('./components/TrustDialog/TrustDialog.js'), import('./bootstrap/workspaceTrustConsent.js')]);
+      }] = await Promise.all([import('./presentation/permissions/TrustDialog.js'), import('./bootstrap/workspaceTrustConsent.js')]);
       const {
         riskContext,
         workspacePath

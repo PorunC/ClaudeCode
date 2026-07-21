@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test'
+import { TrustDialog as legacyTrustDialog } from '../components/TrustDialog/TrustDialog.js'
+import { TrustDialog as presentationTrustDialog } from '../presentation/permissions/TrustDialog.js'
 import { checkHasTrustDialogAccepted } from '../utils/config.js'
 import {
   hasAcceptedWorkspaceTrust,
@@ -62,11 +64,15 @@ test('preserves the established trust reader identity', () => {
   expect(prepareWorkspaceTrustDialogContext.length).toBe(1)
 })
 
+test('preserves the legacy TrustDialog function identity', () => {
+  expect(legacyTrustDialog).toBe(presentationTrustDialog)
+})
+
 test('injects prepared workspace trust values into the dialog', async () => {
   const [componentWithMap, entrypointWithMap] = await Promise.all([
     Bun.file(
       new URL(
-        '../components/TrustDialog/TrustDialog.tsx',
+        '../presentation/permissions/TrustDialog.tsx',
         import.meta.url,
       ),
     ).text(),
@@ -134,7 +140,7 @@ test('injects prepared workspace trust values into the dialog', async () => {
   )
   expect(entrypointSource.indexOf('hasAcceptedWorkspaceTrust()')).toBeLessThan(
     entrypointSource.indexOf(
-      "import('./components/TrustDialog/TrustDialog.js')",
+      "import('./presentation/permissions/TrustDialog.js')",
     ),
   )
 })

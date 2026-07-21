@@ -4,15 +4,7 @@ import {
   type IdeType,
 } from '../../domain/ide/identity.js'
 
-export type DetectedIDEInfo = {
-  name: string
-  port: number
-  workspaceFolders: string[]
-  url: string
-  isValid: boolean
-  authToken?: string
-  ideRunningInWindows?: boolean
-}
+export type { DetectedIDEInfo } from './discoverIdeConnections.js'
 
 export interface IdeExtensionInstallationStatus {
   installed: boolean

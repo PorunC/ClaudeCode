@@ -26,8 +26,10 @@ test('composes cleanup ports outside the IDE compatibility module', async () => 
   expect(bootstrap).toContain('/infrastructure/ide/lockfileStorage.js')
   expect(bootstrap).toContain('/infrastructure/process/processLiveness.js')
   expect(compatibility).toContain('/bootstrap/ideLockfileCleanup.js')
-  expect(compatibility).toContain('/infrastructure/ide/connectionProbe.js')
-  expect(compatibility).toContain('/infrastructure/process/processLiveness.js')
+  expect(compatibility).not.toContain('/infrastructure/ide/connectionProbe.js')
+  expect(compatibility).not.toContain(
+    '/infrastructure/process/processLiveness.js',
+  )
   expect(compatibility).not.toContain('function checkIdeConnection')
   expect(compatibility).not.toContain('function isProcessRunning')
   expect(compatibility).not.toContain(

@@ -74,7 +74,8 @@ test('keeps terminal environment reads out of compatibility and consumers', asyn
   expect(compatibility).toContain('/bootstrap/ideTerminal.js')
   expect(compatibility).not.toContain('lodash-es/memoize.js')
   expect(compatibility).not.toContain('EDITOR_DISPLAY_NAMES')
-  expect(integration).toContain(
+  expect(integration).toContain("from './ideConnectionDiscovery.js'")
+  expect(integration).not.toContain(
     "import { findAvailableIDE } from '../utils/ide.js'",
   )
   expect(integration).toContain("from './ideTerminal.js'")

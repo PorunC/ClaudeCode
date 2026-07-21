@@ -1,6 +1,7 @@
 import { c as _c } from "react/compiler-runtime";
 import { useEffect } from 'react';
-import type { DetectedIDEInfo, IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
+import type { DetectedIDEInfo } from '../application/ide/discoverIdeConnections.js';
+import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
 import { initializeIdeIntegration, shouldAutoConnectIde } from '../bootstrap/ideIntegration.js';
 import type { IdeType } from '../domain/ide/identity.js';
 import type { ScopedMcpServerConfig } from '../services/mcp/types.js';

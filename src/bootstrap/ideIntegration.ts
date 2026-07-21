@@ -4,8 +4,8 @@ import {
 } from '../application/ide/autoConnectIde.js'
 import {
   createInitializeIdeIntegrationUseCase,
-  type DetectedIDEInfo,
 } from '../application/ide/initializeIdeIntegration.js'
+import type { DetectedIDEInfo } from '../application/ide/discoverIdeConnections.js'
 import {
   isIDEExtensionInstalled,
   maybeInstallIDEExtension,
@@ -14,7 +14,7 @@ import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettin
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { getGlobalConfig } from '../utils/config.js'
 import { isEnvDefinedFalsy, isEnvTruthy } from '../utils/envUtils.js'
-import { findAvailableIDE } from '../utils/ide.js'
+import { findAvailableIDE } from './ideConnectionDiscovery.js'
 import {
   getTerminalIdeType,
   isSupportedTerminal,

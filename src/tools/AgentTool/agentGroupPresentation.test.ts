@@ -14,17 +14,21 @@ test('Agent group presentation has a Presentation implementation and UI facade',
     new URL('./presentationRuntime.tsx', import.meta.url),
     'utf8',
   )
+  const presentationImports = new Bun.Transpiler({ loader: 'tsx' })
+    .scanImports(presentation)
 
-  expect(source).toContain(
-    "from '../../presentation/agents/agentGroupModel.js'",
-  )
-  expect(source).toContain('getAgentDisplayType(')
   expect(source).toContain('renderGroupedAgentToolUse')
   expect(source).toContain('extractLastToolInfo')
   expect(presentation).toContain('buildAgentGroupViewModel(')
+  expect(
+    presentationImports.some(
+      imported => imported.path === './agentGroupModel.js',
+    ),
+  ).toBeTrue()
   expect(runtime).toContain('renderAgentToolGroup(')
   expect(runtime).toContain('export function renderGroupedAgentToolUse(')
   expect(source).not.toContain('buildAgentGroupViewModel(')
+  expect(source).not.toContain('getAgentDisplayType(')
   expect(source).not.toContain('calculateStats: calculateCompletedAgentStats')
   expect(source).not.toContain('selectLastToolInfo: progressMessages =>')
   expect(source).not.toContain('const agentStats = toolUses.map')

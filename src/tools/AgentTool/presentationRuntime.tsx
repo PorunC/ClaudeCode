@@ -11,6 +11,14 @@ import {
   type AgentToolGroupPresentationDependencies,
 } from '../../presentation/agents/AgentToolGroup.js'
 import {
+  getAgentToolUserFacingBackgroundColor,
+  getAgentToolUserFacingName,
+  renderAgentToolUseMessage,
+  renderAgentToolUseTag,
+  type AgentToolModelPresentationDependencies,
+  type AgentToolUseInput,
+} from '../../presentation/agents/AgentToolUse.js'
+import {
   renderAgentToolErrorMessage,
   type AgentToolErrorPresentationDependencies,
 } from '../../presentation/agents/AgentToolError.js'
@@ -64,8 +72,42 @@ import type {
 } from './contract.js'
 import { getAgentColor } from './agentColorManager.js'
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js'
+import {
+  getMainLoopModel,
+  parseUserSpecifiedModel,
+  renderModelName,
+} from '../../utils/model/model.js'
 
 const isAnt = "external" === 'ant'
+
+const modelPresentationDependencies: AgentToolModelPresentationDependencies<string> = {
+  getMainModel: getMainLoopModel,
+  parseModel: parseUserSpecifiedModel,
+  renderModelName,
+}
+
+export function renderToolUseMessage(
+  input: AgentToolUseInput,
+): React.ReactNode {
+  return renderAgentToolUseMessage(input)
+}
+
+export function renderToolUseTag(input: AgentToolUseInput): React.ReactNode {
+  return renderAgentToolUseTag(input, modelPresentationDependencies)
+}
+
+export function userFacingName(input: AgentToolUseInput | undefined): string {
+  return getAgentToolUserFacingName(
+    input,
+    GENERAL_PURPOSE_AGENT.agentType,
+  )
+}
+
+export function userFacingNameBackgroundColor(
+  input: AgentToolUseInput | undefined,
+): ReturnType<typeof getAgentColor> {
+  return getAgentToolUserFacingBackgroundColor(input, getAgentColor)
+}
 
 const promptDumpPresentationDependencies:
   AgentPromptDumpPresentationDependencies = {

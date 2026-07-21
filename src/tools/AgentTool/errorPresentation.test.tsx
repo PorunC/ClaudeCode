@@ -31,11 +31,12 @@ test('Agent error production imports use the composed runtime', () => {
   )
 
   expect(implementation).toContain(
-    "renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
+    'renderToolUseErrorMessage',
   )
-  expect(implementation).not.toContain(
-    'renderGroupedAgentToolUse, renderToolUseErrorMessage,',
+  expect(implementation).toContain(
+    "from './presentationRuntime.js'",
   )
+  expect(implementation).not.toContain("from './UI.js'")
   expect(ui).toContain('renderToolUseErrorMessage,')
   expect(ui).not.toContain('function renderToolUseErrorMessage')
   expect(ui).not.toContain('FallbackToolUseErrorMessage')

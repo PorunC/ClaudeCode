@@ -16,25 +16,17 @@ test('Agent result production imports use the composed runtime', () => {
   )
 
   expect(implementation).toContain(
-    "import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
+    "import { renderGroupedAgentToolUse, renderToolResultMessage, renderToolUseErrorMessage, renderToolUseMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './presentationRuntime.js'",
   )
-  expect(implementation).toContain(
-    "import { renderToolUseMessage, renderToolUseTag, userFacingName, userFacingNameBackgroundColor } from './UI.js'",
-  )
-  expect(implementation).not.toContain(
-    "import { renderGroupedAgentToolUse, renderToolUseMessage",
-  )
+  expect(implementation).not.toContain("from './UI.js'")
   expect(ui).toContain(
-    "export {\n  renderToolResultMessage,\n  renderToolUseProgressMessage,",
+    "renderToolResultMessage,\n  renderToolUseProgressMessage,",
   )
   expect(ui).not.toContain('function VerboseAgentTranscript')
   expect(ui).not.toContain('createAssistantMessage')
   expect(ui).not.toContain('formatDuration')
   expect(ui).not.toContain('getDumpPromptsPath')
   expect(ui).not.toContain('getDisplayPath')
-  expect(implementation).not.toContain(
-    'renderToolUseProgressMessage, renderToolUseRejectedMessage,',
-  )
   expect(runtime).toContain(
     "from '../../presentation/agents/AgentToolResult.js'",
   )

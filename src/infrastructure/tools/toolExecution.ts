@@ -17,6 +17,7 @@ import {
   decisionReasonToOTelSource,
 } from '../../application/telemetry/toolDecisionSource.js'
 import { buildSchemaNotSentHint as buildSchemaNotSentHintPolicy } from '../../application/tools/schemaNotSentHint.js'
+import { resolveToolCallInput } from '../../application/tools/resolveToolCallInput.js'
 import {
   getMcpServerBaseUrlFromToolName,
   getMcpServerType,
@@ -948,31 +949,12 @@ async function checkPermissionsAndCallTool(
   const startTime = Date.now()
 
   startSessionActivity('tool_exec')
-  // If processedInput still points at the backfill clone, no hook/permission
-  // replaced it — pass the pre-backfill callInput so call() sees the model's
-  // original field values. Otherwise converge on the hook-supplied input.
-  // Permission/hook flows may return a fresh object derived from the
-  // backfilled clone (e.g. via inputSchema.parse). If its file_path matches
-  // the backfill-expanded value, restore the model's original so the tool
-  // result string embeds the path the model emitted — keeps transcript/VCR
-  // hashes stable. Other hook modifications flow through unchanged.
-  if (
-    backfilledClone &&
-    processedInput !== callInput &&
-    typeof processedInput === 'object' &&
-    processedInput !== null &&
-    'file_path' in processedInput &&
-    'file_path' in (callInput as Record<string, unknown>) &&
-    (processedInput as Record<string, unknown>).file_path ===
-      (backfilledClone as Record<string, unknown>).file_path
-  ) {
-    callInput = {
-      ...processedInput,
-      file_path: (callInput as Record<string, unknown>).file_path,
-    } as typeof processedInput
-  } else if (processedInput !== backfilledClone) {
-    callInput = processedInput
-  }
+  // Preserve original file paths through backfill-only validation round trips.
+  callInput = resolveToolCallInput(
+    callInput,
+    processedInput,
+    backfilledClone,
+  ) as typeof processedInput
   try {
     const result = await tool.call(
       callInput,

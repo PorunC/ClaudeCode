@@ -3,8 +3,8 @@ import { call as configCall } from '../commands/config/config.js'
 import { call as statusCall } from '../commands/status/status.js'
 import { call as usageCall } from '../commands/usage/usage.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
-import { loadSettingsAuthStatus } from './settingsAuthStatus.js'
 import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
+import { loadSettingsPrimaryStatus } from './settingsPrimaryStatus.js'
 import {
   configSettingsCommandCall,
   statusSettingsCommandCall,
@@ -34,7 +34,7 @@ describe('Settings command composition', () => {
     expect(bootstrapSource).toContain("'Status'")
     expect(bootstrapSource).toContain("'Usage'")
     expect(bootstrapSource).toContain('settingsCommandDependencies')
-    expect(bootstrapSource).toContain('loadSettingsAuthStatus')
+    expect(bootstrapSource).toContain('loadSettingsPrimaryStatus')
     expect(bootstrapSource).toContain('loadSettingsDiagnostics')
     expect(bootstrapSource).toContain('loadOutputStyleCatalog')
     expect(settingsSource).toContain(
@@ -44,6 +44,10 @@ describe('Settings command composition', () => {
     expect(settingsSource).toContain(
       'loadOutputStyleCatalog={loadOutputStyleCatalog}',
     )
+    expect(settingsSource).toContain(
+      'loadPrimaryStatus={loadPrimaryStatus}',
+    )
+    expect(settingsSource).not.toContain('loadPrimaryStatus()')
     expect(configSource).toContain(
       "from '../../presentation/settings/OutputStylePicker.js'",
     )
@@ -63,7 +67,7 @@ describe('Settings command composition', () => {
     expect(element.props.loadOutputStyleCatalog).toBe(
       loadOutputStyleCatalog,
     )
-    expect(element.props.loadAuthStatus).toBe(loadSettingsAuthStatus)
+    expect(element.props.loadPrimaryStatus).toBe(loadSettingsPrimaryStatus)
     expect(element.props.loadSettingsDiagnostics).toBe(
       loadSettingsDiagnostics,
     )

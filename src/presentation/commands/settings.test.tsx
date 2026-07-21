@@ -6,9 +6,14 @@ import { createSettingsCommandCall } from './settings.js'
 
 describe('Settings command presentation', () => {
   test('constructs each established tab with the injected Settings loaders', async () => {
-    const loadAuthStatus = () => ({
-      account: { accountInfo: undefined, isDemo: false },
-      apiProvider: { apiProvider: 'firstParty' as const },
+    const loadPrimaryStatus = () => ({
+      sessionId: 'session-123',
+      sessionTitle: undefined,
+      cwd: '/workspace',
+      authStatus: {
+        account: { accountInfo: undefined, isDemo: false },
+        apiProvider: { apiProvider: 'firstParty' as const },
+      },
     })
     const loadSettingsDiagnostics = async () => ['diagnostic']
     const loadOutputStyleCatalog = async (): Promise<OutputStyleCatalog> => ({
@@ -21,7 +26,7 @@ describe('Settings command presentation', () => {
       const call = createSettingsCommandCall(
         defaultTab,
         {
-          loadAuthStatus,
+          loadPrimaryStatus,
           loadSettingsDiagnostics,
           loadOutputStyleCatalog,
         },
@@ -37,7 +42,7 @@ describe('Settings command presentation', () => {
         onClose: onDone,
         context,
         defaultTab,
-        loadAuthStatus,
+        loadPrimaryStatus,
         loadSettingsDiagnostics,
         loadOutputStyleCatalog,
       })
@@ -55,5 +60,23 @@ describe('Settings command presentation', () => {
     expect(importPaths.some(path => path.includes('/bootstrap/'))).toBe(false)
     expect(importPaths).not.toContain('../../constants/outputStyles.js')
     expect(importPaths).not.toContain('../../utils/cwd.js')
+  })
+
+  test('does not eagerly call the primary status loader', async () => {
+    let calls = 0
+    const loadPrimaryStatus = () => {
+      calls += 1
+      throw new Error('primary status should remain lazy')
+    }
+    const call = createSettingsCommandCall('Config', {
+      loadPrimaryStatus,
+      loadSettingsDiagnostics: async () => [],
+      loadOutputStyleCatalog: async () => ({ default: null }),
+    })
+
+    const element = await call(() => {}, {} as never, '')
+
+    expect(isValidElement(element)).toBe(true)
+    expect(calls).toBe(0)
   })
 })

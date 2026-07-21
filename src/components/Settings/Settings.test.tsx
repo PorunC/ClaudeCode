@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
-import { loadSettingsAuthStatus } from '../../bootstrap/settingsAuthStatus.js'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
+import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import { Settings } from './Settings.js'
 import { SettingsPanel } from './SettingsPanel.js'
 
@@ -24,7 +24,7 @@ test('Settings compatibility facade preserves legacy props and composition', () 
     onClose,
     context,
     defaultTab: 'Config',
-    loadAuthStatus: loadSettingsAuthStatus,
+    loadPrimaryStatus: loadSettingsPrimaryStatus,
     loadSettingsDiagnostics,
     loadOutputStyleCatalog,
   })

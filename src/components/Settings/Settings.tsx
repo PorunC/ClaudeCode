@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
-import { loadSettingsAuthStatus } from '../../bootstrap/settingsAuthStatus.js'
 import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
+import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import {
   SettingsPanel,
   type SettingsProps as SettingsPanelProps,
@@ -9,7 +9,7 @@ import {
 
 export type SettingsProps = Omit<
   SettingsPanelProps,
-  | 'loadAuthStatus'
+  | 'loadPrimaryStatus'
   | 'loadOutputStyleCatalog'
   | 'loadSettingsDiagnostics'
 >
@@ -19,7 +19,7 @@ export function Settings(props: SettingsProps): React.ReactNode {
   return (
     <SettingsPanel
       {...props}
-      loadAuthStatus={loadSettingsAuthStatus}
+      loadPrimaryStatus={loadSettingsPrimaryStatus}
       loadSettingsDiagnostics={loadSettingsDiagnostics}
       loadOutputStyleCatalog={loadOutputStyleCatalog}
     />

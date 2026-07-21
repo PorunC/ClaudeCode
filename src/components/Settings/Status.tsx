@@ -1,11 +1,11 @@
 import * as React from 'react'
-import { loadSettingsAuthStatus } from '../../bootstrap/settingsAuthStatus.js'
+import { loadSettingsPrimaryStatus } from '../../bootstrap/settingsPrimaryStatus.js'
 import {
   StatusPanel,
   type StatusPanelProps,
 } from './StatusPanel.js'
 
-export type StatusProps = Omit<StatusPanelProps, 'loadAuthStatus'>
+export type StatusProps = Omit<StatusPanelProps, 'loadPrimaryStatus'>
 
 export { loadSettingsDiagnostics as buildDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 
@@ -14,7 +14,7 @@ export function Status(props: StatusProps): React.ReactNode {
   return (
     <StatusPanel
       {...props}
-      loadAuthStatus={loadSettingsAuthStatus}
+      loadPrimaryStatus={loadSettingsPrimaryStatus}
     />
   )
 }

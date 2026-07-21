@@ -2,15 +2,12 @@ import { c as _c } from "react/compiler-runtime";
 import figures from 'figures';
 import * as React from 'react';
 import { Suspense, use } from 'react';
-import { getSessionId } from '../../bootstrap/state.js';
-import { getActiveSessionTitle } from '../../application/session/sessionMetadataStore.js';
-import type { LoadAuthStatus } from '../../application/status/loadAuthStatus.js';
+import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js';
 import type { LocalJSXCommandContext } from '../../commands.js';
 import { useIsInsideModal } from '../../context/modalContext.js';
 import { Box, Text, useTheme } from '../../ink.js';
 import type { AppState } from '../../state/AppStateStore.js';
 import { useAppState } from '../../state/appStateHooks.js';
-import { getCwd } from '../../utils/cwd.js';
 import { formatAccountStatusProperties, formatAPIProviderStatusProperties } from '../../presentation/status/authStatusProperties.js';
 import { buildIDEProperties, buildMcpProperties, buildSandboxProperties, buildSettingSourcesProperties, type Diagnostic, getModelDisplayLabel, type Property } from '../../utils/status.js';
 import type { ThemeName } from '../../utils/theme.js';
@@ -18,20 +15,22 @@ import { ConfigurableShortcutHint } from '../ConfigurableShortcutHint.js';
 export type StatusPanelProps = {
   context: LocalJSXCommandContext;
   diagnosticsPromise: Promise<Diagnostic[]>;
-  loadAuthStatus: LoadAuthStatus;
+  loadPrimaryStatus: LoadSettingsPrimaryStatus;
 };
-function buildPrimarySection(loadAuthStatus: LoadAuthStatus): Property[] {
-  const sessionId = getSessionId();
-  const customTitle = getActiveSessionTitle();
-  const nameValue = customTitle ?? <Text dimColor>/rename to add a name</Text>;
-  const cwd = getCwd();
+function buildPrimarySection(loadPrimaryStatus: LoadSettingsPrimaryStatus): Property[] {
   const {
-    account: {
-      accountInfo,
-      isDemo
-    },
-    apiProvider
-  } = loadAuthStatus();
+    sessionId,
+    sessionTitle,
+    cwd,
+    authStatus: {
+      account: {
+        accountInfo,
+        isDemo
+      },
+      apiProvider
+    }
+  } = loadPrimaryStatus();
+  const nameValue = sessionTitle ?? <Text dimColor>/rename to add a name</Text>;
   return [{
     label: 'Version',
     value: MACRO.VERSION
@@ -113,17 +112,17 @@ export function StatusPanel(t0) {
   const {
     context,
     diagnosticsPromise,
-    loadAuthStatus
+    loadPrimaryStatus
   } = t0;
   const mainLoopModel = useAppState(_temp);
   const mcp = useAppState(_temp2);
   const [theme] = useTheme();
   let t1;
   const primarySectionCache = $[0];
-  if (primarySectionCache === Symbol.for("react.memo_cache_sentinel") || primarySectionCache.loadAuthStatus !== loadAuthStatus) {
-    t1 = buildPrimarySection(loadAuthStatus);
+  if (primarySectionCache === Symbol.for("react.memo_cache_sentinel") || primarySectionCache.loadPrimaryStatus !== loadPrimaryStatus) {
+    t1 = buildPrimarySection(loadPrimaryStatus);
     $[0] = {
-      loadAuthStatus,
+      loadPrimaryStatus,
       value: t1
     };
   } else {

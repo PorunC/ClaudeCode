@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
-import type { LoadAuthStatus } from '../../application/status/loadAuthStatus.js'
+import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import {
   SettingsPanel,
   type SettingsDefaultTab,
@@ -11,7 +11,7 @@ import type { LocalJSXCommandCall } from '../../types/command.js'
 import type { Diagnostic } from '../../utils/status.js'
 
 export type SettingsCommandDependencies = Readonly<{
-  loadAuthStatus: LoadAuthStatus
+  loadPrimaryStatus: LoadSettingsPrimaryStatus
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
 }>
@@ -26,7 +26,7 @@ export function createSettingsCommandCall(
       onClose={onDone}
       context={context}
       defaultTab={defaultTab}
-      loadAuthStatus={dependencies.loadAuthStatus}
+      loadPrimaryStatus={dependencies.loadPrimaryStatus}
       loadSettingsDiagnostics={dependencies.loadSettingsDiagnostics}
       loadOutputStyleCatalog={dependencies.loadOutputStyleCatalog}
     />

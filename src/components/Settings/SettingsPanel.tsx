@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Suspense, useState } from 'react'
 import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
-import type { LoadAuthStatus } from '../../application/status/loadAuthStatus.js'
+import type { LoadSettingsPrimaryStatus } from '../../application/status/loadSettingsPrimaryStatus.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
 import type { Diagnostic } from '../../utils/status.js'
 import { useKeybinding } from '../../keybindings/useKeybinding.js'
@@ -34,7 +34,7 @@ export type SettingsProps = {
   defaultTab: SettingsDefaultTab
   loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
-  loadAuthStatus: LoadAuthStatus
+  loadPrimaryStatus: LoadSettingsPrimaryStatus
 }
 
 export function SettingsPanel({
@@ -43,7 +43,7 @@ export function SettingsPanel({
   defaultTab,
   loadSettingsDiagnostics,
   loadOutputStyleCatalog,
-  loadAuthStatus,
+  loadPrimaryStatus,
 }: SettingsProps): React.ReactNode {
   const [selectedTab, setSelectedTab] = useState<string>(defaultTab)
   const [tabsHidden, setTabsHidden] = useState(false)
@@ -78,7 +78,7 @@ export function SettingsPanel({
       <StatusPanel
         context={context}
         diagnosticsPromise={diagnosticsPromise}
-        loadAuthStatus={loadAuthStatus}
+        loadPrimaryStatus={loadPrimaryStatus}
       />
     </Tab>,
     <Tab key="config" title="Config">

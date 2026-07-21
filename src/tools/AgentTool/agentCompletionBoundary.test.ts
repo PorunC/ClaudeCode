@@ -39,6 +39,17 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
     new URL('../../bootstrap/agentForegroundCleanup.ts', import.meta.url),
     'utf8',
   )
+  const messageApplication = readFileSync(
+    new URL(
+      '../../application/agents/processForegroundAgentMessage.ts',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  const messageBootstrap = readFileSync(
+    new URL('../../bootstrap/processForegroundAgentMessage.ts', import.meta.url),
+    'utf8',
+  )
   const implementation = readFileSync(
     new URL('./implementation.tsx', import.meta.url),
     'utf8',
@@ -67,12 +78,23 @@ test('Agent completion belongs to Application with Bootstrap telemetry binding',
   expect(lifecycleBootstrap).toContain('continueBackgroundedAgent')
   expect(lifecycleBootstrap).not.toContain('AgentTool/agentToolUtils')
   expect(cleanupBootstrap).toContain('cleanupForegroundAgent')
+  expect(messageApplication).not.toMatch(
+    /\b(?:Bun|process|fetch|require|Date)\b/,
+  )
+  expect(messageApplication).toContain('processForegroundAgentMessage')
+  expect(messageBootstrap).toContain('processForegroundAgentMessage')
+  expect(messageBootstrap).toContain('updateProgressFromMessage')
   expect(implementation).toContain(
     "from '../../bootstrap/agentCompletion.js'",
   )
   expect(implementation).not.toContain('finalizeAgentTool,')
   expect(implementation).toContain('continueComposedBackgroundedAgent')
   expect(implementation).toContain('cleanupComposedForegroundAgent')
+  expect(implementation).toContain(
+    "from '../../bootstrap/processForegroundAgentMessage.js'",
+  )
+  expect(implementation).not.toContain('updateProgressFromMessage(syncTracker')
+  expect(implementation).not.toContain('getAssistantMessageContentLength(message)')
   expect(facade).toContain("from '../../bootstrap/agentCompletion.js'")
   expect(facade).toContain('runComposedAgentAsyncLifecycle')
 })

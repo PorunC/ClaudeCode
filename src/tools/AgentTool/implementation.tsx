@@ -14,6 +14,7 @@ import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js'
 import { composeAgentWorktreeCleanup } from '../../bootstrap/agentWorktreeCleanup.js';
 import { continueComposedBackgroundedAgent } from '../../bootstrap/agentAsyncLifecycle.js';
 import { cleanupComposedForegroundAgent } from '../../bootstrap/agentForegroundCleanup.js';
+import { processComposedForegroundAgentMessage } from '../../bootstrap/processForegroundAgentMessage.js';
 import {
   agentToolInputSchema,
   isAgentBackgroundTasksDisabled,
@@ -48,7 +49,7 @@ import {
   validateNestedAgentTeamSpawn,
 } from '../../domain/agents/agentTeamSpawnPolicy.js';
 import { buildAgentToolResultContent } from '../../domain/agents/agentToolResultContent.js';
-import { createActivityDescriptionResolver, createProgressTracker, getProgressUpdate, isLocalAgentTask, registerAgentForeground, registerAsyncAgent, updateAgentProgress as updateAsyncAgentProgress, updateProgressFromMessage } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
+import { createActivityDescriptionResolver, createProgressTracker, isLocalAgentTask, registerAgentForeground, registerAsyncAgent } from '../../tasks/LocalAgentTask/LocalAgentTask.js';
 import { asAgentId } from '../../types/ids.js';
 import { runWithAgentContext } from '../../utils/agentContext.js';
 import { isAgentSwarmsEnabled } from '../../utils/agentSwarmsEnabled.js';
@@ -71,13 +72,12 @@ import { asSystemPrompt } from '../../utils/systemPromptType.js';
 import { getTaskOutputPath } from '../../utils/task/diskOutput.js';
 import { getParentSessionId, isTeammate } from '../../utils/teammate.js';
 import { isInProcessTeammate } from '../../utils/teammateContext.js';
-import { getAssistantMessageContentLength } from '../../bootstrap/conversationTokens.js';
 import { createAgentId } from '../../utils/uuid.js';
 import { BASH_TOOL_NAME } from '../BashTool/toolName.js';
 import { BackgroundHint } from '../BashTool/presentationRuntime.js';
 import { FILE_READ_TOOL_NAME } from '../FileReadTool/prompt.js';
 import { setAgentColor } from './agentColorManager.js';
-import { agentToolResultSchema, classifyHandoffIfNeeded, emitTaskProgress, getLastToolUseName, runAsyncAgentLifecycle } from './agentToolUtils.js';
+import { agentToolResultSchema, classifyHandoffIfNeeded, runAsyncAgentLifecycle } from './agentToolUtils.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 import { AGENT_TOOL_NAME, LEGACY_AGENT_TOOL_NAME, ONE_SHOT_BUILTIN_AGENT_TYPES } from './constants.js';
 import type {
@@ -891,67 +891,21 @@ export function createAgentTool(
             } = raceResult;
             if (result.done) break;
             const message = result.value;
-            agentMessages.push(message);
-
-            // Emit task_progress for the VS Code subagent panel
-            updateProgressFromMessage(syncTracker, message, syncResolveActivity, toolUseContext.options.tools);
-            if (foregroundTaskId) {
-              const lastToolName = getLastToolUseName(message);
-              if (lastToolName) {
-                emitTaskProgress(syncTracker, foregroundTaskId, toolUseContext.toolUseId, description, agentStartTime, lastToolName);
-                // Keep AppState task.progress in sync when SDK summaries are
-                // enabled, so updateAgentSummary reads correct token/tool counts
-                // instead of zeros.
-                if (getSdkAgentProgressSummariesEnabled()) {
-                  updateAsyncAgentProgress(foregroundTaskId, getProgressUpdate(syncTracker), rootSetAppState);
-                }
-              }
-            }
-
-            // Forward bash_progress events from sub-agent to parent so the SDK
-            // receives tool_progress events just as it does for the main agent.
-            if (message.type === 'progress' && (message.data.type === 'bash_progress' || message.data.type === 'powershell_progress') && onProgress) {
-              onProgress({
-                toolUseID: message.toolUseID,
-                data: message.data
-              });
-            }
-            if (message.type !== 'assistant' && message.type !== 'user') {
-              continue;
-            }
-
-            // Increment token count in spinner for assistant messages
-            // Subagent streaming events are filtered out in runAgent.ts, so we
-            // need to count tokens from completed messages here
-            if (message.type === 'assistant') {
-              const contentLength = getAssistantMessageContentLength(message);
-              if (contentLength > 0) {
-                toolUseContext.setResponseLength(len => len + contentLength);
-              }
-            }
-            const normalizedNew = normalizeMessages([message]);
-            for (const m of normalizedNew) {
-              for (const content of m.message.content) {
-                if (content.type !== 'tool_use' && content.type !== 'tool_result') {
-                  continue;
-                }
-
-                // Forward progress updates
-                if (onProgress) {
-                  onProgress({
-                    toolUseID: `agent_${assistantMessage.message.id}`,
-                    data: {
-                      message: m,
-                      type: 'agent_progress',
-                      // prompt only needed on first progress message (UI.tsx:624
-                      // reads progressMessages[0]). Omit here to avoid duplication.
-                      prompt: '',
-                      agentId: syncAgentId
-                    }
-                  });
-                }
-              }
-            }
+            processComposedForegroundAgentMessage({
+              message,
+              agentMessages,
+              tracker: syncTracker,
+              activityResolver: syncResolveActivity,
+              tools: toolUseContext.options.tools,
+              taskId: foregroundTaskId,
+              toolUseId: toolUseContext.toolUseId,
+              description,
+              startTime: agentStartTime,
+              assistantMessageId: assistantMessage.message.id,
+              sdkProgressEnabled: getSdkAgentProgressSummariesEnabled(),
+              toolUseContext,
+              onProgress,
+            });
           }
         } catch (error) {
           // Handle errors from the sync agent loop

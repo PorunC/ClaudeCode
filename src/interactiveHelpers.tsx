@@ -218,10 +218,12 @@ export async function showSetupScreens(root: Root, permissionMode: PermissionMod
     }
   }
   if ((permissionMode === 'bypassPermissions' || allowDangerouslySkipPermissions) && !hasSkipDangerousModePermissionPrompt()) {
-    const {
+    const [{
       BypassPermissionsModeDialog
-    } = await import('./components/BypassPermissionsModeDialog.js');
-    await showSetupDialog(root, done => <BypassPermissionsModeDialog onAccept={done} />);
+    }, {
+      bypassPermissionsConsent
+    }] = await Promise.all([import('./components/BypassPermissionsModeDialog.js'), import('./bootstrap/bypassPermissionsConsent.js')]);
+    await showSetupDialog(root, done => <BypassPermissionsModeDialog consent={bypassPermissionsConsent} onAccept={done} />);
   }
   if (feature('TRANSCRIPT_CLASSIFIER')) {
     // Only show the opt-in dialog if auto mode actually resolved — if the

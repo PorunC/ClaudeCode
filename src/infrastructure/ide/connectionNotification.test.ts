@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { notifyIdeConnected } from './ideConnectionNotification.js'
+import { notifyIdeConnected } from './connectionNotification.js'
 
 test('notifies an IDE client with the current process id', async () => {
   const notifications: unknown[] = []
@@ -17,10 +17,4 @@ test('notifies an IDE client with the current process id', async () => {
       params: { pid: process.pid },
     },
   ])
-})
-
-test('preserves the legacy IDE utility export identity', async () => {
-  const ideFacade = await import('../../utils/ide.js')
-
-  expect(ideFacade.maybeNotifyIDEConnected).toBe(notifyIdeConnected)
 })

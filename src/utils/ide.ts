@@ -47,7 +47,7 @@ import {
 // notification helper from the IDE utility module.
 export {
   notifyIdeConnected as maybeNotifyIDEConnected,
-} from '../services/mcp/ideConnectionNotification.js'
+} from '../infrastructure/ide/connectionNotification.js'
 export { isJetBrainsIde, isVSCodeIde, toIDEDisplayName }
 export type { IdeType }
 export type { DetectedIDEInfo, IdeExtensionInstallationStatus }

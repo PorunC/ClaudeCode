@@ -128,9 +128,9 @@ import {
   wrapFetchWithStepUpDetection,
 } from './auth.js'
 import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
+import { notifyIdeConnected } from '../../infrastructure/ide/connectionNotification.js'
 import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { getMcpServerHeaders } from './headersHelper.js'
-import { notifyIdeConnected } from './ideConnectionNotification.js'
 import { SdkControlClientTransport } from './SdkControlTransport.js'
 import type {
   ConnectedMCPServer,

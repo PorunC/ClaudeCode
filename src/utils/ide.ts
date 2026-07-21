@@ -1,10 +1,7 @@
-import axios from 'axios'
 import { execa } from 'execa'
 import capitalize from 'lodash-es/capitalize.js'
 import memoize from 'lodash-es/memoize.js'
-import * as os from 'os'
-import { basename, join, sep as pathSeparator, resolve } from 'path'
-import { logEvent } from 'src/services/analytics/index.js'
+import { basename, sep as pathSeparator, resolve } from 'path'
 import {
   createInitializeIdeIntegrationUseCase,
   type DetectedIDEInfo,
@@ -19,6 +16,13 @@ import {
   type IdeType,
 } from '../domain/ide/identity.js'
 import { resolveIdeConnectionHost } from '../infrastructure/ide/connectionProbe.js'
+import {
+  isCursorInstalled,
+  isIDEExtensionInstalled,
+  isVSCodeInstalled,
+  isWindsurfInstalled,
+  maybeInstallIDEExtension,
+} from '../infrastructure/ide/extensionInstallation.js'
 import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
 import {
   getIdeLockfilesPaths,
@@ -32,20 +36,11 @@ import type {
   ConnectedMCPServer,
   MCPServerConnection,
 } from '../services/mcp/types.js'
-import { getGlobalConfig, saveGlobalConfig } from './config.js'
 import { env } from './env.js'
 import { isEnvTruthy } from './envUtils.js'
-import {
-  execFileNoThrow,
-  execFileNoThrowWithCwd,
-  execSyncWithDefaults_DEPRECATED,
-} from './execFileNoThrow.js'
-import { getFsImplementation } from './fsOperations.js'
 import { getAncestorPidsAsync } from './genericProcessUtils.js'
-import { isJetBrainsPluginInstalledCached } from './jetbrains.js'
 import { logError } from './log.js'
 import { getPlatform } from './platform.js'
-import { lt } from './semver.js'
 
 import { createAbortController } from './abortController.js'
 import { envDynamic } from './envDynamic.js'
@@ -65,6 +60,13 @@ export type { IdeType }
 export type { DetectedIDEInfo, IdeExtensionInstallationStatus }
 export { getIdeLockfilesPaths, getSortedIdeLockfiles }
 export { cleanupStaleIdeLockfiles }
+export {
+  isCursorInstalled,
+  isIDEExtensionInstalled,
+  isVSCodeInstalled,
+  isWindsurfInstalled,
+  maybeInstallIDEExtension,
+}
 
 // Returns a function that lazily fetches our process's ancestor PID chain,
 // caching within the closure's lifetime. Callers should scope this to a
@@ -204,40 +206,6 @@ export function getTerminalIdeType(): IdeType | null {
     return null
   }
   return env.terminal as IdeType
-}
-
-export async function maybeInstallIDEExtension(
-  ideType: IdeType,
-): Promise<IDEExtensionInstallationStatus | null> {
-  try {
-    // Install/update the extension
-    const installedVersion = await installIDEExtension(ideType)
-    // Only track successful installations
-    logEvent('tengu_ext_installed', {})
-
-    // Set diff tool config to auto if it has not been set already
-    const globalConfig = getGlobalConfig()
-    if (!globalConfig.diffTool) {
-      saveGlobalConfig(current => ({ ...current, diffTool: 'auto' }))
-    }
-    return {
-      installed: true,
-      error: null,
-      installedVersion,
-      ideType: ideType,
-    }
-  } catch (error) {
-    logEvent('tengu_ext_install_error', {})
-    // Handle installation errors
-    const errorMessage = error instanceof Error ? error.message : String(error)
-    logError(error as Error)
-    return {
-      installed: false,
-      error: errorMessage,
-      installedVersion: null,
-      ideType: ideType,
-    }
-  }
 }
 
 let currentIDESearch: AbortController | null = null
@@ -453,228 +421,6 @@ export function hasAccessToIDEExtensionDiffFeature(
   // Check if there's a connected IDE client in the provided MCP clients list
   return mcpClients.some(
     client => client.type === 'connected' && client.name === 'ide',
-  )
-}
-
-const EXTENSION_ID =
-  process.env.USER_TYPE === 'ant'
-    ? 'anthropic.claude-code-internal'
-    : 'anthropic.claude-code'
-
-export async function isIDEExtensionInstalled(
-  ideType: IdeType,
-): Promise<boolean> {
-  if (isVSCodeIde(ideType)) {
-    const command = await getVSCodeIDECommand(ideType)
-    if (command) {
-      try {
-        const result = await execFileNoThrowWithCwd(
-          command,
-          ['--list-extensions'],
-          {
-            env: getInstallationEnv(),
-          },
-        )
-        if (result.stdout?.includes(EXTENSION_ID)) {
-          return true
-        }
-      } catch {
-        // eat the error
-      }
-    }
-  } else if (isJetBrainsIde(ideType)) {
-    return await isJetBrainsPluginInstalledCached(ideType)
-  }
-  return false
-}
-
-async function installIDEExtension(ideType: IdeType): Promise<string | null> {
-  if (isVSCodeIde(ideType)) {
-    const command = await getVSCodeIDECommand(ideType)
-
-    if (command) {
-      if (process.env.USER_TYPE === 'ant') {
-        return await installFromArtifactory(command)
-      }
-      let version = await getInstalledVSCodeExtensionVersion(command)
-      // If it's not installed or the version is older than the one we have bundled,
-      if (!version || lt(version, getClaudeCodeVersion())) {
-        // `code` may crash when invoked too quickly in succession
-        await sleep(500)
-        const result = await execFileNoThrowWithCwd(
-          command,
-          ['--force', '--install-extension', 'anthropic.claude-code'],
-          {
-            env: getInstallationEnv(),
-          },
-        )
-        if (result.code !== 0) {
-          throw new Error(`${result.code}: ${result.error} ${result.stderr}`)
-        }
-        version = getClaudeCodeVersion()
-      }
-      return version
-    }
-  }
-  // No automatic installation for JetBrains IDEs as it is not supported in native
-  // builds. We show a prominent notice for them to download from the marketplace
-  // instead.
-  return null
-}
-
-function getInstallationEnv(): NodeJS.ProcessEnv | undefined {
-  // Cursor on Linux may incorrectly implement
-  // the `code` command and actually launch the UI.
-  // Make this error out if this happens by clearing the DISPLAY
-  // environment variable.
-  if (getPlatform() === 'linux') {
-    return {
-      ...process.env,
-      DISPLAY: '',
-    }
-  }
-  return undefined
-}
-
-function getClaudeCodeVersion() {
-  return MACRO.VERSION
-}
-
-async function getInstalledVSCodeExtensionVersion(
-  command: string,
-): Promise<string | null> {
-  const { stdout } = await execFileNoThrow(
-    command,
-    ['--list-extensions', '--show-versions'],
-    {
-      env: getInstallationEnv(),
-    },
-  )
-  const lines = stdout?.split('\n') || []
-  for (const line of lines) {
-    const [extensionId, version] = line.split('@')
-    if (extensionId === 'anthropic.claude-code' && version) {
-      return version
-    }
-  }
-  return null
-}
-
-function getVSCodeIDECommandByParentProcess(): string | null {
-  try {
-    const platform = getPlatform()
-
-    // Only supported on OSX, where Cursor has the ability to
-    // register itself as the 'code' command.
-    if (platform !== 'macos') {
-      return null
-    }
-
-    let pid = process.ppid
-
-    // Walk up the process tree to find the actual app
-    for (let i = 0; i < 10; i++) {
-      if (!pid || pid === 0 || pid === 1) break
-
-      // Get the command for this PID
-      // this function already returned if not running on macos
-      const command = execSyncWithDefaults_DEPRECATED(
-        // eslint-disable-next-line custom-rules/no-direct-ps-commands
-        `ps -o command= -p ${pid}`,
-      )?.trim()
-
-      if (command) {
-        // Check for known applications and extract the path up to and including .app
-        const appNames = {
-          'Visual Studio Code.app': 'code',
-          'Cursor.app': 'cursor',
-          'Windsurf.app': 'windsurf',
-          'Visual Studio Code - Insiders.app': 'code',
-          'VSCodium.app': 'codium',
-        }
-        const pathToExecutable = '/Contents/MacOS/Electron'
-
-        for (const [appName, executableName] of Object.entries(appNames)) {
-          const appIndex = command.indexOf(appName + pathToExecutable)
-          if (appIndex !== -1) {
-            // Extract the path from the beginning to the end of the .app name
-            const folderPathEnd = appIndex + appName.length
-            // These are all known VSCode variants with the same structure
-            return (
-              command.substring(0, folderPathEnd) +
-              '/Contents/Resources/app/bin/' +
-              executableName
-            )
-          }
-        }
-      }
-
-      // Get parent PID
-      // this function already returned if not running on macos
-      const ppidStr = execSyncWithDefaults_DEPRECATED(
-        // eslint-disable-next-line custom-rules/no-direct-ps-commands
-        `ps -o ppid= -p ${pid}`,
-      )?.trim()
-      if (!ppidStr) {
-        break
-      }
-      pid = parseInt(ppidStr.trim())
-    }
-
-    return null
-  } catch {
-    return null
-  }
-}
-async function getVSCodeIDECommand(ideType: IdeType): Promise<string | null> {
-  const parentExecutable = getVSCodeIDECommandByParentProcess()
-  if (parentExecutable) {
-    // Verify the parent executable actually exists
-    try {
-      await getFsImplementation().stat(parentExecutable)
-      return parentExecutable
-    } catch {
-      // Parent executable doesn't exist
-    }
-  }
-
-  // On Windows, explicitly request the .cmd wrapper. VS Code 1.110.0 began
-  // prepending the install root (containing Code.exe, the Electron GUI binary)
-  // to the integrated terminal's PATH ahead of bin\ (containing code.cmd, the
-  // CLI wrapper) when launched via Start-Menu/Taskbar shortcuts. A bare 'code'
-  // then resolves to Code.exe via PATHEXT which opens a new editor window
-  // instead of running the CLI. Asking for 'code.cmd' forces cross-spawn/which
-  // to skip Code.exe. See microsoft/vscode#299416 (fixed in Insiders) and
-  // anthropics/claude-code#30975.
-  const ext = getPlatform() === 'windows' ? '.cmd' : ''
-  switch (ideType) {
-    case 'vscode':
-      return 'code' + ext
-    case 'cursor':
-      return 'cursor' + ext
-    case 'windsurf':
-      return 'windsurf' + ext
-    default:
-      break
-  }
-  return null
-}
-
-export async function isCursorInstalled(): Promise<boolean> {
-  const result = await execFileNoThrow('cursor', ['--version'])
-  return result.code === 0
-}
-
-export async function isWindsurfInstalled(): Promise<boolean> {
-  const result = await execFileNoThrow('windsurf', ['--version'])
-  return result.code === 0
-}
-
-export async function isVSCodeInstalled(): Promise<boolean> {
-  const result = await execFileNoThrow('code', ['--help'])
-  // Check if the output indicates this is actually Visual Studio Code
-  return (
-    result.code === 0 && Boolean(result.stdout?.includes('Visual Studio Code'))
   )
 }
 
@@ -899,107 +645,3 @@ export const initializeIdeIntegration =
     installIdeExtension: maybeInstallIDEExtension,
     hasOnboardingBeenShown: hasIdeOnboardingDialogBeenShown,
   })
-
-async function installFromArtifactory(command: string): Promise<string> {
-  // Read auth token from ~/.npmrc
-  const npmrcPath = join(os.homedir(), '.npmrc')
-  let authToken: string | null = null
-  const fs = getFsImplementation()
-
-  try {
-    const npmrcContent = await fs.readFile(npmrcPath, {
-      encoding: 'utf8',
-    })
-    const lines = npmrcContent.split('\n')
-    for (const line of lines) {
-      // Look for the artifactory auth token line
-      const match = line.match(
-        /\/\/artifactory\.infra\.ant\.dev\/artifactory\/api\/npm\/npm-all\/:_authToken=(.+)/,
-      )
-      if (match && match[1]) {
-        authToken = match[1].trim()
-        break
-      }
-    }
-  } catch (error) {
-    logError(error as Error)
-    throw new Error(`Failed to read npm authentication: ${error}`)
-  }
-
-  if (!authToken) {
-    throw new Error('No artifactory auth token found in ~/.npmrc')
-  }
-
-  // Fetch the version from artifactory
-  const versionUrl =
-    'https://artifactory.infra.ant.dev/artifactory/armorcode-claude-code-internal/claude-vscode-releases/stable'
-
-  try {
-    const versionResponse = await axios.get(versionUrl, {
-      headers: {
-        Authorization: `Bearer ${authToken}`,
-      },
-    })
-
-    const version = versionResponse.data.trim()
-    if (!version) {
-      throw new Error('No version found in artifactory response')
-    }
-
-    // Download the .vsix file from artifactory
-    const vsixUrl = `https://artifactory.infra.ant.dev/artifactory/armorcode-claude-code-internal/claude-vscode-releases/${version}/claude-code.vsix`
-    const tempVsixPath = join(
-      os.tmpdir(),
-      `claude-code-${version}-${Date.now()}.vsix`,
-    )
-
-    try {
-      const vsixResponse = await axios.get(vsixUrl, {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-        },
-        responseType: 'stream',
-      })
-
-      // Write the downloaded file to disk
-      const writeStream = getFsImplementation().createWriteStream(tempVsixPath)
-      await new Promise<void>((resolve, reject) => {
-        vsixResponse.data.pipe(writeStream)
-        writeStream.on('finish', resolve)
-        writeStream.on('error', reject)
-      })
-
-      // Install the .vsix file
-      // Add delay to prevent code command crashes
-      await sleep(500)
-
-      const result = await execFileNoThrowWithCwd(
-        command,
-        ['--force', '--install-extension', tempVsixPath],
-        {
-          env: getInstallationEnv(),
-        },
-      )
-
-      if (result.code !== 0) {
-        throw new Error(`${result.code}: ${result.error} ${result.stderr}`)
-      }
-
-      return version
-    } finally {
-      // Clean up the temporary file
-      try {
-        await fs.unlink(tempVsixPath)
-      } catch {
-        // Ignore cleanup errors
-      }
-    }
-  } catch (error) {
-    if (axios.isAxiosError(error)) {
-      throw new Error(
-        `Failed to fetch extension version from artifactory: ${error.message}`,
-      )
-    }
-    throw error
-  }
-}

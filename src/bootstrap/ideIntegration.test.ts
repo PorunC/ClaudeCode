@@ -23,6 +23,7 @@ test('composes integration runtime and keeps the hook free of runtime reads', as
 
   expect(bootstrap).toContain('/application/ide/initializeIdeIntegration.js')
   expect(bootstrap).toContain('/application/ide/autoConnectIde.js')
+  expect(bootstrap).toContain('/infrastructure/ide/extensionInstallation.js')
   expect(bootstrap).toContain('/infrastructure/ide/integrationSettings.js')
   expect(bootstrap).toContain('/infrastructure/ide/onboardingState.js')
   expect(compatibility).toContain(

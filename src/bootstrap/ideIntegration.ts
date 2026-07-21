@@ -6,6 +6,10 @@ import {
   createInitializeIdeIntegrationUseCase,
   type DetectedIDEInfo,
 } from '../application/ide/initializeIdeIntegration.js'
+import {
+  isIDEExtensionInstalled,
+  maybeInstallIDEExtension,
+} from '../infrastructure/ide/extensionInstallation.js'
 import { isIdeAutoInstallEnabled } from '../infrastructure/ide/integrationSettings.js'
 import { hasIdeOnboardingDialogBeenShown } from '../infrastructure/ide/onboardingState.js'
 import { getGlobalConfig } from '../utils/config.js'
@@ -13,9 +17,7 @@ import { isEnvDefinedFalsy, isEnvTruthy } from '../utils/envUtils.js'
 import {
   findAvailableIDE,
   getTerminalIdeType,
-  isIDEExtensionInstalled,
   isSupportedTerminal,
-  maybeInstallIDEExtension,
 } from '../utils/ide.js'
 
 export const initializeIdeIntegration =

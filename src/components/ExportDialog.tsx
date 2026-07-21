@@ -1,21 +1,18 @@
-import { join } from 'path';
 import React, { useCallback, useState } from 'react';
 import type { ExitState } from '../hooks/useExitOnCtrlCDWithKeybindings.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
-import { setClipboard } from '../ink/termio/osc.js';
 import { Box, Text } from '../ink.js';
 import { useKeybinding } from '../keybindings/useKeybinding.js';
-import { getCwd } from '../utils/cwd.js';
-import { writeFileSync_DEPRECATED } from '../utils/slowOperations.js';
 import { ConfigurableShortcutHint } from './ConfigurableShortcutHint.js';
 import { Select } from './CustomSelect/select.js';
 import { Byline } from './design-system/Byline.js';
 import { Dialog } from './design-system/Dialog.js';
 import { KeyboardShortcutHint } from './design-system/KeyboardShortcutHint.js';
 import TextInput from './TextInput.js';
-type ExportDialogProps = {
-  content: string;
+export type ExportDialogProps = {
   defaultFilename: string;
+  copyConversation: () => Promise<void>;
+  saveConversation: (filename: string) => void;
   onDone: (result: {
     success: boolean;
     message: string;
@@ -23,8 +20,9 @@ type ExportDialogProps = {
 };
 type ExportOption = 'clipboard' | 'file';
 export function ExportDialog({
-  content,
   defaultFilename,
+  copyConversation,
+  saveConversation,
   onDone
 }: ExportDialogProps): React.ReactNode {
   const [, setSelectedOption] = useState<ExportOption | null>(null);
@@ -43,35 +41,14 @@ export function ExportDialog({
   const handleSelectOption = async (value: string): Promise<void> => {
     if (value === 'clipboard') {
       // Copy to clipboard immediately
-      const raw = await setClipboard(content);
-      if (raw) process.stdout.write(raw);
-      onDone({
-        success: true,
-        message: 'Conversation copied to clipboard'
-      });
+      await copyConversation();
     } else if (value === 'file') {
       setSelectedOption('file');
       setShowFilenameInput(true);
     }
   };
   const handleFilenameSubmit = () => {
-    const finalFilename = filename.endsWith('.txt') ? filename : filename.replace(/\.[^.]+$/, '') + '.txt';
-    const filepath = join(getCwd(), finalFilename);
-    try {
-      writeFileSync_DEPRECATED(filepath, content, {
-        encoding: 'utf-8',
-        flush: true
-      });
-      onDone({
-        success: true,
-        message: `Conversation exported to: ${filepath}`
-      });
-    } catch (error) {
-      onDone({
-        success: false,
-        message: `Failed to export conversation: ${error instanceof Error ? error.message : 'Unknown error'}`
-      });
-    }
+    saveConversation(filename);
   };
 
   // Dialog calls onCancel when Escape is pressed. If we are in the filename

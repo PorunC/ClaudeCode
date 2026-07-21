@@ -1,34 +1,14 @@
+import type {
+  AccountStatusInfo,
+  APIProviderStatus,
+} from '../../application/status/authStatus.js'
+
+export type { AccountStatusInfo, APIProviderStatus } from '../../application/status/authStatus.js'
+
 export type StatusTextProperty = {
   label?: string
   value: string
 }
-
-export type AccountStatusInfo = Readonly<{
-  subscription?: string
-  tokenSource?: string
-  apiKeySource?: string
-  organization?: string
-  email?: string
-}>
-
-export type APIProviderStatus = Readonly<{
-  apiProvider: 'firstParty' | 'bedrock' | 'vertex' | 'foundry'
-  anthropicBaseUrl?: string
-  bedrockBaseUrl?: string
-  awsRegion?: string
-  isBedrockAuthSkipped?: boolean
-  vertexBaseUrl?: string
-  gcpProject?: string
-  defaultVertexRegion?: string
-  isVertexAuthSkipped?: boolean
-  foundryBaseUrl?: string
-  foundryResource?: string
-  isFoundryAuthSkipped?: boolean
-  proxyUrl?: string
-  additionalCACertificates?: string
-  mtlsClientCertificate?: string
-  mtlsClientKey?: string
-}>
 
 /** Format account facts for terminal status presentations. */
 export function formatAccountStatusProperties(

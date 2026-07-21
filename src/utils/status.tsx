@@ -2,17 +2,12 @@ import chalk from 'chalk';
 import figures from 'figures';
 import * as React from 'react';
 import { color, Text } from '../ink.js';
-import { formatAccountStatusProperties, formatAPIProviderStatusProperties, type APIProviderStatus } from '../presentation/status/authStatusProperties.js';
 import type { MCPServerConnection } from '../services/mcp/types.js';
-import { getAccountInformation, isClaudeAISubscriber } from './auth.js';
-import { getAWSRegion, getDefaultVertexRegion, isEnvTruthy } from './envUtils.js';
+import { isClaudeAISubscriber } from './auth.js';
 import { getIdeClientName } from '../bootstrap/ideMcpConnection.js';
 import type { IdeExtensionInstallationStatus } from '../application/ide/initializeIdeIntegration.js';
 import { isJetBrainsIde, toIDEDisplayName } from '../domain/ide/identity.js';
 import { getClaudeAiUserDefaultModelDescription, modelDisplayString } from './model/model.js';
-import { getAPIProvider } from './model/providers.js';
-import { getMTLSConfig } from './mtls.js';
-import { getProxyUrl } from './proxy.js';
 import { SandboxManager } from './sandbox/sandbox-adapter.js';
 import { getEnabledSettingSources, getSettingSourceDisplayNameCapitalized } from './settings/constants.js';
 import { getManagedFileSettingsPresence, getPolicySettingsOrigin, getSettingsForSource } from './settings/settings.js';
@@ -27,6 +22,10 @@ export {
   loadInstallationDiagnostics as buildInstallationDiagnostics,
   loadInstallationHealthDiagnostics as buildInstallationHealthDiagnostics
 } from '../infrastructure/diagnostics/settingsDiagnostics.js';
+export {
+  buildAccountProperties,
+  buildAPIProviderProperties
+} from '../bootstrap/authStatusProperties.js';
 export function buildSandboxProperties(): Property[] {
   if ("external" !== 'ant') {
     return [];
@@ -163,53 +162,6 @@ export function buildSettingSourcesProperties(): Property[] {
     label: 'Setting sources',
     value: sourceNames
   }];
-}
-export function buildAccountProperties(): Property[] {
-  const accountInfo = getAccountInformation();
-  return formatAccountStatusProperties(accountInfo, Boolean(process.env.IS_DEMO));
-}
-export function buildAPIProviderProperties(): Property[] {
-  const apiProvider = getAPIProvider();
-  let providerStatus: APIProviderStatus = {
-    apiProvider
-  };
-  if (apiProvider === 'firstParty') {
-    providerStatus = {
-      ...providerStatus,
-      anthropicBaseUrl: process.env.ANTHROPIC_BASE_URL
-    };
-  } else if (apiProvider === 'bedrock') {
-    providerStatus = {
-      ...providerStatus,
-      bedrockBaseUrl: process.env.BEDROCK_BASE_URL,
-      awsRegion: getAWSRegion(),
-      isBedrockAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_BEDROCK_AUTH)
-    };
-  } else if (apiProvider === 'vertex') {
-    providerStatus = {
-      ...providerStatus,
-      vertexBaseUrl: process.env.VERTEX_BASE_URL,
-      gcpProject: process.env.ANTHROPIC_VERTEX_PROJECT_ID,
-      defaultVertexRegion: getDefaultVertexRegion(),
-      isVertexAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_VERTEX_AUTH)
-    };
-  } else if (apiProvider === 'foundry') {
-    providerStatus = {
-      ...providerStatus,
-      foundryBaseUrl: process.env.ANTHROPIC_FOUNDRY_BASE_URL,
-      foundryResource: process.env.ANTHROPIC_FOUNDRY_RESOURCE,
-      isFoundryAuthSkipped: isEnvTruthy(process.env.CLAUDE_CODE_SKIP_FOUNDRY_AUTH)
-    };
-  }
-  const proxyUrl = getProxyUrl();
-  const mtlsConfig = getMTLSConfig();
-  return formatAPIProviderStatusProperties({
-    ...providerStatus,
-    proxyUrl,
-    additionalCACertificates: process.env.NODE_EXTRA_CA_CERTS,
-    mtlsClientCertificate: mtlsConfig?.cert ? process.env.CLAUDE_CODE_CLIENT_CERT : undefined,
-    mtlsClientKey: mtlsConfig?.key ? process.env.CLAUDE_CODE_CLIENT_KEY : undefined
-  });
 }
 export function getModelDisplayLabel(mainLoopModel: string | null): string {
   let modelLabel = modelDisplayString(mainLoopModel);

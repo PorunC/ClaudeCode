@@ -1,34 +1,21 @@
 import type { ToolResultBlockParam, ToolUseBlockParam } from '@anthropic-ai/sdk/resources/index.mjs';
 import * as React from 'react';
-import { ConfigurableShortcutHint } from 'src/components/ConfigurableShortcutHint.js';
-import { CtrlOToExpand, SubAgentProvider } from 'src/components/CtrlOToExpand.js';
+import { CtrlOToExpand } from 'src/components/CtrlOToExpand.js';
 import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShortcutHint.js';
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
-import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
-import { AgentPromptDisplay } from '../../presentation/agents/AgentTranscript.js';
 import { buildAgentGroupViewModel, getAgentDisplayType } from '../../presentation/agents/agentGroupModel.js';
 import {
   calculateCompletedAgentStats,
-  calculateRunningAgentStats,
-  countHiddenAgentToolUses,
-  hasAgentProgressMessage as hasProgressMessage,
-  processAgentProgressMessages,
-  type AgentProgressWithMessage,
-  type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js';
 import { selectLastAgentToolInfo } from '../../presentation/agents/agentToolSummaryModel.js';
 import { findToolByName, type Tools } from '../../Tool.js';
-import type { Message, ProgressMessage } from '../../types/message.js';
-import type { AgentToolProgress } from '../../types/tools.js';
-import { getSearchOrReadFromContent, getSearchReadSummaryText } from '../../utils/collapseReadSearch.js';
-import { formatNumber } from '../../utils/format.js';
-import { buildSubagentLookups } from '../../presentation/messages/messageLookups.js';
+import type { ProgressMessage } from '../../types/message.js';
 import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
-import type { Theme, ThemeName } from '../../utils/theme.js';
+import type { Theme } from '../../utils/theme.js';
 import type {
   AgentMessageRenderer,
   AgentToolInputParser,
@@ -36,47 +23,17 @@ import type {
 } from './contract.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
-import { renderToolUseRejectedMessage as renderComposedToolUseRejectedMessage } from './presentationRuntime.js';
+import {
+  formatAgentSearchReadSummary,
+  getSearchOrReadInfo,
+  renderToolUseProgressMessage as renderComposedToolUseProgressMessage,
+} from './presentationRuntime.js';
 export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
-export { renderToolResultMessage } from './presentationRuntime.js';
-const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
-
-/**
- * Check if a progress message is a search/read/REPL operation (tool use or result).
- * Returns { isSearch, isRead, isREPL } if it's a collapsible operation, null otherwise.
- *
- * For tool_result messages, uses the provided `toolUseByID` map to find the
- * corresponding tool_use block instead of relying on `normalizedMessages`.
- */
-function getSearchOrReadInfo(progressMessage: AgentProgressWithMessage<ProgressMessage<Progress>>, tools: Tools, toolUseByID: ReadonlyMap<string, AgentToolUseBlock>): {
-  isSearch: boolean;
-  isRead: boolean;
-  isREPL: boolean;
-} | null {
-  if (!hasProgressMessage(progressMessage.data)) {
-    return null;
-  }
-  const message = progressMessage.data.message;
-
-  // Check tool_use (assistant message)
-  if (message.type === 'assistant') {
-    return getSearchOrReadFromContent(message.message.content[0] as never, tools);
-  }
-
-  // Check tool_result (user message) - find corresponding tool use from the map
-  if (message.type === 'user') {
-    const content = message.message.content[0];
-    if (content?.type === 'tool_result') {
-      const toolUse = toolUseByID.get(content.tool_use_id);
-      if (toolUse) {
-        return getSearchOrReadFromContent(toolUse as never, tools);
-      }
-    }
-  }
-  return null;
-}
-const ESTIMATED_LINES_PER_TOOL = 9;
-const TERMINAL_BUFFER_LINES = 7;
+export {
+  renderToolResultMessage,
+  renderToolUseProgressMessage,
+  renderToolUseRejectedMessage,
+} from './presentationRuntime.js';
 export function renderToolUseMessage({
   description,
   prompt
@@ -110,138 +67,6 @@ export function renderToolUseTag(input: Partial<{
   }
   return <>{tags}</>;
 }
-const INITIALIZING_TEXT = 'Initializing…';
-export function renderToolUseProgressMessage(progressMessages: ProgressMessage<Progress>[], {
-  tools,
-  verbose,
-  terminalSize,
-  inProgressToolCallCount,
-  isTranscriptMode = false
-}: {
-  tools: Tools;
-  verbose: boolean;
-  terminalSize?: {
-    columns: number;
-    rows: number;
-  };
-  inProgressToolCallCount?: number;
-  isTranscriptMode?: boolean;
-}, renderMessage: AgentMessageRenderer): React.ReactNode {
-  if (!progressMessages.length) {
-    return <MessageResponse height={1}>
-        <Text dimColor>{INITIALIZING_TEXT}</Text>
-      </MessageResponse>;
-  }
-
-  // Checks to see if we should show a super condensed progress message summary.
-  // This prevents flickers when the terminal size is too small to render all the dynamic content
-  const toolToolRenderLinesEstimate = (inProgressToolCallCount ?? 1) * ESTIMATED_LINES_PER_TOOL + TERMINAL_BUFFER_LINES;
-  const shouldUseCondensedMode = !isTranscriptMode && terminalSize && terminalSize.rows && terminalSize.rows < toolToolRenderLinesEstimate;
-  if (shouldUseCondensedMode) {
-    const {
-      toolUseCount,
-      tokens
-    } = calculateRunningAgentStats(progressMessages);
-    return <MessageResponse height={1}>
-        <Text dimColor>
-          In progress… · <Text bold>{toolUseCount}</Text> tool{' '}
-          {toolUseCount === 1 ? 'use' : 'uses'}
-          {tokens && ` · ${formatNumber(tokens)} tokens`} ·{' '}
-          <ConfigurableShortcutHint action="app:toggleTranscript" context="Global" fallback="ctrl+o" description="expand" parens />
-        </Text>
-      </MessageResponse>;
-  }
-
-  // Process messages to group consecutive search/read operations into summaries (ants only)
-  // isAgentRunning=true since this is the progress view while the agent is still running
-  const processedMessages = processAgentProgressMessages(progressMessages, {
-    isAnt: "external" === 'ant',
-    isAgentRunning: true,
-    classify: (message, toolUseByID) => getSearchOrReadInfo(message, tools, toolUseByID)
-  });
-
-  // For display, take the last few processed messages
-  const displayedMessages = isTranscriptMode ? processedMessages : processedMessages.slice(-MAX_PROGRESS_MESSAGES_TO_SHOW);
-
-  // Count hidden tool uses specifically (not all messages) to match the
-  // final "Done (N tool uses)" count. Each tool use generates multiple
-  // progress messages (tool_use + tool_result + text), so counting all
-  // hidden messages inflates the number shown to the user.
-  const hiddenMessages = isTranscriptMode ? [] : processedMessages.slice(0, Math.max(0, processedMessages.length - MAX_PROGRESS_MESSAGES_TO_SHOW));
-  const hiddenToolUseCount = countHiddenAgentToolUses(hiddenMessages);
-  const firstData = progressMessages[0]?.data;
-  const prompt = firstData && hasProgressMessage(firstData) ? firstData.prompt : undefined;
-
-  // After grouping, displayedMessages can be empty when the only progress so
-  // far is an assistant tool_use for a search/read op (grouped but not yet
-  // counted, since counts increment on tool_result). Fall back to the
-  // initializing text so MessageResponse doesn't render a bare ⎿.
-  if (displayedMessages.length === 0 && !(isTranscriptMode && prompt)) {
-    return <MessageResponse height={1}>
-        <Text dimColor>{INITIALIZING_TEXT}</Text>
-      </MessageResponse>;
-  }
-  const {
-    lookups: subagentLookups,
-    inProgressToolUseIDs: collapsedInProgressIDs
-  } = buildSubagentLookups(progressMessages.filter((pm): pm is ProgressMessage<AgentToolProgress> => hasProgressMessage(pm.data)).map(pm => pm.data));
-  return <MessageResponse>
-      <Box flexDirection="column">
-        <SubAgentProvider>
-          {isTranscriptMode && prompt && <Box marginBottom={1}>
-              <AgentPromptDisplay prompt={prompt} />
-            </Box>}
-          {displayedMessages.map(processed => {
-          if (processed.type === 'summary') {
-            // Render summary for grouped search/read/REPL operations using shared formatting
-            const summaryText = getSearchReadSummaryText(processed.searchCount, processed.readCount, processed.isActive, processed.replCount);
-            return <Box key={processed.uuid} height={1} overflow="hidden">
-                  <Text dimColor>{summaryText}</Text>
-                </Box>;
-          }
-          // Render original message without height=1 wrapper so null
-          // content (tool not found, renderToolUseMessage returns null)
-          // doesn't leave a blank line. Tool call headers are single-line
-          // anyway so truncation isn't needed.
-          return renderMessage({
-            key: processed.message.uuid,
-            message: processed.message.data.message,
-            lookups: subagentLookups,
-            tools,
-            verbose,
-            inProgressToolUseIDs: collapsedInProgressIDs,
-            style: 'condensed'
-          });
-        })}
-        </SubAgentProvider>
-        {hiddenToolUseCount > 0 && <Text dimColor>
-            +{hiddenToolUseCount} more tool{' '}
-            {hiddenToolUseCount === 1 ? 'use' : 'uses'} <CtrlOToExpand />
-          </Text>}
-      </Box>
-    </MessageResponse>;
-}
-export function renderToolUseRejectedMessage(input: {
-  description: string;
-  prompt: string;
-  subagent_type: string;
-}, options: {
-  columns: number;
-  messages: Message[];
-  style?: 'condensed';
-  theme: ThemeName;
-  progressMessagesForMessage: ProgressMessage<Progress>[];
-  tools: Tools;
-  verbose: boolean;
-  isTranscriptMode?: boolean;
-}, renderMessage: AgentMessageRenderer): React.ReactNode {
-  return renderComposedToolUseRejectedMessage(
-    input,
-    options,
-    renderMessage,
-    renderToolUseProgressMessage,
-  );
-}
 export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'], {
   progressMessagesForMessage,
   tools,
@@ -254,7 +79,7 @@ export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'
   isTranscriptMode?: boolean;
 }, renderMessage: AgentMessageRenderer): React.ReactNode {
   return <>
-      {renderToolUseProgressMessage(progressMessagesForMessage, {
+      {renderComposedToolUseProgressMessage(progressMessagesForMessage, {
       tools,
       verbose,
       isTranscriptMode
@@ -361,7 +186,8 @@ export function userFacingNameBackgroundColor(input: Partial<{
 export function extractLastToolInfo(progressMessages: ProgressMessage<Progress>[], tools: Tools): string | null {
   return selectLastAgentToolInfo(progressMessages, {
     classify: (message, toolUseByID) => getSearchOrReadInfo(message, tools, toolUseByID),
-    formatSearchReadSummary: (searchCount, readCount) => getSearchReadSummaryText(searchCount, readCount, true),
+    formatSearchReadSummary: (searchCount, readCount) =>
+      formatAgentSearchReadSummary(searchCount, readCount, true),
     describeTool: toolUseBlock => {
       const tool = findToolByName(tools, toolUseBlock.name);
       if (!tool) {

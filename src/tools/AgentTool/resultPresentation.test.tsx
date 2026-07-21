@@ -16,13 +16,13 @@ test('Agent result production imports use the composed runtime', () => {
   )
 
   expect(implementation).toContain(
-    "import { renderToolResultMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
+    "import { renderToolResultMessage, renderToolUseProgressMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
   )
   expect(implementation).not.toContain(
     'renderGroupedAgentToolUse, renderToolResultMessage,',
   )
   expect(ui).toContain(
-    "export { renderToolResultMessage } from './presentationRuntime.js'",
+    "export {\n  renderToolResultMessage,\n  renderToolUseProgressMessage,",
   )
   expect(ui).not.toContain('function VerboseAgentTranscript')
   expect(ui).not.toContain('createAssistantMessage')
@@ -38,9 +38,10 @@ test('Agent result production imports use the composed runtime', () => {
   expect(runtime).toContain(
     "from '../../presentation/agents/AgentToolRejection.js'",
   )
-  expect(runtime).toContain('showPromptDumpPath: "external" === \'ant\'')
+  expect(runtime).toContain('const isAnt = "external" === \'ant\'')
+  expect(runtime).toContain('showPromptDumpPath: isAnt')
   expect(runtime).toContain('getDisplayPath(getDumpPromptsPath(agentId))')
-  expect(runtime.match(/showPromptDumpPath:/g)).toHaveLength(1)
+  expect(runtime.match(/const isAnt =/g)).toHaveLength(1)
 })
 
 test('Agent UI preserves the composed result function identity', async () => {
@@ -72,4 +73,18 @@ test('Agent UI keeps the rejected renderer facade callable with its legacy signa
   )
 
   expect(rendered).not.toBeNull()
+})
+
+test('Agent UI re-exports the composed progress and rejection renderers', async () => {
+  const [ui, runtime] = await Promise.all([
+    import('./UI.js'),
+    import('./presentationRuntime.js'),
+  ])
+
+  expect(ui.renderToolUseProgressMessage).toBe(
+    runtime.renderToolUseProgressMessage,
+  )
+  expect(ui.renderToolUseRejectedMessage).toBe(
+    runtime.renderToolUseRejectedMessage,
+  )
 })

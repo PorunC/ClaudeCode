@@ -2,6 +2,10 @@ import type React from 'react'
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js'
 import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js'
 import {
+  renderAgentToolProgressMessage,
+  type AgentToolProgressPresentationDependencies,
+} from '../../presentation/agents/AgentToolProgress.js'
+import {
   renderAgentToolResultMessage,
   type AgentToolResultPresentationDependencies,
   type AgentToolResultPresentationOutput,
@@ -15,6 +19,12 @@ import {
   EMPTY_LOOKUPS,
   type MessageLookups,
 } from '../../presentation/messages/messageLookups.js'
+import {
+  hasAgentProgressMessage,
+  type AgentProgressWithMessage,
+  type AgentSearchReadInfo,
+  type AgentToolUseBlock,
+} from '../../presentation/agents/agentProgressModel.js'
 import type { Tools } from '../../Tool.js'
 import type {
   AssistantMessage,
@@ -23,6 +33,10 @@ import type {
   ProgressMessage,
 } from '../../types/message.js'
 import { getDisplayPath } from '../../utils/file.js'
+import {
+  getSearchOrReadFromContent,
+  getSearchReadSummaryText as formatSearchReadSummaryText,
+} from '../../utils/collapseReadSearch.js'
 import { formatDuration, formatNumber } from '../../utils/format.js'
 import type { ThemeName } from '../../utils/theme.js'
 import type {
@@ -32,11 +46,13 @@ import type {
   RemoteLaunchedOutput,
 } from './contract.js'
 
+const isAnt = "external" === 'ant'
+
 const promptDumpPresentationDependencies:
   AgentPromptDumpPresentationDependencies = {
     getPromptDumpDisplayPath: agentId =>
       getDisplayPath(getDumpPromptsPath(agentId)),
-    showPromptDumpPath: "external" === 'ant',
+    showPromptDumpPath: isAnt,
   }
 
 const resultPresentationDependencies:
@@ -54,15 +70,94 @@ const resultPresentationDependencies:
     ...promptDumpPresentationDependencies,
   }
 
-type AgentToolProgressRenderer = (
+export function getSearchOrReadInfo(
+  progressMessage: AgentProgressWithMessage<ProgressMessage<Progress>>,
+  tools: Tools,
+  toolUseByID: ReadonlyMap<string, AgentToolUseBlock>,
+): AgentSearchReadInfo | null {
+  if (!hasAgentProgressMessage(progressMessage.data)) {
+    return null
+  }
+  const message = progressMessage.data.message
+
+  if (message.type === 'assistant') {
+    return getSearchOrReadFromContent(message.message.content[0] as never, tools)
+  }
+
+  if (message.type === 'user') {
+    const content = message.message.content[0]
+    if (content?.type === 'tool_result') {
+      const toolUse = toolUseByID.get(content.tool_use_id)
+      if (toolUse) {
+        return getSearchOrReadFromContent(toolUse as never, tools)
+      }
+    }
+  }
+  return null
+}
+
+export function formatAgentSearchReadSummary(
+  searchCount: number,
+  readCount: number,
+  isActive: boolean,
+  replCount = 0,
+): string {
+  return formatSearchReadSummaryText(
+    searchCount,
+    readCount,
+    isActive,
+    replCount,
+  )
+}
+
+const progressPresentationDependencies: AgentToolProgressPresentationDependencies<
+  ProgressMessage<Progress>,
+  Tools,
+  MessageLookups
+> = {
+  isAnt,
+  classify: (message, tools, toolUseByID) =>
+    getSearchOrReadInfo(message, tools, toolUseByID),
+  formatNumber,
+  formatSearchReadSummary: formatAgentSearchReadSummary,
+  buildSubagentLookups: messages =>
+    buildSubagentLookups(
+      messages as Array<{
+        message: AssistantMessage | NormalizedUserMessage
+      }>,
+    ),
+}
+
+export function renderToolUseProgressMessage(
   progressMessages: ProgressMessage<Progress>[],
   options: {
     tools: Tools
     verbose: boolean
+    terminalSize?: {
+      columns: number
+      rows: number
+    }
+    inProgressToolCallCount?: number
     isTranscriptMode?: boolean
   },
   renderMessage: AgentMessageRenderer,
-) => React.ReactNode
+): React.ReactNode {
+  return renderAgentToolProgressMessage(
+    progressMessages,
+    options,
+    request =>
+      renderMessage({
+        key: request.key,
+        message: request.message as unknown as Message,
+        lookups: request.lookups,
+        tools: request.tools,
+        verbose: request.verbose,
+        inProgressToolUseIDs: request.inProgressToolUseIDs,
+        style: request.style,
+      }),
+    progressPresentationDependencies,
+  )
+}
 
 export function renderToolResultMessage(
   output: AgentToolOutput | RemoteLaunchedOutput,
@@ -106,12 +201,11 @@ export function renderToolUseRejectedMessage(
     isTranscriptMode?: boolean
   },
   renderMessage: AgentMessageRenderer,
-  renderProgressMessage: AgentToolProgressRenderer,
 ): React.ReactNode {
   return renderAgentToolRejectedMessage(
     progressMessagesForMessage,
     () =>
-      renderProgressMessage(
+      renderToolUseProgressMessage(
         progressMessagesForMessage,
         { tools, verbose, isTranscriptMode },
         renderMessage,

@@ -8,8 +8,8 @@ import type { MemoryFileOptionsUseCase } from '../../application/memory/buildMem
 import type { MemoryFileSelectionQuery } from '../../application/memory/memoryFileSelection.js';
 import type { MemorySelectorUseCase } from '../../application/memory/memoryFileSelector.js';
 import { Dialog } from '../../components/design-system/Dialog.js';
-import { MemoryFileSelector } from '../../components/memory/MemoryFileSelector.js';
 import { Box, Link, Text } from '../../ink.js';
+import { MemoryFileSelector } from '../memory/MemoryFileSelector.js';
 import type {
   LocalJSXCommandCall,
   LocalJSXCommandOnDone,

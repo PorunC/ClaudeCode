@@ -70,6 +70,22 @@ describe('memory command composition', () => {
       )
     }
 
+    const commandPresentationSource = readFileSync(
+      new URL('../presentation/commands/memory.tsx', import.meta.url),
+      'utf8',
+    )
+    const commandPresentationImportPaths = new Bun.Transpiler({
+      loader: 'tsx',
+    })
+      .scanImports(commandPresentationSource)
+      .map(imported => imported.path)
+    expect(commandPresentationImportPaths).toContain(
+      '../memory/MemoryFileSelector.js',
+    )
+    expect(commandPresentationImportPaths).not.toContain(
+      '../../components/memory/MemoryFileSelector.js',
+    )
+
     const selectorSource = readFileSync(
       new URL(
         '../presentation/memory/MemoryFileSelector.tsx',

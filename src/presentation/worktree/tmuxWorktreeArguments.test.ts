@@ -2,6 +2,26 @@ import { describe, expect, test } from 'bun:test'
 import { parseTmuxWorktreeArguments } from './tmuxWorktreeArguments.js'
 
 describe('tmux worktree CLI argument presentation', () => {
+  test('projects into the Application contract without a reverse dependency', async () => {
+    const applicationSource = await Bun.file(
+      new URL(
+        '../../application/worktree/enterTmuxWorktree.ts',
+        import.meta.url,
+      ),
+    ).text()
+    const presentationSource = await Bun.file(
+      new URL('./tmuxWorktreeArguments.ts', import.meta.url),
+    ).text()
+
+    expect(applicationSource).not.toContain('/presentation/')
+    expect(presentationSource).toContain(
+      "from '../../application/worktree/enterTmuxWorktree.js'",
+    )
+    expect(presentationSource).toContain(
+      'export type TmuxWorktreeArguments = TmuxWorktreeFastPathInput',
+    )
+  })
+
   test('parses short, long, and equals forms with the last name winning', () => {
     expect(
       parseTmuxWorktreeArguments([

@@ -1,6 +1,11 @@
 import { parsePRReference } from '../../domain/worktree/worktreeReference.js'
 import { validateWorktreeSlug } from '../../domain/worktree/worktreeSlug.js'
-import type { TmuxWorktreeArguments } from '../../presentation/worktree/tmuxWorktreeArguments.js'
+
+export type TmuxWorktreeFastPathInput = {
+  requestedName?: string
+  forceClassicTmux: boolean
+  forwardedArgs: string[]
+}
 
 export type TmuxWorktreeFastPathResult = {
   handled: boolean
@@ -51,13 +56,13 @@ export type TmuxWorktreeFastPathDependencies = {
 }
 
 export type TmuxWorktreeFastPathUseCase = {
-  execute(input: TmuxWorktreeArguments): Promise<TmuxWorktreeFastPathResult>
+  execute(input: TmuxWorktreeFastPathInput): Promise<TmuxWorktreeFastPathResult>
 }
 
 /** Create a fast-path worktree and hand control to the tmux launcher. */
 export async function enterTmuxWorktree(
   dependencies: TmuxWorktreeFastPathDependencies,
-  input: TmuxWorktreeArguments,
+  input: TmuxWorktreeFastPathInput,
 ): Promise<TmuxWorktreeFastPathResult> {
   const platform = dependencies.getPlatform()
   if (platform === 'win32') {

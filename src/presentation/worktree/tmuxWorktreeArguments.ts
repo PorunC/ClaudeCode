@@ -1,8 +1,9 @@
-export type TmuxWorktreeArguments = {
-  requestedName?: string
-  forceClassicTmux: boolean
-  forwardedArgs: string[]
-}
+import type {
+  TmuxWorktreeFastPathInput,
+} from '../../application/worktree/enterTmuxWorktree.js'
+
+/** Compatibility name for callers of the historical CLI parser. */
+export type TmuxWorktreeArguments = TmuxWorktreeFastPathInput
 
 /** Project raw CLI arguments into the tmux worktree fast-path contract. */
 export function parseTmuxWorktreeArguments(

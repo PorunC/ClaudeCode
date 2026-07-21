@@ -1,15 +1,21 @@
-import React from 'react';
+import type React from 'react';
 import { jsonParse } from '../../utils/slowOperations.js';
-import type { Output } from './TeamDeleteTool.js';
+
+type TeamDeleteToolResult = {
+  success: boolean;
+  message: string;
+  team_name?: string;
+};
+
 export function renderToolUseMessage(_input: Record<string, unknown>): React.ReactNode {
   return 'cleanup team: current';
 }
-export function renderToolResultMessage(content: Output | string, _progressMessages: unknown, {
+export function renderToolResultMessage(content: TeamDeleteToolResult | string, _progressMessages: unknown, {
   verbose: _verbose
 }: {
   verbose: boolean;
 }): React.ReactNode {
-  const result: Output = typeof content === 'string' ? jsonParse(content) : content;
+  const result: TeamDeleteToolResult = typeof content === 'string' ? jsonParse(content) : content;
 
   // Suppress cleanup result - the batched shutdown message covers this
   if ('success' in result && 'team_name' in result && 'message' in result) {

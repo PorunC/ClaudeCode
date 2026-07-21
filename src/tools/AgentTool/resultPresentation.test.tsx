@@ -16,7 +16,7 @@ test('Agent result production imports use the composed runtime', () => {
   )
 
   expect(implementation).toContain(
-    "import { renderToolResultMessage } from './presentationRuntime.js'",
+    "import { renderToolResultMessage, renderToolUseRejectedMessage } from './presentationRuntime.js'",
   )
   expect(implementation).not.toContain(
     'renderGroupedAgentToolUse, renderToolResultMessage,',
@@ -27,11 +27,20 @@ test('Agent result production imports use the composed runtime', () => {
   expect(ui).not.toContain('function VerboseAgentTranscript')
   expect(ui).not.toContain('createAssistantMessage')
   expect(ui).not.toContain('formatDuration')
+  expect(ui).not.toContain('getDumpPromptsPath')
+  expect(ui).not.toContain('getDisplayPath')
+  expect(implementation).not.toContain(
+    'renderToolUseProgressMessage, renderToolUseRejectedMessage,',
+  )
   expect(runtime).toContain(
     "from '../../presentation/agents/AgentToolResult.js'",
   )
+  expect(runtime).toContain(
+    "from '../../presentation/agents/AgentToolRejection.js'",
+  )
   expect(runtime).toContain('showPromptDumpPath: "external" === \'ant\'')
   expect(runtime).toContain('getDisplayPath(getDumpPromptsPath(agentId))')
+  expect(runtime.match(/showPromptDumpPath:/g)).toHaveLength(1)
 })
 
 test('Agent UI preserves the composed result function identity', async () => {
@@ -41,4 +50,26 @@ test('Agent UI preserves the composed result function identity', async () => {
   ])
 
   expect(ui.renderToolResultMessage).toBe(runtime.renderToolResultMessage)
+})
+
+test('Agent UI keeps the rejected renderer facade callable with its legacy signature', async () => {
+  const { renderToolUseRejectedMessage } = await import('./UI.js')
+  const rendered = renderToolUseRejectedMessage(
+    {
+      description: 'Review changes',
+      prompt: 'Review the current worktree',
+      subagent_type: 'reviewer',
+    },
+    {
+      columns: 80,
+      messages: [],
+      theme: 'dark',
+      progressMessagesForMessage: [],
+      tools: [],
+      verbose: false,
+    },
+    () => null,
+  )
+
+  expect(rendered).not.toBeNull()
 })

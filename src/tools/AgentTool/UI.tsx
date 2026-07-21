@@ -5,7 +5,6 @@ import { CtrlOToExpand, SubAgentProvider } from 'src/components/CtrlOToExpand.js
 import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShortcutHint.js';
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
-import { FallbackToolUseRejectedMessage } from '../../components/FallbackToolUseRejectedMessage.js';
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
@@ -21,12 +20,10 @@ import {
   type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js';
 import { selectLastAgentToolInfo } from '../../presentation/agents/agentToolSummaryModel.js';
-import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js';
 import { findToolByName, type Tools } from '../../Tool.js';
 import type { Message, ProgressMessage } from '../../types/message.js';
 import type { AgentToolProgress } from '../../types/tools.js';
 import { getSearchOrReadFromContent, getSearchReadSummaryText } from '../../utils/collapseReadSearch.js';
-import { getDisplayPath } from '../../utils/file.js';
 import { formatNumber } from '../../utils/format.js';
 import { buildSubagentLookups } from '../../presentation/messages/messageLookups.js';
 import type { ModelAlias } from '../../utils/model/aliases.js';
@@ -39,6 +36,7 @@ import type {
 } from './contract.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
+import { renderToolUseRejectedMessage as renderComposedToolUseRejectedMessage } from './presentationRuntime.js';
 export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
 export { renderToolResultMessage } from './presentationRuntime.js';
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
@@ -223,16 +221,11 @@ export function renderToolUseProgressMessage(progressMessages: ProgressMessage<P
       </Box>
     </MessageResponse>;
 }
-export function renderToolUseRejectedMessage(_input: {
+export function renderToolUseRejectedMessage(input: {
   description: string;
   prompt: string;
   subagent_type: string;
-}, {
-  progressMessagesForMessage,
-  tools,
-  verbose,
-  isTranscriptMode
-}: {
+}, options: {
   columns: number;
   messages: Message[];
   style?: 'condensed';
@@ -242,22 +235,12 @@ export function renderToolUseRejectedMessage(_input: {
   verbose: boolean;
   isTranscriptMode?: boolean;
 }, renderMessage: AgentMessageRenderer): React.ReactNode {
-  // Get agentId from progress messages if available (agent was running before rejection)
-  const firstData = progressMessagesForMessage[0]?.data;
-  const agentId = firstData && hasProgressMessage(firstData) ? firstData.agentId : undefined;
-  return <>
-      {"external" === 'ant' && agentId && <MessageResponse>
-          <Text color="warning">
-            [ANT-ONLY] API calls: {getDisplayPath(getDumpPromptsPath(agentId))}
-          </Text>
-        </MessageResponse>}
-      {renderToolUseProgressMessage(progressMessagesForMessage, {
-      tools,
-      verbose,
-      isTranscriptMode
-    }, renderMessage)}
-      <FallbackToolUseRejectedMessage />
-    </>;
+  return renderComposedToolUseRejectedMessage(
+    input,
+    options,
+    renderMessage,
+    renderToolUseProgressMessage,
+  );
 }
 export function renderToolUseErrorMessage(result: ToolResultBlockParam['content'], {
   progressMessagesForMessage,

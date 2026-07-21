@@ -7,6 +7,10 @@ import {
   type AgentToolResultPresentationOutput,
 } from '../../presentation/agents/AgentToolResult.js'
 import {
+  renderAgentToolRejectedMessage,
+  type AgentPromptDumpPresentationDependencies,
+} from '../../presentation/agents/AgentToolRejection.js'
+import {
   buildSubagentLookups,
   EMPTY_LOOKUPS,
   type MessageLookups,
@@ -28,6 +32,13 @@ import type {
   RemoteLaunchedOutput,
 } from './contract.js'
 
+const promptDumpPresentationDependencies:
+  AgentPromptDumpPresentationDependencies = {
+    getPromptDumpDisplayPath: agentId =>
+      getDisplayPath(getDumpPromptsPath(agentId)),
+    showPromptDumpPath: "external" === 'ant',
+  }
+
 const resultPresentationDependencies:
   AgentToolResultPresentationDependencies<Message, MessageLookups> = {
     buildSubagentLookups: messages =>
@@ -40,10 +51,18 @@ const resultPresentationDependencies:
     emptyLookups: EMPTY_LOOKUPS,
     formatDuration,
     formatNumber,
-    getPromptDumpDisplayPath: agentId =>
-      getDisplayPath(getDumpPromptsPath(agentId)),
-    showPromptDumpPath: "external" === 'ant',
+    ...promptDumpPresentationDependencies,
   }
+
+type AgentToolProgressRenderer = (
+  progressMessages: ProgressMessage<Progress>[],
+  options: {
+    tools: Tools
+    verbose: boolean
+    isTranscriptMode?: boolean
+  },
+  renderMessage: AgentMessageRenderer,
+) => React.ReactNode
 
 export function renderToolResultMessage(
   output: AgentToolOutput | RemoteLaunchedOutput,
@@ -62,5 +81,41 @@ export function renderToolResultMessage(
     options,
     request => renderMessage(request),
     resultPresentationDependencies,
+  )
+}
+
+export function renderToolUseRejectedMessage(
+  _input: {
+    description: string
+    prompt: string
+    subagent_type: string
+  },
+  {
+    progressMessagesForMessage,
+    tools,
+    verbose,
+    isTranscriptMode,
+  }: {
+    columns: number
+    messages: Message[]
+    style?: 'condensed'
+    theme: ThemeName
+    progressMessagesForMessage: ProgressMessage<Progress>[]
+    tools: Tools
+    verbose: boolean
+    isTranscriptMode?: boolean
+  },
+  renderMessage: AgentMessageRenderer,
+  renderProgressMessage: AgentToolProgressRenderer,
+): React.ReactNode {
+  return renderAgentToolRejectedMessage(
+    progressMessagesForMessage,
+    () =>
+      renderProgressMessage(
+        progressMessagesForMessage,
+        { tools, verbose, isTranscriptMode },
+        renderMessage,
+      ),
+    promptDumpPresentationDependencies,
   )
 }

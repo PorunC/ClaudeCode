@@ -1,18 +1,24 @@
 import { createSettingsCommandCall } from '../presentation/commands/settings.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
+import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
+
+const settingsCommandDependencies = {
+  loadSettingsDiagnostics,
+  loadOutputStyleCatalog,
+}
 
 /** Production bindings for the Settings-backed local JSX commands. */
 export const configSettingsCommandCall = createSettingsCommandCall(
   'Config',
-  loadOutputStyleCatalog,
+  settingsCommandDependencies,
 )
 
 export const statusSettingsCommandCall = createSettingsCommandCall(
   'Status',
-  loadOutputStyleCatalog,
+  settingsCommandDependencies,
 )
 
 export const usageSettingsCommandCall = createSettingsCommandCall(
   'Usage',
-  loadOutputStyleCatalog,
+  settingsCommandDependencies,
 )

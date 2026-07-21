@@ -5,7 +5,8 @@ import type { OutputStyleCatalog } from '../settings/OutputStylePicker.js'
 import { createSettingsCommandCall } from './settings.js'
 
 describe('Settings command presentation', () => {
-  test('constructs each established tab with the injected catalog loader', async () => {
+  test('constructs each established tab with the injected Settings loaders', async () => {
+    const loadSettingsDiagnostics = async () => ['diagnostic']
     const loadOutputStyleCatalog = async (): Promise<OutputStyleCatalog> => ({
       default: null,
     })
@@ -15,7 +16,10 @@ describe('Settings command presentation', () => {
     for (const defaultTab of ['Config', 'Status', 'Usage'] as const) {
       const call = createSettingsCommandCall(
         defaultTab,
-        loadOutputStyleCatalog,
+        {
+          loadSettingsDiagnostics,
+          loadOutputStyleCatalog,
+        },
       )
       const element = await call(onDone, context as never, 'ignored')
 
@@ -28,12 +32,13 @@ describe('Settings command presentation', () => {
         onClose: onDone,
         context,
         defaultTab,
+        loadSettingsDiagnostics,
         loadOutputStyleCatalog,
       })
     }
   })
 
-  test('has no Bootstrap or output-style runtime imports', async () => {
+  test('has no Bootstrap or Settings runtime imports', async () => {
     const source = await Bun.file(
       new URL('./settings.tsx', import.meta.url),
     ).text()

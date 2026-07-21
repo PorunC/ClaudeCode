@@ -1,8 +1,10 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import * as React from 'react'
 import { Suspense, useState } from 'react'
+import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
 import type { OutputStyleCatalog } from '../../presentation/settings/OutputStylePicker.js'
+import type { Diagnostic } from '../../utils/status.js'
 import { useKeybinding } from '../../keybindings/useKeybinding.js'
 import { useExitOnCtrlCDWithKeybindings } from '../../hooks/useExitOnCtrlCDWithKeybindings.js'
 import { useTerminalSize } from '../../hooks/useTerminalSize.js'
@@ -12,7 +14,7 @@ import {
 } from '../../context/modalContext.js'
 import { Pane } from '../design-system/Pane.js'
 import { Tabs, Tab } from '../design-system/Tabs.js'
-import { Status, buildDiagnostics } from './Status.js'
+import { Status } from './Status.js'
 import { Config } from './Config.js'
 import { Usage } from './Usage.js'
 import type {
@@ -29,6 +31,7 @@ export type SettingsProps = {
   ) => void
   context: LocalJSXCommandContext
   defaultTab: SettingsDefaultTab
+  loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
   loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
 }
 
@@ -36,6 +39,7 @@ export function SettingsPanel({
   onClose,
   context,
   defaultTab,
+  loadSettingsDiagnostics,
   loadOutputStyleCatalog,
 }: SettingsProps): React.ReactNode {
   const [selectedTab, setSelectedTab] = useState<string>(defaultTab)
@@ -48,7 +52,7 @@ export function SettingsPanel({
     ? rows + 1
     : Math.max(15, Math.min(Math.floor(rows * 0.8), 30))
   const [diagnosticsPromise] = useState(() =>
-    buildDiagnostics().catch(() => []),
+    loadSettingsDiagnostics().catch(() => []),
   )
 
   useExitOnCtrlCDWithKeybindings()

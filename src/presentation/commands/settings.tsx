@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { LoadSettingsDiagnostics } from '../../application/diagnostics/loadSettingsDiagnostics.js'
 import type { LoadOutputStyleCatalog } from '../../application/outputStyles/loadOutputStyleCatalog.js'
 import {
   SettingsPanel,
@@ -6,18 +7,25 @@ import {
 } from '../../components/Settings/SettingsPanel.js'
 import type { OutputStyleCatalog } from '../settings/OutputStylePicker.js'
 import type { LocalJSXCommandCall } from '../../types/command.js'
+import type { Diagnostic } from '../../utils/status.js'
+
+export type SettingsCommandDependencies = Readonly<{
+  loadSettingsDiagnostics: LoadSettingsDiagnostics<Diagnostic>
+  loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>
+}>
 
 /** Construct a Settings command around its composed output-style loader. */
 export function createSettingsCommandCall(
   defaultTab: SettingsDefaultTab,
-  loadOutputStyleCatalog: LoadOutputStyleCatalog<OutputStyleCatalog>,
+  dependencies: SettingsCommandDependencies,
 ): LocalJSXCommandCall {
   return async (onDone, context) => (
     <SettingsPanel
       onClose={onDone}
       context={context}
       defaultTab={defaultTab}
-      loadOutputStyleCatalog={loadOutputStyleCatalog}
+      loadSettingsDiagnostics={dependencies.loadSettingsDiagnostics}
+      loadOutputStyleCatalog={dependencies.loadOutputStyleCatalog}
     />
   )
 }

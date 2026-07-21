@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
+import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import {
   SettingsPanel,
   type SettingsProps as SettingsPanelProps,
@@ -7,7 +8,7 @@ import {
 
 export type SettingsProps = Omit<
   SettingsPanelProps,
-  'loadOutputStyleCatalog'
+  'loadOutputStyleCatalog' | 'loadSettingsDiagnostics'
 >
 
 /** Compatibility facade for callers using the former Settings entrypoint. */
@@ -15,6 +16,7 @@ export function Settings(props: SettingsProps): React.ReactNode {
   return (
     <SettingsPanel
       {...props}
+      loadSettingsDiagnostics={loadSettingsDiagnostics}
       loadOutputStyleCatalog={loadOutputStyleCatalog}
     />
   )

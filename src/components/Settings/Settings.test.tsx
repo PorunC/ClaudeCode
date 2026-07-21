@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { isValidElement } from 'react'
 import { loadOutputStyleCatalog } from '../../bootstrap/outputStyleCatalog.js'
+import { loadSettingsDiagnostics } from '../../bootstrap/settingsDiagnostics.js'
 import { Settings } from './Settings.js'
 import { SettingsPanel } from './SettingsPanel.js'
 
@@ -22,6 +23,7 @@ test('Settings compatibility facade preserves legacy props and composition', () 
     onClose,
     context,
     defaultTab: 'Config',
+    loadSettingsDiagnostics,
     loadOutputStyleCatalog,
   })
 })

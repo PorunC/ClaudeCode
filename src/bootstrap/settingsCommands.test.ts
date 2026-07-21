@@ -3,6 +3,7 @@ import { call as configCall } from '../commands/config/config.js'
 import { call as statusCall } from '../commands/status/status.js'
 import { call as usageCall } from '../commands/usage/usage.js'
 import { loadOutputStyleCatalog } from './outputStyleCatalog.js'
+import { loadSettingsDiagnostics } from './settingsDiagnostics.js'
 import {
   configSettingsCommandCall,
   statusSettingsCommandCall,
@@ -16,7 +17,7 @@ describe('Settings command composition', () => {
     expect(usageCall).toBe(usageSettingsCommandCall)
   })
 
-  test('binds production loading once and threads it through Settings', async () => {
+  test('binds production loaders once and threads them through Settings', async () => {
     const [bootstrapSource, settingsSource, configSource] = await Promise.all([
       Bun.file(new URL('./settingsCommands.ts', import.meta.url)).text(),
       Bun.file(
@@ -31,7 +32,13 @@ describe('Settings command composition', () => {
     expect(bootstrapSource).toContain("'Config'")
     expect(bootstrapSource).toContain("'Status'")
     expect(bootstrapSource).toContain("'Usage'")
-    expect(bootstrapSource.match(/loadOutputStyleCatalog/g)?.length).toBe(4)
+    expect(bootstrapSource).toContain('settingsCommandDependencies')
+    expect(bootstrapSource).toContain('loadSettingsDiagnostics')
+    expect(bootstrapSource).toContain('loadOutputStyleCatalog')
+    expect(settingsSource).toContain(
+      'loadSettingsDiagnostics().catch(() => [])',
+    )
+    expect(settingsSource).not.toContain('buildDiagnostics')
     expect(settingsSource).toContain(
       'loadOutputStyleCatalog={loadOutputStyleCatalog}',
     )
@@ -53,6 +60,9 @@ describe('Settings command composition', () => {
     }
     expect(element.props.loadOutputStyleCatalog).toBe(
       loadOutputStyleCatalog,
+    )
+    expect(element.props.loadSettingsDiagnostics).toBe(
+      loadSettingsDiagnostics,
     )
   })
 })

@@ -7,13 +7,14 @@ import type { DetectedIDEInfo } from '../../application/ide/discoverIdeConnectio
 import type { CommandResultDisplay, LocalJSXCommandContext } from '../../commands.js';
 import { Select } from '../../components/CustomSelect/index.js';
 import { Dialog } from '../../components/design-system/Dialog.js';
-import { IdeAutoConnectDialog, IdeDisableAutoConnectDialog, shouldShowAutoConnectDialog, shouldShowDisableAutoConnectDialog } from '../../components/IdeAutoConnectDialog.js';
+import { IdeAutoConnectDialog, IdeDisableAutoConnectDialog } from '../../components/IdeAutoConnectDialog.js';
 import { Box, Text } from '../../ink.js';
 import { clearServerCache } from '../../services/mcp/client.js';
 import type { ScopedMcpServerConfig } from '../../services/mcp/types.js';
 import { useAppState, useSetAppState } from '../../state/appStateHooks.js';
 import { detectIDEs } from '../../bootstrap/ideConnectionDiscovery.js';
 import { detectRunningIDEs } from '../../bootstrap/ideRunningDetection.js';
+import { shouldShowAutoConnectDialog, shouldShowDisableAutoConnectDialog } from '../../bootstrap/ideAutoConnectDialog.js';
 import { isSupportedJetBrainsTerminal, isSupportedTerminal } from '../../bootstrap/ideTerminal.js';
 import { type IdeType, isJetBrainsIde, toIDEDisplayName } from '../../domain/ide/identity.js';
 import { getCwd } from '../../utils/cwd.js';

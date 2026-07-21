@@ -55,6 +55,7 @@ describe('/memory presentation', () => {
     const memorySelector: MemorySelectorUseCase = {
       getInitialPath: () => '',
       rememberPath: () => {},
+      select: () => {},
       openFolder: () => {},
       toggleAutoMemory: () => {},
       toggleAutoDream: () => {},

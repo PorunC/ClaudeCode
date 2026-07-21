@@ -1,7 +1,11 @@
 import chalk from 'chalk'
 import type { MemoryFolderOption } from '../../application/memory/buildMemoryFolderOptions.js'
+import {
+  encodeMemoryFolderSelection,
+  OPEN_MEMORY_FOLDER_PREFIX,
+} from '../../application/memory/memorySelectionAction.js'
 
-export const OPEN_MEMORY_FOLDER_PREFIX = '__open_folder__'
+export { OPEN_MEMORY_FOLDER_PREFIX }
 
 export type FormattedMemoryFolderOption = Readonly<{
   label: string
@@ -17,19 +21,19 @@ export function formatMemoryFolderOption(
     case 'auto-memory':
       return {
         label: 'Open auto-memory folder',
-        value: `${OPEN_MEMORY_FOLDER_PREFIX}${option.path}`,
+        value: encodeMemoryFolderSelection(option.path),
         description: '',
       }
     case 'team-memory':
       return {
         label: 'Open team memory folder',
-        value: `${OPEN_MEMORY_FOLDER_PREFIX}${option.path}`,
+        value: encodeMemoryFolderSelection(option.path),
         description: '',
       }
     case 'agent-memory':
       return {
         label: `Open ${formatAgentType(option.agentType)} agent memory`,
-        value: `${OPEN_MEMORY_FOLDER_PREFIX}${option.path}`,
+        value: encodeMemoryFolderSelection(option.path),
         description: `${option.scope} scope`,
       }
   }

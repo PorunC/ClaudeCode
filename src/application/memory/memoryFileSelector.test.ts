@@ -5,6 +5,7 @@ import {
   hasRunningDreamTask,
   type MemorySelectorDependencies,
 } from './memoryFileSelector.js'
+import { encodeMemoryFolderSelection } from './memorySelectionAction.js'
 
 function createDependencies(
   events: unknown[],
@@ -68,6 +69,38 @@ describe('memory selector application use case', () => {
     expect(selector.getInitialPath(options)).toBe('/project')
     expect(selector.getInitialPath([{ value: '/user' }])).toBe('/user')
     expect(otherSelector.getInitialPath(options)).toBe('/user')
+  })
+
+  test('routes folder actions and remembers file selections in order', async () => {
+    const events: unknown[] = []
+    let signalOpened = () => {}
+    const opened = new Promise<void>(resolve => {
+      signalOpened = resolve
+    })
+    const selector = createMemorySelectorUseCase(
+      createDependencies(events, {
+        openFolder: async path => {
+          events.push(['open-folder', path])
+          signalOpened()
+        },
+      }),
+    )
+
+    selector.select(encodeMemoryFolderSelection('/memory'), path => {
+      events.push(['select-file', path])
+    })
+    expect(events).toEqual([['ensure-folder', '/memory']])
+    await opened
+    expect(events).toEqual([
+      ['ensure-folder', '/memory'],
+      ['open-folder', '/memory'],
+    ])
+
+    selector.select('/project', path => {
+      events.push(['select-file', path])
+      expect(selector.getInitialPath([{ value: '/project' }])).toBe('/project')
+    })
+    expect(events.at(-1)).toEqual(['select-file', '/project'])
   })
 
   test('opens a folder asynchronously after ensuring it exists', async () => {

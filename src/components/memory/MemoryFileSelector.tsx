@@ -14,7 +14,6 @@ import { Box, Text } from '../../ink.js';
 import { useKeybinding } from '../../keybindings/useKeybinding.js';
 import {
   formatMemoryFolderOption,
-  OPEN_MEMORY_FOLDER_PREFIX,
 } from '../../presentation/memory/formatMemoryFolderOption.js';
 import { formatMemoryDreamStatus } from '../../presentation/memory/formatMemoryDreamStatus.js';
 import {
@@ -259,13 +258,7 @@ export function MemoryFileSelector(t0: Props) {
   let t20;
   if ($[44] !== onSelect || $[61] !== memorySelector) {
     t20 = value => {
-      if (value.startsWith(OPEN_MEMORY_FOLDER_PREFIX)) {
-        const folderPath = value.slice(OPEN_MEMORY_FOLDER_PREFIX.length);
-        memorySelector.openFolder(folderPath);
-        return;
-      }
-      memorySelector.rememberPath(value);
-      onSelect(value);
+      memorySelector.select(value, onSelect);
     };
     $[44] = onSelect;
     $[61] = memorySelector;

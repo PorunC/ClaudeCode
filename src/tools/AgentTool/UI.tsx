@@ -1,9 +1,7 @@
-import { c as _c } from "react/compiler-runtime";
 import type { ToolResultBlockParam, ToolUseBlockParam } from '@anthropic-ai/sdk/resources/index.mjs';
 import * as React from 'react';
 import { ConfigurableShortcutHint } from 'src/components/ConfigurableShortcutHint.js';
 import { CtrlOToExpand, SubAgentProvider } from 'src/components/CtrlOToExpand.js';
-import { Byline } from 'src/components/design-system/Byline.js';
 import { KeyboardShortcutHint } from 'src/components/design-system/KeyboardShortcutHint.js';
 import { AgentProgressLine } from '../../components/AgentProgressLine.js';
 import { FallbackToolUseErrorMessage } from '../../components/FallbackToolUseErrorMessage.js';
@@ -11,7 +9,7 @@ import { FallbackToolUseRejectedMessage } from '../../components/FallbackToolUse
 import { MessageResponse } from '../../components/MessageResponse.js';
 import { ToolUseLoader } from '../../components/ToolUseLoader.js';
 import { Box, Text } from '../../ink.js';
-import { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
+import { AgentPromptDisplay } from '../../presentation/agents/AgentTranscript.js';
 import { buildAgentGroupViewModel, getAgentDisplayType } from '../../presentation/agents/agentGroupModel.js';
 import {
   calculateCompletedAgentStats,
@@ -23,28 +21,26 @@ import {
   type AgentToolUseBlock,
 } from '../../presentation/agents/agentProgressModel.js';
 import { selectLastAgentToolInfo } from '../../presentation/agents/agentToolSummaryModel.js';
-import { createAssistantMessage } from '../../infrastructure/messages/createAssistantMessage.js';
 import { getDumpPromptsPath } from '../../bootstrap/dumpPrompts.js';
 import { findToolByName, type Tools } from '../../Tool.js';
 import type { Message, ProgressMessage } from '../../types/message.js';
 import type { AgentToolProgress } from '../../types/tools.js';
 import { getSearchOrReadFromContent, getSearchReadSummaryText } from '../../utils/collapseReadSearch.js';
 import { getDisplayPath } from '../../utils/file.js';
-import { formatDuration, formatNumber } from '../../utils/format.js';
-import { buildSubagentLookups, EMPTY_LOOKUPS } from '../../presentation/messages/messageLookups.js';
+import { formatNumber } from '../../utils/format.js';
+import { buildSubagentLookups } from '../../presentation/messages/messageLookups.js';
 import type { ModelAlias } from '../../utils/model/aliases.js';
 import { getMainLoopModel, parseUserSpecifiedModel, renderModelName } from '../../utils/model/model.js';
 import type { Theme, ThemeName } from '../../utils/theme.js';
 import type {
   AgentMessageRenderer,
   AgentToolInputParser,
-  AgentToolOutput as Output,
   Progress,
-  RemoteLaunchedOutput,
 } from './contract.js';
 import { getAgentColor } from './agentColorManager.js';
 import { GENERAL_PURPOSE_AGENT } from './built-in/generalPurposeAgent.js';
 export { AgentPromptDisplay, AgentResponseDisplay } from '../../presentation/agents/AgentTranscript.js';
+export { renderToolResultMessage } from './presentationRuntime.js';
 const MAX_PROGRESS_MESSAGES_TO_SHOW = 3;
 
 /**
@@ -83,193 +79,6 @@ function getSearchOrReadInfo(progressMessage: AgentProgressWithMessage<ProgressM
 }
 const ESTIMATED_LINES_PER_TOOL = 9;
 const TERMINAL_BUFFER_LINES = 7;
-type VerboseAgentTranscriptProps = {
-  progressMessages: ProgressMessage<Progress>[];
-  tools: Tools;
-  verbose: boolean;
-  renderMessage: AgentMessageRenderer;
-};
-function VerboseAgentTranscript(t0) {
-  const $ = _c(17);
-  const {
-    progressMessages,
-    tools,
-    verbose,
-    renderMessage
-  } = t0;
-  let t1;
-  if ($[0] !== progressMessages) {
-    t1 = buildSubagentLookups(progressMessages.filter(_temp2).map(_temp3));
-    $[0] = progressMessages;
-    $[1] = t1;
-  } else {
-    t1 = $[1];
-  }
-  const {
-    lookups: agentLookups,
-    inProgressToolUseIDs
-  } = t1;
-  let t2;
-  if ($[2] !== agentLookups || $[3] !== inProgressToolUseIDs || $[4] !== progressMessages || $[5] !== renderMessage || $[6] !== tools || $[7] !== verbose) {
-    const filteredMessages = progressMessages.filter(_temp4);
-    let t3;
-    if ($[9] !== agentLookups || $[10] !== inProgressToolUseIDs || $[11] !== renderMessage || $[12] !== tools || $[13] !== verbose) {
-      t3 = progressMessage => <MessageResponse key={progressMessage.uuid} height={1}>{renderMessage({
-          key: progressMessage.uuid,
-          message: progressMessage.data.message,
-          lookups: agentLookups,
-          tools,
-          verbose,
-          inProgressToolUseIDs
-        })}</MessageResponse>;
-      $[9] = agentLookups;
-      $[10] = inProgressToolUseIDs;
-      $[11] = renderMessage;
-      $[12] = tools;
-      $[13] = verbose;
-      $[14] = t3;
-    } else {
-      t3 = $[14];
-    }
-    t2 = filteredMessages.map(t3);
-    $[2] = agentLookups;
-    $[3] = inProgressToolUseIDs;
-    $[4] = progressMessages;
-    $[5] = renderMessage;
-    $[6] = tools;
-    $[7] = verbose;
-    $[8] = t2;
-  } else {
-    t2 = $[8];
-  }
-  let t3;
-  if ($[15] !== t2) {
-    t3 = <>{t2}</>;
-    $[15] = t2;
-    $[16] = t3;
-  } else {
-    t3 = $[16];
-  }
-  return t3;
-}
-function _temp4(pm_1) {
-  if (!hasProgressMessage(pm_1.data)) {
-    return false;
-  }
-  const msg = pm_1.data.message;
-  if (msg.type === "user" && msg.toolUseResult === undefined) {
-    return false;
-  }
-  return true;
-}
-function _temp3(pm_0) {
-  return pm_0.data;
-}
-function _temp2(pm) {
-  return hasProgressMessage(pm.data);
-}
-export function renderToolResultMessage(data: Output, progressMessagesForMessage: ProgressMessage<Progress>[], {
-  tools,
-  verbose,
-  theme,
-  isTranscriptMode = false
-}: {
-  tools: Tools;
-  verbose: boolean;
-  theme: ThemeName;
-  isTranscriptMode?: boolean;
-}, renderMessage: AgentMessageRenderer): React.ReactNode {
-  // Remote-launched agents (ant-only) use a private output type not in the
-  // public schema. Narrow via the internal discriminant.
-  const internal = data as Output | RemoteLaunchedOutput;
-  if (internal.status === 'remote_launched') {
-    return <Box flexDirection="column">
-        <MessageResponse height={1}>
-          <Text>
-            Remote agent launched{' '}
-            <Text dimColor>
-              · {internal.taskId} · {internal.sessionUrl}
-            </Text>
-          </Text>
-        </MessageResponse>
-      </Box>;
-  }
-  if (data.status === 'async_launched') {
-    const {
-      prompt
-    } = data;
-    return <Box flexDirection="column">
-        <MessageResponse height={1}>
-          <Text>
-            Backgrounded agent
-            {!isTranscriptMode && <Text dimColor>
-                {' ('}
-                <Byline>
-                  <KeyboardShortcutHint shortcut="↓" action="manage" />
-                  {prompt && <ConfigurableShortcutHint action="app:toggleTranscript" context="Global" fallback="ctrl+o" description="expand" />}
-                </Byline>
-                {')'}
-              </Text>}
-          </Text>
-        </MessageResponse>
-        {isTranscriptMode && prompt && <MessageResponse>
-            <AgentPromptDisplay prompt={prompt} theme={theme} />
-          </MessageResponse>}
-      </Box>;
-  }
-  if (data.status !== 'completed') {
-    return null;
-  }
-  const {
-    agentId,
-    totalDurationMs,
-    totalToolUseCount,
-    totalTokens,
-    usage,
-    content,
-    prompt
-  } = data;
-  const result = [totalToolUseCount === 1 ? '1 tool use' : `${totalToolUseCount} tool uses`, formatNumber(totalTokens) + ' tokens', formatDuration(totalDurationMs)];
-  const completionMessage = `Done (${result.join(' · ')})`;
-  const finalAssistantMessage = createAssistantMessage({
-    content: completionMessage,
-    usage: {
-      ...usage,
-      inference_geo: null,
-      iterations: null,
-      speed: null
-    }
-  });
-  return <Box flexDirection="column">
-      {"external" === 'ant' && <MessageResponse>
-          <Text color="warning">
-            [ANT-ONLY] API calls: {getDisplayPath(getDumpPromptsPath(agentId))}
-          </Text>
-        </MessageResponse>}
-      {isTranscriptMode && prompt && <MessageResponse>
-          <AgentPromptDisplay prompt={prompt} theme={theme} />
-        </MessageResponse>}
-      {isTranscriptMode ? <SubAgentProvider>
-          <VerboseAgentTranscript progressMessages={progressMessagesForMessage} tools={tools} verbose={verbose} renderMessage={renderMessage} />
-        </SubAgentProvider> : null}
-      {isTranscriptMode && content && content.length > 0 && <MessageResponse>
-          <AgentResponseDisplay content={content} theme={theme} />
-        </MessageResponse>}
-      <MessageResponse height={1}>
-        {renderMessage({
-        message: finalAssistantMessage,
-        lookups: EMPTY_LOOKUPS,
-        tools,
-        verbose,
-        inProgressToolUseIDs: new Set()
-      })}
-      </MessageResponse>
-      {!isTranscriptMode && <Text dimColor>
-          {'  '}
-          <CtrlOToExpand />
-        </Text>}
-    </Box>;
-}
 export function renderToolUseMessage({
   description,
   prompt

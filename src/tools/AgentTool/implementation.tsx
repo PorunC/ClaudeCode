@@ -12,6 +12,10 @@ import { getQuerySourceForAgent } from 'src/utils/promptCategory.js';
 import { z } from 'zod/v4';
 import { composeAgentWorktreeLifecycle } from '../../bootstrap/agentWorktree.js';
 import { composeAgentWorktreeCleanup } from '../../bootstrap/agentWorktreeCleanup.js';
+import {
+  agentToolInputSchema,
+  isAgentBackgroundTasksDisabled,
+} from '../../bootstrap/agentToolInputSchema.js';
 import { clearInvokedSkillsForAgent, getSdkAgentProgressSummariesEnabled } from '../../bootstrap/state.js';
 import { enhanceSystemPromptWithEnvDetails, getSystemPrompt } from '../../constants/prompts.js';
 import { extractTextContent } from '../../domain/conversation/messageText.js';
@@ -56,7 +60,7 @@ import { lazySchema } from '../../utils/lazySchema.js';
 import { createUserMessage } from '../../infrastructure/messages/createUserMessage.js';
 import { normalizeMessages } from '../../domain/conversation/messageNormalization.js';
 import { getAgentModel } from '../../utils/model/agent.js';
-import { permissionModeSchema } from '../../utils/permissions/PermissionMode.js';
+import type { AgentToolInput } from '../../presentation/agents/agentToolInputSchema.js';
 import type { PermissionResult } from '../../utils/permissions/PermissionResult.js';
 import { filterDeniedAgents, getDenyRuleForAgent } from '../../utils/permissions/permissionRuntime.js';
 import { enqueueSdkEvent } from '../../utils/sdkEventQueue.js';
@@ -97,10 +101,7 @@ const proactiveModule = feature('PROACTIVE') || feature('KAIROS') ? require('../
 // Progress display constants (for showing background hint)
 const PROGRESS_THRESHOLD_MS = 2000; // Show background hint after 2 seconds
 
-// Check if background tasks are disabled at module load time
-const isBackgroundTasksDisabled =
-// eslint-disable-next-line custom-rules/no-process-env-top-level -- Intentional: schema must be defined at module load
-isEnvTruthy(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);
+const isBackgroundTasksDisabled = isAgentBackgroundTasksDisabled;
 
 // Auto-background agent tasks after this many ms (0 = disabled)
 // Enabled by env var OR GrowthBook gate (checked lazily since GB may not be ready at module load)
@@ -134,67 +135,11 @@ function toAgentMcpReadinessSnapshot(appState: {
   }
 }
 
-// Multi-agent type constants are defined inline inside gated blocks to enable dead code elimination
-
-// Base input schema without multi-agent parameters
-const baseInputSchema = lazySchema(() => z.object({
-  description: z.string().describe('A short (3-5 word) description of the task'),
-  prompt: z.string().describe('The task for the agent to perform'),
-  subagent_type: z.string().optional().describe('The type of specialized agent to use for this task'),
-  model: z.enum(['sonnet', 'opus', 'haiku']).optional().describe("Optional model override for this agent. Takes precedence over the agent definition's model frontmatter. If omitted, uses the agent definition's model, or inherits from the parent."),
-  run_in_background: z.boolean().optional().describe('Set to true to run this agent in the background. You will be notified when it completes.')
-}));
-
-// Full schema combining base + multi-agent params + isolation
-const fullInputSchema = lazySchema(() => {
-  // Multi-agent parameters
-  const multiAgentInputSchema = z.object({
-    name: z.string().optional().describe('Name for the spawned agent. Makes it addressable via SendMessage({to: name}) while running.'),
-    team_name: z.string().optional().describe('Team name for spawning. Uses current team context if omitted.'),
-    mode: permissionModeSchema().optional().describe('Permission mode for spawned teammate (e.g., "plan" to require plan approval).')
-  });
-  return baseInputSchema().merge(multiAgentInputSchema).extend({
-    isolation: ("external" === 'ant' ? z.enum(['worktree', 'remote']) : z.enum(['worktree'])).optional().describe("external" === 'ant' ? 'Isolation mode. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo. "remote" launches the agent in a remote CCR environment (always runs in background).' : 'Isolation mode. "worktree" creates a temporary git worktree so the agent works on an isolated copy of the repo.'),
-    cwd: z.string().optional().describe('Absolute path to run the agent in. Overrides the working directory for all filesystem and shell operations within this agent. Mutually exclusive with isolation: "worktree".')
-  });
-});
-
-// Strip optional fields from the schema when the backing feature is off so
-// the model never sees them. Done via .omit() rather than conditional spread
-// inside .extend() because the spread-ternary breaks Zod's type inference
-// (field type collapses to `unknown`). The ternary return produces a union
-// type, but call() destructures via the explicit AgentToolInput type below
-// which always includes all optional fields.
-export const inputSchema = lazySchema(() => {
-  const schema = feature('KAIROS') ? fullInputSchema() : fullInputSchema().omit({
-    cwd: true
-  });
-
-  // GrowthBook-in-lazySchema is acceptable here (unlike subagent_type, which
-  // was removed in 906da6c723): the divergence window is one-session-per-
-  // gate-flip via _CACHED_MAY_BE_STALE disk read, and worst case is either
-  // "schema shows a no-op param" (gate flips on mid-session: param ignored
-  // by forceAsync) or "schema hides a param that would've worked" (gate
-  // flips off mid-session: everything still runs async via memoized
-  // forceAsync). No Zod rejection, no crash — unlike required→optional.
-  return isBackgroundTasksDisabled || isForkSubagentEnabled() ? schema.omit({
-    run_in_background: true
-  }) : schema;
-});
+// Keep the historical public export as a compatibility facade over the
+// Bootstrap-composed schema contract.
+export const inputSchema = agentToolInputSchema;
 type InputSchema = ReturnType<typeof inputSchema>;
 const parseAgentToolPresentationInput: AgentToolInputParser = input => inputSchema().safeParse(input);
-
-// Explicit type widens the schema inference to always include all optional
-// fields even when .omit() strips them for gating (cwd, run_in_background).
-// subagent_type is optional; call() defaults it to general-purpose when the
-// fork gate is off, or routes to the fork path when the gate is on.
-type AgentToolInput = z.infer<ReturnType<typeof baseInputSchema>> & {
-  name?: string;
-  team_name?: string;
-  mode?: z.infer<ReturnType<typeof permissionModeSchema>>;
-  isolation?: 'worktree' | 'remote';
-  cwd?: string;
-};
 
 // Output schema - multi-agent spawned schema added dynamically at runtime when enabled
 export const outputSchema = lazySchema(() => {

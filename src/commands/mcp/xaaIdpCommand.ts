@@ -6,6 +6,7 @@
  * keyed by issuer (secret). Separate trust domain from per-server AS secrets.
  */
 import type { Command } from '@commander-js/extra-typings'
+import { mcpXaaIdpEnvironment } from '../../bootstrap/mcpXaaIdpEnvironment.js'
 import { cliError, cliOk } from '../../cli/exit.js'
 import {
   acquireIdpIdToken,
@@ -84,7 +85,7 @@ export function registerMcpXaaIdpCommand(mcp: Command): void {
         return cliError('Error: --callback-port must be a positive integer')
       }
       const secret = options.clientSecret
-        ? process.env.MCP_XAA_IDP_CLIENT_SECRET
+        ? mcpXaaIdpEnvironment.getClientSecret()
         : undefined
       if (options.clientSecret && !secret) {
         return cliError(

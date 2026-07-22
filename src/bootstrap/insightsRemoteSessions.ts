@@ -6,6 +6,7 @@ import {
   homespaceSessionSource,
   type HomespaceSessionSource,
 } from '../infrastructure/insights/homespaceSessionSource.js'
+import { insightsContext } from './insightsContext.js'
 
 export type InsightsRemoteSessionRuntime = Readonly<{
   isEnabled(): boolean
@@ -45,6 +46,6 @@ export function createInsightsRemoteSessionRuntime(
 
 export const insightsRemoteSessionRuntime =
   createInsightsRemoteSessionRuntime({
-    getUserType: () => process.env.USER_TYPE,
+    getUserType: insightsContext.getUserType,
     source: homespaceSessionSource,
   })

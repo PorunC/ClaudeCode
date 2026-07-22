@@ -1,6 +1,7 @@
 import { diffLines } from 'diff'
 import { extname, join } from 'path'
 import { insightsModelRuntime } from '../bootstrap/insightsModel.js'
+import { insightsContext } from '../bootstrap/insightsContext.js'
 import type { RemoteHostInfo } from '../application/insights/collectRemoteSessions.js'
 import { insightsCacheRuntime } from '../bootstrap/insightsCache.js'
 import { insightsRemoteSessionRuntime } from '../bootstrap/insightsRemoteSessions.js'
@@ -1133,7 +1134,7 @@ RESPOND WITH ONLY A VALID JSON OBJECT:
 Include 3 opportunities. Think BIG - autonomous workflows, parallel agents, iterating against tests.`,
     maxTokens: 8192,
   },
-  ...(process.env.USER_TYPE === 'ant'
+  ...(insightsContext.isAntAtLoad
     ? [
         {
           name: 'cc_team_improvements',
@@ -1864,11 +1865,11 @@ function generateHtmlReport(
 
   // Build Team Feedback section (collapsible, ant-only)
   const ccImprovements =
-    process.env.USER_TYPE === 'ant'
+    insightsContext.isAnt()
       ? insights.cc_team_improvements?.improvements || []
       : []
   const modelImprovements =
-    process.env.USER_TYPE === 'ant'
+    insightsContext.isAnt()
       ? insights.model_behavior_improvements?.improvements || []
       : []
   const teamFeedbackHtml =
@@ -2395,7 +2396,7 @@ export function buildExportData(
 
   return {
     metadata: {
-      username: process.env.SAFEUSER || process.env.USER || 'unknown',
+      username: insightsContext.getUsername(),
       generated_at: new Date().toISOString(),
       claude_code_version: version,
       date_range: data.date_range,

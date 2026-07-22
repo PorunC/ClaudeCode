@@ -3,6 +3,7 @@ import {
   type ShareInsightsReportResult,
 } from '../application/insights/shareReport.js'
 import { reportUploader } from '../infrastructure/insights/reportUploader.js'
+import { insightsContext } from './insightsContext.js'
 
 export type InsightsReportSharingRuntime = Readonly<{
   shareReport(localPath: string):
@@ -35,9 +36,8 @@ export function createInsightsReportSharingRuntime(
 
 export const insightsReportSharingRuntime =
   createInsightsReportSharingRuntime({
-    getUserType: () => process.env.USER_TYPE,
-    getUsername: () =>
-      process.env.SAFEUSER || process.env.USER || 'unknown',
+    getUserType: insightsContext.getUserType,
+    getUsername: insightsContext.getUsername,
     now: () => new Date(),
     uploadReport: reportUploader.uploadReport,
   })

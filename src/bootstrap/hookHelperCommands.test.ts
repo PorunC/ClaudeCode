@@ -37,6 +37,7 @@ test('helper command facades preserve signatures and production composition', as
     dialogLaunchersSource,
     statusLineSource,
     fileSuggestionsSource,
+    fileSuggestionInfrastructureSource,
     typeaheadSource,
     quickOpenSource,
   ] = await Promise.all([
@@ -64,6 +65,12 @@ test('helper command facades preserve signatures and production composition', as
     Bun.file(new URL('../dialogLaunchers.tsx', import.meta.url)).text(),
     Bun.file(new URL('../components/StatusLine.tsx', import.meta.url)).text(),
     Bun.file(new URL('../hooks/fileSuggestions.ts', import.meta.url)).text(),
+    Bun.file(
+      new URL(
+        '../infrastructure/search/fileSuggestions.ts',
+        import.meta.url,
+      ),
+    ).text(),
     Bun.file(new URL('../hooks/useTypeahead.tsx', import.meta.url)).text(),
     Bun.file(new URL('../components/QuickOpenDialog.tsx', import.meta.url)).text(),
   ])
@@ -136,10 +143,21 @@ test('helper command facades preserve signatures and production composition', as
   expect(dialogLaunchersSource).toContain('HookHelperCommandRuntimeProvider')
   expect(statusLineSource).toContain('useHookHelperCommandRuntime')
   expect(statusLineSource).not.toContain('/utils/hooks.js')
-  expect(fileSuggestionsSource).toContain(
+  expect(fileSuggestionInfrastructureSource).toContain(
     '/application/ports/hookHelperCommands.js',
   )
-  expect(fileSuggestionsSource).not.toContain('/utils/hooks.js')
+  expect(fileSuggestionInfrastructureSource).toContain(
+    '/application/search/loadWorkspaceFileSuggestions.js',
+  )
+  expect(fileSuggestionInfrastructureSource).not.toContain('/components/')
+  expect(fileSuggestionInfrastructureSource).not.toContain('react')
+  expect(fileSuggestionsSource).toContain(
+    '/infrastructure/search/fileSuggestions.js',
+  )
   expect(typeaheadSource).toContain('useHookHelperCommandRuntime')
-  expect(quickOpenSource).toContain('useHookHelperCommandRuntime')
+  expect(quickOpenSource).toContain(
+    '/application/search/workspaceSearchRuntime.js',
+  )
+  expect(quickOpenSource).not.toContain('useHookHelperCommandRuntime')
+  expect(quickOpenSource).not.toContain('generateFileSuggestions')
 })

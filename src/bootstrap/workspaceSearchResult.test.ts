@@ -61,6 +61,8 @@ describe('workspace search Bootstrap composition', () => {
     expect(compositionSource).toContain(
       'workspaceContentSearchInfrastructure',
     )
+    expect(compositionSource).toContain('searchFiles: (partialPath')
+    expect(compositionSource).toContain('hookHelperCommandRuntime')
     expect(resultSource).toContain(
       'openFile: openWorkspaceFileInExternalEditor',
     )
@@ -154,6 +156,8 @@ describe('workspace search Bootstrap composition', () => {
       expect(dialog).not.toContain('readFileInRange')
     }
     expect(quick).not.toContain('getCwd')
+    expect(quick).not.toContain('generateFileSuggestions')
+    expect(quick).not.toContain('useHookHelperCommandRuntime')
     expect(quick).not.toContain('tengu_quick_open_select')
     expect(global).not.toContain('tengu_global_search_select')
     expect(global).not.toContain('ripGrepStream')
@@ -162,6 +166,7 @@ describe('workspace search Bootstrap composition', () => {
     expect(quick).toContain('content: "(preview unavailable)"')
     expect(global).toContain('content: "(preview unavailable)"')
     expect(quick).toContain('.loadPreview({')
+    expect(quick).toContain('.searchFiles(')
     expect(global).toContain('.loadPreview({')
     expect(global).toContain('.searchContent({')
     expect(global).toContain(

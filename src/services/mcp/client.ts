@@ -56,6 +56,10 @@ import { registerMcpConnectionEventHandlers } from '../../application/mcp/connec
 import { clearMcpServerCache } from '../../application/mcp/clearServerCache.js'
 import { cleanupFailedMcpConnection } from '../../application/mcp/failedConnectionCleanup.js'
 import {
+  reportMcpTransportFailure,
+  type McpConnectionErrorDetails,
+} from '../../application/mcp/transportFailure.js'
+import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
   type McpConnectionFailureReport,
@@ -772,60 +776,42 @@ export const connectToServer = memoize(
         )
       } catch (error) {
         const elapsed = Date.now() - connectStartTime
-        // SSE-specific error logging
-        if (serverRef.type === 'sse' && error instanceof Error) {
-          logMCPDebug(
-            name,
-            `SSE Connection failed after ${elapsed}ms: ${jsonStringify({
-              url: serverRef.url,
-              error: error.message,
+        const transportFailure = reportMcpTransportFailure({
+          transportType: serverRef.type,
+          elapsedMs: elapsed,
+          url: 'url' in serverRef ? serverRef.url : undefined,
+          error,
+          getErrorDetails: () => {
+            if (!(error instanceof Error)) return undefined
+            const errorDetails = error as Error & {
+              code?: string | number
+              errno?: string | number
+            }
+            const details: McpConnectionErrorDetails = {
+              message: error.message,
               errorType: error.constructor.name,
               stack: error.stack,
-            })}`,
-          )
-          logMCPError(name, error)
-
-          if (error instanceof UnauthorizedError) {
-            return handleRemoteAuthFailure(name, serverRef, 'sse')
-          }
-        } else if (serverRef.type === 'http' && error instanceof Error) {
-          const errorObj = error as Error & {
-            cause?: unknown
-            code?: string
-            errno?: string | number
-            syscall?: string
-          }
-          logMCPDebug(
+              code: errorDetails.code,
+              errno: errorDetails.errno,
+            }
+            return details
+          },
+          isUnauthorizedError: () => error instanceof UnauthorizedError,
+          formatDetails: jsonStringify,
+          logDebug: message => logMCPDebug(name, message),
+          logError: failure => logMCPError(name, failure),
+          recordIdeFailure: connectionDurationMs => {
+            logEvent('tengu_mcp_ide_server_connection_failed', {
+              connectionDurationMs,
+            })
+          },
+        })
+        if (transportFailure.authTransportType) {
+          return handleRemoteAuthFailure(
             name,
-            `HTTP Connection failed after ${elapsed}ms: ${error.message} (code: ${errorObj.code || 'none'}, errno: ${errorObj.errno || 'none'})`,
+            serverRef,
+            transportFailure.authTransportType,
           )
-          logMCPError(name, error)
-
-          if (error instanceof UnauthorizedError) {
-            return handleRemoteAuthFailure(name, serverRef, 'http')
-          }
-        } else if (
-          serverRef.type === 'claudeai-proxy' &&
-          error instanceof Error
-        ) {
-          logMCPDebug(
-            name,
-            `claude.ai proxy connection failed after ${elapsed}ms: ${error.message}`,
-          )
-          logMCPError(name, error)
-
-          // StreamableHTTPError has a `code` property with the HTTP status
-          const errorCode = (error as Error & { code?: number }).code
-          if (errorCode === 401) {
-            return handleRemoteAuthFailure(name, serverRef, 'claudeai-proxy')
-          }
-        } else if (
-          serverRef.type === 'sse-ide' ||
-          serverRef.type === 'ws-ide'
-        ) {
-          logEvent('tengu_mcp_ide_server_connection_failed', {
-            connectionDurationMs: elapsed,
-          })
         }
         cleanupFailedMcpConnection({
           closeInProcessServer: inProcessServer

@@ -36,7 +36,10 @@ test('main injects title generation without concrete CLI persistence imports', a
   expect(printSource).not.toContain(
     "from 'src/utils/sessionTitle.js'",
   )
-  expect(printSource).toContain('options.generateSessionTitle({')
+  expect(printSource).toContain(
+    'generateSessionTitle: options.generateSessionTitle',
+  )
+  expect(printSource).toContain('void generateSessionTitleControl(')
   expect(mainSource).toContain(
     "await import('src/bootstrap/sdkSessionTitle.js')",
   )

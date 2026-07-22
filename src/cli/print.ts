@@ -187,6 +187,7 @@ import {
 import { createAbortController } from 'src/utils/abortController.js'
 import { createCombinedAbortSignal } from 'src/utils/combinedAbortSignal.js'
 import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/session/generateAndPersistSessionTitle.js'
+import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -1606,6 +1607,13 @@ function runHeadlessStreaming(
     resolveAppliedEffort,
     getSettingsWithSources,
   })
+
+  const generateSessionTitleControl =
+    createGenerateSessionTitleControlFlow({
+      getActiveSignal: () => abortController?.signal,
+      createSignal: () => createAbortController().signal,
+      generateSessionTitle: options.generateSessionTitle,
+    })
 
   // Bridge handle for remote-control (SDK control message).
   // Mirrors the REPL's useReplBridge hook: the handle is created when
@@ -3386,29 +3394,17 @@ function runHeadlessStreaming(
           // (which would delay processing of subsequent user messages /
           // interrupts for the duration of the API roundtrip).
           const { description, persist } = message.request
-          // Reuse the live controller only if it has not already been aborted
-          // (e.g. by interrupt()); an aborted signal would cause queryHaiku to
-          // immediately throw APIUserAbortError → {title: null}.
-          const titleSignal = (
-            abortController && !abortController.signal.aborted
-              ? abortController
-              : createAbortController()
-          ).signal
-          void (async () => {
-            try {
-              const title = await options.generateSessionTitle({
-                description,
-                persist,
-                signal: titleSignal,
-              })
-              sendControlResponseSuccess(message, { title })
-            } catch (e) {
-              // Unreachable in practice — title generation wraps its own body
-              // and persistence failures are reported inside the use case.
-              // Propagate unexpected failures to the SDK caller.
-              sendControlResponseError(message, errorMessage(e))
-            }
-          })()
+          void generateSessionTitleControl(
+            { description, persist },
+            {
+              sendSuccess(title) {
+                sendControlResponseSuccess(message, { title })
+              },
+              sendError(error) {
+                sendControlResponseError(message, errorMessage(error))
+              },
+            },
+          )
         } else if (message.request.subtype === 'side_question') {
           // Same fire-and-forget pattern as generate_session_title above —
           // the forked agent's API roundtrip must not block the stdin loop.

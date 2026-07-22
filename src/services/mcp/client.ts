@@ -1,6 +1,5 @@
 import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { createFetchWithInit } from '@modelcontextprotocol/sdk/shared/transport.js'
 import {
   CallToolResultSchema,
@@ -18,7 +17,6 @@ import pMap from 'p-map'
 import { getOriginalCwd, getSessionId } from '../../bootstrap/state.js'
 import type { Command } from '../../commands.js'
 import { getOauthConfig } from '../../constants/oauth.js'
-import { PRODUCT_URL } from '../../constants/product.js'
 import type { AppState } from '../../state/AppStateStore.js'
 import {
   type Tool,
@@ -80,6 +78,7 @@ import {
 import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
+import { createMcpClient } from '../../infrastructure/mcp/clientAdapter.js'
 import {
   createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
@@ -627,24 +626,16 @@ export const connectToServer = memoize(
           ? captureMcpStdioStderr(transport as McpStdioTransport)
           : undefined
 
-      const client = new Client(
-        {
-          name: 'claude-code',
-          title: 'Claude Code',
-          version: MACRO.VERSION ?? 'unknown',
-          description: "Anthropic's agentic coding tool",
-          websiteUrl: PRODUCT_URL,
+      const client = createMcpClient({
+        version: MACRO.VERSION ?? 'unknown',
+        capabilities: {
+          roots: {},
+          // Empty object declares the capability. Sending {form:{},url:{}}
+          // breaks Java MCP SDK servers (Spring AI) whose Elicitation class
+          // has zero fields and fails on unknown properties.
+          elicitation: {},
         },
-        {
-          capabilities: {
-            roots: {},
-            // Empty object declares the capability. Sending {form:{},url:{}}
-            // breaks Java MCP SDK servers (Spring AI) whose Elicitation class
-            // has zero fields and fails on unknown properties.
-            elicitation: {},
-          },
-        },
-      )
+      })
 
       // Add debug logging for client events if available
       if (serverRef.type === 'http') {
@@ -2324,18 +2315,10 @@ export async function setupSdkMcpClients(
     Object.entries(sdkMcpConfigs).map(async ([name, config]) => {
       const transport = new SdkControlClientTransport(name, sendMcpMessage)
 
-      const client = new Client(
-        {
-          name: 'claude-code',
-          title: 'Claude Code',
-          version: MACRO.VERSION ?? 'unknown',
-          description: "Anthropic's agentic coding tool",
-          websiteUrl: PRODUCT_URL,
-        },
-        {
-          capabilities: {},
-        },
-      )
+      const client = createMcpClient({
+        version: MACRO.VERSION ?? 'unknown',
+        capabilities: {},
+      })
 
       try {
         // Connect the client

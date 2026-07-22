@@ -2,7 +2,6 @@ import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { createFetchWithInit } from '@modelcontextprotocol/sdk/shared/transport.js'
 import {
-  CallToolResultSchema,
   type ElicitRequestURLParams,
   type ElicitResult,
   ErrorCode,
@@ -96,6 +95,7 @@ import {
 import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
+import { invokeMcpTool } from '../../infrastructure/mcp/toolCall.js'
 import { createMcpClient } from '../../infrastructure/mcp/clientAdapter.js'
 import {
   registerMcpInitialElicitationHandler,
@@ -1622,57 +1622,32 @@ async function callMCPTool({
     // Use Promise.race with our own timeout to handle cases where SDK's
     // internal timeout doesn't work (e.g., SSE stream breaks mid-request)
     const timeoutMs = getMcpToolTimeoutMs()
-    let timeoutId: NodeJS.Timeout | undefined
 
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(
-        (reject, name, tool, timeoutMs) => {
-          reject(
-            new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-              `MCP server "${name}" tool "${tool}" timed out after ${Math.floor(timeoutMs / 1000)}s`,
-              'MCP tool timeout',
-            ),
-          )
-        },
-        timeoutMs,
-        reject,
-        name,
-        tool,
-        timeoutMs,
-      )
-    })
-
-    const result = await Promise.race([
-      client.callTool(
-        {
-          name: tool,
-          arguments: args,
-          _meta: meta,
-        },
-        CallToolResultSchema,
-        {
-          signal,
-          timeout: timeoutMs,
-          onprogress: onProgress
-            ? sdkProgress => {
-                onProgress({
-                  type: 'mcp_progress',
-                  status: 'progress',
-                  serverName: name,
-                  toolName: tool,
-                  progress: sdkProgress.progress,
-                  total: sdkProgress.total,
-                  progressMessage: sdkProgress.message,
-                })
-              }
-            : undefined,
-        },
-      ),
-      timeoutPromise,
-    ]).finally(() => {
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
+    const result = await invokeMcpTool({
+      client,
+      toolName: tool,
+      args,
+      meta,
+      signal,
+      timeoutMs,
+      onProgress: onProgress
+        ? sdkProgress => {
+            onProgress({
+              type: 'mcp_progress',
+              status: 'progress',
+              serverName: name,
+              toolName: tool,
+              progress: sdkProgress.progress,
+              total: sdkProgress.total,
+              progressMessage: sdkProgress.message,
+            })
+          }
+        : undefined,
+      createTimeoutError: (toolName, timeout) =>
+        new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
+          `MCP server "${name}" tool "${toolName}" timed out after ${Math.floor(timeout / 1000)}s`,
+          'MCP tool timeout',
+        ),
     })
 
     if ('isError' in result && result.isError) {

@@ -39,6 +39,7 @@ import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaude
 import { seedReadState } from 'src/application/context/seedReadState.js'
 import { applyFlagSettings } from 'src/application/settings/applyFlagSettings.js'
 import { runReloadPluginsControlFlow } from 'src/application/plugins/runReloadPluginsControlFlow.js'
+import { createSetMaxThinkingTokensUseCase } from 'src/application/thinking/setMaxThinkingTokens.js'
 import {
   readReadStateSeedContent,
   readReadStateSeedMtime,
@@ -1066,6 +1067,11 @@ function runHeadlessStreaming(
   // Same queue sendRequest() enqueues to — one FIFO for everything.
   const output = structuredIO.outbound
   const rewindFilesUseCase = createFileRewindUseCase(getAppState, setAppState)
+  const setMaxThinkingTokens = createSetMaxThinkingTokensUseCase({
+    setThinkingConfig: config => {
+      options.thinkingConfig = config
+    },
+  })
 
   // Ctrl+C in -p mode: abort the in-flight query, then shut down gracefully.
   // gracefulShutdown persists session state and flushes analytics, with a
@@ -3006,16 +3012,9 @@ function runHeadlessStreaming(
 
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'set_max_thinking_tokens') {
-          if (message.request.max_thinking_tokens === null) {
-            options.thinkingConfig = undefined
-          } else if (message.request.max_thinking_tokens === 0) {
-            options.thinkingConfig = { type: 'disabled' }
-          } else {
-            options.thinkingConfig = {
-              type: 'enabled',
-              budgetTokens: message.request.max_thinking_tokens,
-            }
-          }
+          setMaxThinkingTokens(
+            message.request.max_thinking_tokens as number | null,
+          )
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'mcp_status') {
           sendControlResponseSuccess(message, {
@@ -3544,16 +3543,7 @@ function runHeadlessStreaming(
                     setMainLoopModelOverride(resolved)
                   },
                   onSetMaxThinkingTokens(maxTokens) {
-                    if (maxTokens === null) {
-                      options.thinkingConfig = undefined
-                    } else if (maxTokens === 0) {
-                      options.thinkingConfig = { type: 'disabled' }
-                    } else {
-                      options.thinkingConfig = {
-                        type: 'enabled',
-                        budgetTokens: maxTokens,
-                      }
-                    }
+                    setMaxThinkingTokens(maxTokens)
                   },
                   onStateChange(state, detail) {
                     if (state === 'failed') {

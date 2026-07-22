@@ -26,7 +26,6 @@ import { type MCPProgress, MCPTool } from '../../tools/MCPTool/MCPTool.js'
 import { createMcpAuthTool } from '../../tools/McpAuthTool/McpAuthTool.js'
 import { createReadMcpResourceTool } from '../../tools/ReadMcpResourceTool/implementation.js'
 import { createAbortController } from '../../utils/abortController.js'
-import { count } from '../../utils/array.js'
 import { getClaudeAIOAuthTokens } from '../../utils/auth.js'
 import { registerCleanup } from '../../utils/cleanupRegistry.js'
 import { detectCodeIndexingFromMcpServerName } from '../../utils/codeIndexing.js'
@@ -62,6 +61,7 @@ import {
 import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFailure.js'
 import { prepareMcpConnectionMetadata } from '../../application/mcp/connectionMetadata.js'
 import { reportMcpIdeConnectionSuccess } from '../../application/mcp/ideConnectionSuccess.js'
+import { loadMcpServerData } from '../../application/mcp/loadMcpServerData.js'
 import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
 import {
   reportMcpConnectionFailed,
@@ -1358,174 +1358,31 @@ export async function getMcpToolsCommandsAndResources(
   }) => void,
   mcpConfigs?: Record<string, ScopedMcpServerConfig>,
 ): Promise<void> {
-  let resourceToolsAdded = false
-
-  const allConfigEntries = Object.entries(
-    mcpConfigs ?? (await getAllMcpConfigs()).servers,
-  )
-
-  // Partition into disabled and active entries — disabled servers should
-  // never generate HTTP connections or flow through batch processing
-  const configEntries: typeof allConfigEntries = []
-  for (const entry of allConfigEntries) {
-    if (isMcpServerDisabled(entry[0])) {
-      onConnectionAttempt({
-        client: { name: entry[0], type: 'disabled', config: entry[1] },
-        tools: [],
-        commands: [],
-      })
-    } else {
-      configEntries.push(entry)
-    }
-  }
-
-  // Calculate transport counts for logging
-  const totalServers = configEntries.length
-  const stdioCount = count(configEntries, ([_, c]) => c.type === 'stdio')
-  const sseCount = count(configEntries, ([_, c]) => c.type === 'sse')
-  const httpCount = count(configEntries, ([_, c]) => c.type === 'http')
-  const sseIdeCount = count(configEntries, ([_, c]) => c.type === 'sse-ide')
-  const wsIdeCount = count(configEntries, ([_, c]) => c.type === 'ws-ide')
-
-  // Split servers by type: local (stdio/sdk) need lower concurrency due to
-  // process spawning, remote servers can connect with higher concurrency
-  const localServers = configEntries.filter(([_, config]) =>
-    isLocalMcpServer(config),
-  )
-  const remoteServers = configEntries.filter(
-    ([_, config]) => !isLocalMcpServer(config),
-  )
-
-  const serverStats = {
-    totalServers,
-    stdioCount,
-    sseCount,
-    httpCount,
-    sseIdeCount,
-    wsIdeCount,
-  }
-
-  const processServer = async ([name, config]: [
-    string,
-    ScopedMcpServerConfig,
-  ]): Promise<void> => {
-    try {
-      // Check if server is disabled - if so, just add it to state without connecting
-      if (isMcpServerDisabled(name)) {
-        onConnectionAttempt({
-          client: {
-            name,
-            type: 'disabled',
-            config,
-          },
-          tools: [],
-          commands: [],
-        })
-        return
-      }
-
-      // Skip connection for servers that recently returned 401 (15min TTL),
-      // or that we have probed before but hold no token for. The second
-      // check closes the gap the TTL leaves open: without it, every 15min
-      // we re-probe servers that cannot succeed until the user runs /mcp.
-      // Each probe is a network round-trip for connect-401 plus OAuth
-      // discovery, and print mode awaits the whole batch (main.tsx:3503).
-      if (
-        (config.type === 'claudeai-proxy' ||
-          config.type === 'http' ||
-          config.type === 'sse') &&
-        ((await isMcpAuthCached(name)) ||
-          ((config.type === 'http' || config.type === 'sse') &&
-            hasMcpDiscoveryButNoToken(name, config)))
-      ) {
-        logMCPDebug(name, `Skipping connection (cached needs-auth)`)
-        onConnectionAttempt({
-          client: { name, type: 'needs-auth' as const, config },
-          tools: [createMcpAuthToolForClient(name, config)],
-          commands: [],
-        })
-        return
-      }
-
-      const client = await connectToServer(name, config, serverStats)
-
-      if (client.type !== 'connected') {
-        onConnectionAttempt({
-          client,
-          tools:
-            client.type === 'needs-auth'
-              ? [createMcpAuthToolForClient(name, config)]
-              : [],
-          commands: [],
-        })
-        return
-      }
-
-      if (config.type === 'claudeai-proxy') {
-        markClaudeAiMcpConnected(name)
-      }
-
-      const supportsResources = !!client.capabilities?.resources
-
-      const [tools, mcpCommands, mcpSkills, resources] = await Promise.all([
-        fetchToolsForClient(client),
-        fetchCommandsForClient(client),
-        // Discover skills from skill:// resources
-        feature('MCP_SKILLS') && supportsResources
-          ? fetchMcpSkillsForClient!(client)
-          : Promise.resolve([]),
-        // Fetch resources if supported
-        supportsResources
-          ? fetchResourcesForClient(client)
-          : Promise.resolve([]),
-      ])
-      const commands = [...mcpCommands, ...mcpSkills]
-
-      // If this server resources and we haven't added resource tools yet,
-      // include our resource tools with this client's tools
-      const resourceTools: Tool[] = []
-      if (supportsResources && !resourceToolsAdded) {
-        resourceToolsAdded = true
-        resourceTools.push(ListMcpResourcesTool, ReadMcpResourceTool)
-      }
-
-      onConnectionAttempt({
-        client,
-        tools: [...tools, ...resourceTools],
-        commands,
-        resources: resources.length > 0 ? resources : undefined,
-      })
-    } catch (error) {
-      // Handle errors gracefully - connection might have closed during fetch
-      logMCPError(
-        name,
-        `Error fetching tools/commands/resources: ${errorMessage(error)}`,
-      )
-
-      // Still update with the client but no tools/commands
-      onConnectionAttempt({
-        client: { name, type: 'failed' as const, config },
-        tools: [],
-        commands: [],
-      })
-    }
-  }
-
-  // Process both groups concurrently, each with their own concurrency limits:
-  // - Local servers (stdio/sdk): lower concurrency to avoid process spawning resource contention
-  // - Remote servers: higher concurrency since they're just network connections
-  await Promise.all([
-    processBatched(
-      localServers,
-      getMcpServerConnectionBatchSize(),
-      processServer,
-    ),
-    processBatched(
-      remoteServers,
-      getRemoteMcpServerConnectionBatchSize(),
-      processServer,
-    ),
-  ])
+  return loadMcpServerData(onConnectionAttempt, mcpConfigs, {
+    loadConfigs: async () => (await getAllMcpConfigs()).servers,
+    isServerDisabled: isMcpServerDisabled,
+    isAuthCached: isMcpAuthCached,
+    hasDiscoveryButNoToken: (name, config) =>
+      config.type === 'http' || config.type === 'sse'
+        ? hasMcpDiscoveryButNoToken(name, config)
+        : false,
+    createAuthTool: createMcpAuthToolForClient,
+    connect: connectToServer,
+    markProxyConnected: markClaudeAiMcpConnected,
+    isSkillsEnabled: () => feature('MCP_SKILLS') ? true : false,
+    fetchTools: fetchToolsForClient,
+    fetchCommands: fetchCommandsForClient,
+    fetchSkills: client => fetchMcpSkillsForClient!(client),
+    fetchResources: fetchResourcesForClient,
+    resourceTools: [ListMcpResourcesTool, ReadMcpResourceTool],
+    isLocalServer: isLocalMcpServer,
+    getLocalConcurrency: getMcpServerConnectionBatchSize,
+    getRemoteConcurrency: getRemoteMcpServerConnectionBatchSize,
+    processBatch: processBatched,
+    logDebug: (name, message) => logMCPDebug(name, message),
+    formatError: errorMessage,
+    logError: (name, message) => logMCPError(name, message),
+  })
 }
 
 // Not memoized: called only 2-3 times at startup/reconfig. The inner work

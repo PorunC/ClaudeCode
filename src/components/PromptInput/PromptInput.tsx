@@ -14,6 +14,7 @@ import { isQueuedCommandEditable, popAllEditable } from 'src/utils/messageQueueM
 import stripAnsi from 'strip-ansi';
 import { companionReservedColumns } from '../../buddy/CompanionSprite.js';
 import { findBuddyTriggerPositions, useBuddyNotification } from '../../buddy/useBuddyNotification.js';
+import type { OpenWorkspaceSearchResult } from '../../application/search/openWorkspaceSearchResult.js';
 import { FastModePicker } from '../../commands/fast/fast.js';
 import { isUltrareviewEnabled } from '../../commands/review/ultrareviewEnabled.js';
 import { getNativeCSIuTerminalDisplayName } from '../../commands/terminalSetup/terminalSetup.js';
@@ -187,6 +188,7 @@ type Props = {
     start: number;
     end: number;
   } | null;
+  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
 };
 
 // Bottom slot has maxHeight="50%"; reserve lines for footer, border, status.
@@ -234,7 +236,8 @@ function PromptInput({
   hasSuppressedDialogs,
   isLocalJSXCommandActive = false,
   insertTextRef,
-  voiceInterimRange
+  voiceInterimRange,
+  openWorkspaceSearchResult
 }: Props): React.ReactNode {
   const mainLoopModel = useMainLoopModel();
   // A local-jsx command (e.g., /mcp while agent is running) renders a full-
@@ -2136,10 +2139,10 @@ function PromptInput({
       insertTextAtCursor(/\s/.test(cursorChar) ? text : ` ${text}`);
     };
     if (showQuickOpen) {
-      return <QuickOpenDialog onDone={() => setShowQuickOpen(false)} onInsert={insertWithSpacing} />;
+      return <QuickOpenDialog onDone={() => setShowQuickOpen(false)} onInsert={insertWithSpacing} openWorkspaceSearchResult={openWorkspaceSearchResult} />;
     }
     if (showGlobalSearch) {
-      return <GlobalSearchDialog onDone={() => setShowGlobalSearch(false)} onInsert={insertWithSpacing} />;
+      return <GlobalSearchDialog onDone={() => setShowGlobalSearch(false)} onInsert={insertWithSpacing} openWorkspaceSearchResult={openWorkspaceSearchResult} />;
     }
   }
   if (feature('HISTORY_PICKER') && showHistoryPicker) {

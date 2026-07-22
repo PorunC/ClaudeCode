@@ -3,11 +3,11 @@ import { resolve as resolvePath } from 'path';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterOverlay } from '../context/overlayContext.js';
+import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { Text } from '../ink.js';
 import { logEvent } from '../services/analytics/index.js';
 import { getCwd } from '../utils/cwd.js';
-import { openFileInExternalEditor } from '../utils/editor.js';
 import { truncatePathMiddle, truncateToWidth } from '../utils/format.js';
 import { highlightMatch } from '../utils/highlightMatch.js';
 import { relativePath } from '../utils/permissions/filesystem.js';
@@ -18,6 +18,7 @@ import { LoadingState } from './design-system/LoadingState.js';
 type Props = {
   onDone: () => void;
   onInsert: (text: string) => void;
+  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
 };
 type Match = {
   file: string;
@@ -39,7 +40,8 @@ export function GlobalSearchDialog(t0) {
   const $ = _c(40);
   const {
     onDone,
-    onInsert
+    onInsert,
+    openWorkspaceSearchResult
   } = t0;
   useRegisterOverlay("global-search");
   const {
@@ -63,6 +65,8 @@ export function GlobalSearchDialog(t0) {
   const [preview, setPreview] = useState(null);
   const abortRef = useRef(null);
   const timeoutRef = useRef(null);
+  const openWorkspaceSearchResultRef = useRef(openWorkspaceSearchResult);
+  openWorkspaceSearchResultRef.current = openWorkspaceSearchResult;
   let t2;
   let t3;
   if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
@@ -158,10 +162,11 @@ export function GlobalSearchDialog(t0) {
   let t7;
   if ($[7] !== matches.length || $[8] !== onDone) {
     t7 = m_3 => {
-      const opened = openFileInExternalEditor(resolvePath(getCwd(), m_3.file), m_3.line);
-      logEvent("tengu_global_search_select", {
-        result_count: matches.length,
-        opened_editor: opened
+      openWorkspaceSearchResultRef.current({
+        surface: 'global-search',
+        filePath: m_3.file,
+        line: m_3.line,
+        resultCount: matches.length
       });
       onDone();
     };

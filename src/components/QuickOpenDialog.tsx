@@ -3,13 +3,13 @@ import * as path from 'path';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterOverlay } from '../context/overlayContext.js';
+import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
 import { generateFileSuggestions } from '../hooks/fileSuggestions.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { Text } from '../ink.js';
 import { useHookHelperCommandRuntime } from '../presentation/hookHelperCommandRuntime.js';
 import { logEvent } from '../services/analytics/index.js';
 import { getCwd } from '../utils/cwd.js';
-import { openFileInExternalEditor } from '../utils/editor.js';
 import { truncatePathMiddle, truncateToWidth } from '../utils/format.js';
 import { highlightMatch } from '../utils/highlightMatch.js';
 import { readFileInRange } from '../utils/readFileInRange.js';
@@ -18,6 +18,7 @@ import { LoadingState } from './design-system/LoadingState.js';
 type Props = {
   onDone: () => void;
   onInsert: (text: string) => void;
+  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
 };
 const VISIBLE_RESULTS = 8;
 const PREVIEW_LINES = 20;
@@ -30,7 +31,8 @@ export function QuickOpenDialog(t0) {
   const $ = _c(35);
   const {
     onDone,
-    onInsert
+    onInsert,
+    openWorkspaceSearchResult
   } = t0;
   useRegisterOverlay("quick-open");
   const hookHelperCommandRuntime = useHookHelperCommandRuntime();
@@ -51,6 +53,8 @@ export function QuickOpenDialog(t0) {
   const [focusedPath, setFocusedPath] = useState(undefined);
   const [preview, setPreview] = useState(null);
   const queryGenRef = useRef(0);
+  const openWorkspaceSearchResultRef = useRef(openWorkspaceSearchResult);
+  openWorkspaceSearchResultRef.current = openWorkspaceSearchResult;
   let t2;
   let t3;
   if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
@@ -138,10 +142,10 @@ export function QuickOpenDialog(t0) {
   let t7;
   if ($[8] !== onDone || $[9] !== results.length) {
     t7 = p_1 => {
-      const opened = openFileInExternalEditor(path.resolve(getCwd(), p_1));
-      logEvent("tengu_quick_open_select", {
-        result_count: results.length,
-        opened_editor: opened
+      openWorkspaceSearchResultRef.current({
+        surface: 'quick-open',
+        filePath: p_1,
+        resultCount: results.length
       });
       onDone();
     };

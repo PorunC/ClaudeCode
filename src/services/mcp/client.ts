@@ -59,6 +59,7 @@ import {
   reportMcpTransportFailure,
   type McpConnectionErrorDetails,
 } from '../../application/mcp/transportFailure.js'
+import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFailure.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -237,23 +238,6 @@ import {
 } from '../../infrastructure/mcp/authCache.js'
 export { clearMcpAuthCache } from '../../infrastructure/mcp/authCache.js'
 
-/**
- * Spread-ready analytics field for the server's base URL. Calls
- * getLoggingSafeMcpBaseUrl once (not twice like the inline ternary it replaces).
- * Typed as AnalyticsMetadata since the URL is query-stripped and safe to log.
- */
-function mcpBaseUrlAnalytics(serverRef: ScopedMcpServerConfig): {
-  mcpServerBaseUrl?: AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS
-} {
-  const url = getLoggingSafeMcpBaseUrl(serverRef)
-  return url
-    ? {
-        mcpServerBaseUrl:
-          url as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-      }
-    : {}
-}
-
 function recordMcpConnectionSucceeded(
   report: McpConnectionSuccessReport,
 ): void {
@@ -306,21 +290,24 @@ function handleRemoteAuthFailure(
   serverRef: ScopedMcpServerConfig,
   transportType: 'sse' | 'http' | 'claudeai-proxy',
 ): MCPServerConnection {
-  logEvent('tengu_mcp_server_needs_auth', {
-    transportType:
-      transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-    ...mcpBaseUrlAnalytics(serverRef),
+  handleMcpRemoteAuthFailure({
+    transportType,
+    mcpServerBaseUrl: getLoggingSafeMcpBaseUrl(serverRef),
+    recordAuthRequired: report => {
+      logEvent('tengu_mcp_server_needs_auth', {
+        transportType:
+          report.transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+        ...(report.mcpServerBaseUrl
+          ? {
+              mcpServerBaseUrl:
+                report.mcpServerBaseUrl as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+            }
+          : {}),
+      })
+    },
+    logDebug: message => logMCPDebug(name, message),
+    setAuthCache: () => setMcpAuthCacheEntry(name),
   })
-  const label: Record<typeof transportType, string> = {
-    sse: 'SSE',
-    http: 'HTTP',
-    'claudeai-proxy': 'claude.ai proxy',
-  }
-  logMCPDebug(
-    name,
-    `Authentication required for ${label[transportType]} server`,
-  )
-  setMcpAuthCacheEntry(name)
   return { name, type: 'needs-auth', config: serverRef }
 }
 

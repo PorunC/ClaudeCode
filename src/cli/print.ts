@@ -31,6 +31,7 @@ import {
   projectMcpReconnectDynamicState,
 } from 'src/domain/mcp/reconnectState.js'
 import { projectDisabledMcpServerState } from 'src/domain/mcp/serverDisableState.js'
+import { selectMcpRuntimeConfigByName } from 'src/domain/mcp/runtimeConfigLookup.js'
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
@@ -1458,6 +1459,16 @@ function runHeadlessStreaming(
     tools: [],
     configs: {},
   }
+
+  const findControlMcpConfig = (
+    serverName: string,
+    clientSources: readonly (readonly MCPServerConnection[])[],
+  ): ScopedMcpServerConfig | null =>
+    selectMcpRuntimeConfigByName({
+      name: serverName,
+      configuredConfig: getMcpConfigByName(serverName),
+      clientSources,
+    })
 
   // Shared tool assembly for ask() and the get_context_usage control request.
   // Closes over the mutable sdkTools/dynamicMcpState bindings so both call
@@ -3029,14 +3040,12 @@ function runHeadlessStreaming(
           // and dynamically-added servers were missing here, so
           // toggleMcpServer/reconnect returned "Server not found" even though
           // the disconnect/reconnect would have worked (gh-31339 / CC-314).
-          const config =
-            getMcpConfigByName(serverName) ??
-            mcpClients.find(c => c.name === serverName)?.config ??
-            sdkClients.find(c => c.name === serverName)?.config ??
-            dynamicMcpState.clients.find(c => c.name === serverName)?.config ??
-            currentAppState.mcp.clients.find(c => c.name === serverName)
-              ?.config ??
-            null
+          const config = findControlMcpConfig(serverName, [
+            mcpClients,
+            sdkClients,
+            dynamicMcpState.clients,
+            currentAppState.mcp.clients,
+          ])
           if (!config) {
             sendControlResponseError(message, `Server not found: ${serverName}`)
           } else {
@@ -3072,14 +3081,12 @@ function runHeadlessStreaming(
           // Gate must match the client-lookup spread below (which
           // includes sdkClients and dynamicMcpState.clients). Same fix as
           // mcp_reconnect above (gh-31339 / CC-314).
-          const config =
-            getMcpConfigByName(serverName) ??
-            mcpClients.find(c => c.name === serverName)?.config ??
-            sdkClients.find(c => c.name === serverName)?.config ??
-            dynamicMcpState.clients.find(c => c.name === serverName)?.config ??
-            currentAppState.mcp.clients.find(c => c.name === serverName)
-              ?.config ??
-            null
+          const config = findControlMcpConfig(serverName, [
+            mcpClients,
+            sdkClients,
+            dynamicMcpState.clients,
+            currentAppState.mcp.clients,
+          ])
 
           if (!config) {
             sendControlResponseError(message, `Server not found: ${serverName}`)
@@ -3143,12 +3150,10 @@ function runHeadlessStreaming(
         } else if (message.request.subtype === 'mcp_authenticate') {
           const { serverName } = message.request
           const currentAppState = getAppState()
-          const config =
-            getMcpConfigByName(serverName) ??
-            mcpClients.find(c => c.name === serverName)?.config ??
-            currentAppState.mcp.clients.find(c => c.name === serverName)
-              ?.config ??
-            null
+          const config = findControlMcpConfig(serverName, [
+            mcpClients,
+            currentAppState.mcp.clients,
+          ])
           if (!config) {
             sendControlResponseError(message, `Server not found: ${serverName}`)
           } else if (config.type !== 'sse' && config.type !== 'http') {
@@ -3453,12 +3458,10 @@ function runHeadlessStreaming(
         } else if (message.request.subtype === 'mcp_clear_auth') {
           const { serverName } = message.request
           const currentAppState = getAppState()
-          const config =
-            getMcpConfigByName(serverName) ??
-            mcpClients.find(c => c.name === serverName)?.config ??
-            currentAppState.mcp.clients.find(c => c.name === serverName)
-              ?.config ??
-            null
+          const config = findControlMcpConfig(serverName, [
+            mcpClients,
+            currentAppState.mcp.clients,
+          ])
           if (!config) {
             sendControlResponseError(message, `Server not found: ${serverName}`)
           } else if (config.type !== 'sse' && config.type !== 'http') {

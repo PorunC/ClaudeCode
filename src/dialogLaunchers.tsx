@@ -17,6 +17,7 @@ import { publishInteractiveRemoteControlSystemInit } from './bootstrap/remoteCon
 import { handleInteractiveRemoteControlPermissionMode } from './bootstrap/remoteControlPermissionMode.js';
 import { handleInteractiveRemoteControlModel } from './bootstrap/remoteControlModel.js';
 import { handleInteractiveRemoteControlThinking } from './bootstrap/remoteControlThinking.js';
+import { handleInteractiveRemoteControlStateChange } from './bootstrap/remoteControlStateChange.js';
 import type { AssistantSession } from './assistant/sessionDiscovery.js';
 import type { StatsStore } from './context/stats.js';
 import type { Root } from './ink.js';
@@ -133,7 +134,7 @@ export async function launchResumeChooser(root: Root, appProps: {
   getFpsMetrics: () => FpsMetrics | undefined;
   stats: StatsStore;
   initialState: AppState;
-}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage' | 'publishRemoteControlSystemInit' | 'handleRemoteControlPermissionMode' | 'handleRemoteControlModel' | 'handleRemoteControlThinking'>): Promise<void> {
+}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage' | 'publishRemoteControlSystemInit' | 'handleRemoteControlPermissionMode' | 'handleRemoteControlModel' | 'handleRemoteControlThinking' | 'handleRemoteControlStateChange'>): Promise<void> {
   const [worktreePaths, {
     ResumeConversation
   }, {
@@ -151,7 +152,7 @@ export async function launchResumeChooser(root: Root, appProps: {
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
           <KeybindingSetup>
-            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} publishRemoteControlSystemInit={publishInteractiveRemoteControlSystemInit} handleRemoteControlPermissionMode={handleInteractiveRemoteControlPermissionMode} handleRemoteControlModel={handleInteractiveRemoteControlModel} handleRemoteControlThinking={handleInteractiveRemoteControlThinking} />
+            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} publishRemoteControlSystemInit={publishInteractiveRemoteControlSystemInit} handleRemoteControlPermissionMode={handleInteractiveRemoteControlPermissionMode} handleRemoteControlModel={handleInteractiveRemoteControlModel} handleRemoteControlThinking={handleInteractiveRemoteControlThinking} handleRemoteControlStateChange={handleInteractiveRemoteControlStateChange} />
           </KeybindingSetup>
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>

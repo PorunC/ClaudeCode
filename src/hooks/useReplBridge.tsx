@@ -2,7 +2,7 @@ import { feature } from 'bun:bundle';
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { BridgePermissionCallbacks } from '../bridge/bridgePermissionCallbacks.js';
 import { buildBridgeConnectUrl } from '../bridge/bridgeStatusUtil.js';
-import type { BridgeState, ReplBridgeHandle } from '../bridge/replBridge.js';
+import type { ReplBridgeHandle } from '../bridge/replBridge.js';
 import { setReplBridgeHandle } from '../bridge/replBridgeHandle.js';
 import type { Command } from '../commands.js';
 import { getRemoteSessionUrl } from '../constants/product.js';
@@ -24,7 +24,7 @@ import type { RemoteControlSystemInitAgent, RemoteControlSystemInitPublisher } f
 import type { RemoteControlPermissionModeHandler } from '../application/bridge/handleRemoteControlPermissionMode.js';
 import type { InteractiveRemoteControlModelHandler as RemoteControlModelHandler } from '../application/model/setControlModel.js';
 import type { InteractiveRemoteControlThinkingHandler as RemoteControlThinkingHandler } from '../application/thinking/setMaxThinkingTokens.js';
-import { projectRemoteControlState } from '../domain/session/remoteControlState.js';
+import type { RemoteControlStateChangeHandler } from '../application/bridge/handleRemoteControlStateChange.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -57,7 +57,8 @@ export type InteractiveRemoteControlSystemInitPublisher = RemoteControlSystemIni
 export type InteractiveRemoteControlPermissionModeHandler = RemoteControlPermissionModeHandler<PermissionMode, AppState>;
 export type InteractiveRemoteControlModelHandler = RemoteControlModelHandler<AppState>;
 export type InteractiveRemoteControlThinkingHandler = RemoteControlThinkingHandler<AppState>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler, handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler): {
+export type InteractiveRemoteControlStateChangeHandler = RemoteControlStateChangeHandler<AppState, ReplBridgeHandle>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler, handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler, handleRemoteControlStateChange: InteractiveRemoteControlStateChangeHandler): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -194,99 +195,6 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 perpetual = isAssistantMode();
               }
 
-              // State change callback — maps bridge lifecycle events to AppState.
-              function handleStateChange(state: BridgeState, detail_0?: string): void {
-                if (cancelled) return;
-                if (outboundOnly) {
-                  logForDebugging(`[bridge:repl] Mirror state=${state}${detail_0 ? ` detail=${detail_0}` : ''}`);
-                  // Sync replBridgeConnected so the forwarding effect starts/stops
-                  // writing as the transport comes up or dies.
-                  if (state === 'failed') {
-                    setAppState(prev_3 => projectRemoteControlState(prev_3, {
-                      mode: 'outbound-only',
-                      lifecycle: 'failed'
-                    }));
-                  } else if (state === 'ready' || state === 'connected') {
-                    setAppState(prev_4 => projectRemoteControlState(prev_4, {
-                      mode: 'outbound-only',
-                      lifecycle: state
-                    }));
-                  }
-                  return;
-                }
-                const handle = handleRef.current;
-                switch (state) {
-                  case 'ready':
-                    setAppState(prev_9 => {
-                      const connectUrl = handle && handle.environmentId !== '' ? buildBridgeConnectUrl(handle.environmentId, handle.sessionIngressUrl) : prev_9.replBridgeConnectUrl;
-                      const sessionUrl = handle ? getRemoteSessionUrl(handle.bridgeSessionId, handle.sessionIngressUrl) : prev_9.replBridgeSessionUrl;
-                      const envId = handle?.environmentId;
-                      const sessionId = handle?.bridgeSessionId;
-                      return projectRemoteControlState(prev_9, {
-                        mode: 'interactive',
-                        lifecycle: 'ready',
-                        connection: {
-                          connectUrl,
-                          sessionUrl,
-                          environmentId: envId,
-                          sessionId
-                        }
-                      });
-                    });
-                    break;
-                  case 'connected':
-                    {
-                      setAppState(prev_8 => projectRemoteControlState(prev_8, {
-                        mode: 'interactive',
-                        lifecycle: 'connected'
-                      }));
-                      publishRemoteControlSystemInit({
-                        isCancelled: () => cancelled,
-                        readSnapshot() {
-                          const state_0 = store.getState();
-                          return {
-                            model: mainLoopModelRef.current,
-                            permissionMode: state_0.toolPermissionContext.mode,
-                            commands: commandsRef.current,
-                            agents: state_0.agentDefinitions.activeAgents,
-                            fastMode: state_0.fastMode
-                          };
-                        },
-                        getTarget: () => handleRef.current
-                      });
-                      break;
-                    }
-                  case 'reconnecting':
-                    setAppState(prev_7 => projectRemoteControlState(prev_7, {
-                      mode: 'interactive',
-                      lifecycle: 'reconnecting'
-                    }));
-                    break;
-                  case 'failed':
-                    // Clear any previous failure dismiss timer
-                    failureSupervisor?.clearDismiss();
-                    notifyBridgeFailed(detail_0);
-                    setAppState(prev_5 => projectRemoteControlState(prev_5, {
-                      mode: 'interactive',
-                      lifecycle: 'failed',
-                      error: detail_0
-                    }));
-                    // Auto-disable after timeout so the hook stops retrying.
-                    failureSupervisor?.scheduleDismiss(() => {
-                      if (cancelled) return;
-                      setAppState(prev_6 => {
-                        if (!prev_6.replBridgeError) return prev_6;
-                        return {
-                          ...prev_6,
-                          replBridgeEnabled: false,
-                          replBridgeError: undefined
-                        };
-                      });
-                    });
-                    break;
-                }
-              }
-
               permissionRuntime = createRemoteControlPermissionRuntime();
               return initReplBridge({
                 outboundOnly,
@@ -315,7 +223,50 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                     updateState: setAppState
                   });
                 },
-                onStateChange: handleStateChange,
+                onStateChange(state, detail_0) {
+                  handleRemoteControlStateChange({
+                    mode: outboundOnly ? 'outbound-only' : 'interactive',
+                    lifecycle: state,
+                    detail: detail_0,
+                    isCancelled: () => cancelled,
+                    getTarget: () => handleRef.current,
+                    updateState: setAppState,
+                    onOutboundState(lifecycle, detail) {
+                      logForDebugging(`[bridge:repl] Mirror state=${lifecycle}${detail ? ` detail=${detail}` : ''}`);
+                    },
+                    publishConnected() {
+                      publishRemoteControlSystemInit({
+                        isCancelled: () => cancelled,
+                        readSnapshot() {
+                          const state_0 = store.getState();
+                          return {
+                            model: mainLoopModelRef.current,
+                            permissionMode: state_0.toolPermissionContext.mode,
+                            commands: commandsRef.current,
+                            agents: state_0.agentDefinitions.activeAgents,
+                            fastMode: state_0.fastMode
+                          };
+                        },
+                        getTarget: () => handleRef.current
+                      });
+                    },
+                    clearFailureDismiss: () => failureSupervisor?.clearDismiss(),
+                    notifyFailure: notifyBridgeFailed,
+                    scheduleFailureDismiss() {
+                      failureSupervisor?.scheduleDismiss(() => {
+                        if (cancelled) return;
+                        setAppState(prev_6 => {
+                          if (!prev_6.replBridgeError) return prev_6;
+                          return {
+                            ...prev_6,
+                            replBridgeEnabled: false,
+                            replBridgeError: undefined
+                          };
+                        });
+                      });
+                    }
+                  });
+                },
                 initialMessages: messages.length > 0 ? messages : undefined,
                 getMessages: () => messagesRef.current,
                 previouslyFlushedUUIDs: flushedUUIDsRef.current,

@@ -222,23 +222,20 @@ describe('remote control Domain state projection', () => {
     expect(source).not.toContain('setAppState')
   })
 
-  test('removes inline lifecycle state mutation rules from the Hook handler', async () => {
-    const hookSource = (
-      await Bun.file(
+  test('keeps lifecycle projection in Application instead of the Hook', async () => {
+    const [applicationSource, hookSource] = await Promise.all([
+      Bun.file(
+        new URL(
+          '../../application/bridge/handleRemoteControlStateChange.ts',
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(
         new URL('../../hooks/useReplBridge.tsx', import.meta.url),
-      ).text()
-    ).split('//# sourceMappingURL=')[0]!
-    const handler = hookSource.slice(
-      hookSource.indexOf('function handleStateChange('),
-      hookSource.indexOf(
-        'permissionRuntime = createRemoteControlPermissionRuntime()',
-      ),
-    )
+      ).text(),
+    ])
 
-    expect(handler).toContain('projectRemoteControlState(')
-    expect(handler).not.toContain('replBridgeConnected:')
-    expect(handler).not.toContain('replBridgeSessionActive:')
-    expect(handler).not.toContain('replBridgeReconnecting:')
-    expect(handler).not.toContain('replBridgeError: detail_0')
+    expect(applicationSource).toContain('projectRemoteControlState(')
+    expect(hookSource).not.toContain('projectRemoteControlState')
   })
 })

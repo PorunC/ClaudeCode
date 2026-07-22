@@ -3,15 +3,19 @@ import { diffLines } from 'diff'
 import {
   mkdir,
   readdir,
-  readFile,
-  unlink,
   writeFile,
 } from 'fs/promises'
 import { extname, join } from 'path'
 import type { RemoteHostInfo } from '../application/insights/collectRemoteSessions.js'
+import { insightsCacheRuntime } from '../bootstrap/insightsCache.js'
 import { insightsRemoteSessionRuntime } from '../bootstrap/insightsRemoteSessions.js'
 import type { Command } from '../commands.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
+import {
+  isValidSessionFacets,
+  type SessionFacets,
+  type SessionMeta,
+} from '../domain/insights/sessionModels.js'
 import { getSessionIdFromLog } from '../domain/session/sessionLogIdentity.js'
 import { queryWithModel } from '../services/api/claude.js'
 import {
@@ -48,57 +52,14 @@ function getInsightsModel(): string {
 const getRunningRemoteHosts =
   insightsRemoteSessionRuntime.listRunningHosts
 const collectAllRemoteHostData = insightsRemoteSessionRuntime.collectAll
+const loadCachedFacets = insightsCacheRuntime.loadFacets
+const saveFacets = insightsCacheRuntime.saveFacets
+const loadCachedSessionMeta = insightsCacheRuntime.loadSessionMeta
+const saveSessionMeta = insightsCacheRuntime.saveSessionMeta
 
 // ============================================================================
 // Types
 // ============================================================================
-
-type SessionMeta = {
-  session_id: string
-  project_path: string
-  start_time: string
-  duration_minutes: number
-  user_message_count: number
-  assistant_message_count: number
-  tool_counts: Record<string, number>
-  languages: Record<string, number>
-  git_commits: number
-  git_pushes: number
-  input_tokens: number
-  output_tokens: number
-  first_prompt: string
-  summary?: string
-  // New stats
-  user_interruptions: number
-  user_response_times: number[]
-  tool_errors: number
-  tool_error_categories: Record<string, number>
-  uses_task_agent: boolean
-  uses_mcp: boolean
-  uses_web_search: boolean
-  uses_web_fetch: boolean
-  // Additional stats
-  lines_added: number
-  lines_removed: number
-  files_modified: number
-  message_hours: number[]
-  user_message_timestamps: string[] // ISO timestamps for multi-clauding detection
-}
-
-type SessionFacets = {
-  session_id: string
-  underlying_goal: string
-  goal_categories: Record<string, number>
-  outcome: string
-  user_satisfaction_counts: Record<string, number>
-  claude_helpfulness: string
-  session_type: string
-  friction_counts: Record<string, number>
-  friction_detail: string
-  primary_success: string
-  brief_summary: string
-  user_instructions_to_claude?: string[]
-}
 
 type AggregatedData = {
   total_sessions: number
@@ -247,12 +208,6 @@ const LABEL_MAP: Record<string, string> = {
 // entrypoints can set CLAUDE_CONFIG_DIR, breaking all 150+ other callers.
 function getDataDir(): string {
   return join(getClaudeConfigHomeDir(), 'usage-data')
-}
-function getFacetsDir(): string {
-  return join(getDataDir(), 'facets')
-}
-function getSessionMetaDir(): string {
-  return join(getDataDir(), 'session-meta')
 }
 
 const FACET_EXTRACTION_PROMPT = `Analyze this Claude Code session and extract structured facets.
@@ -764,66 +719,6 @@ async function formatTranscriptWithSummarization(
   ].join('\n')
 
   return header + summaries.join('\n\n---\n\n')
-}
-
-async function loadCachedFacets(
-  sessionId: string,
-): Promise<SessionFacets | null> {
-  const facetPath = join(getFacetsDir(), `${sessionId}.json`)
-  try {
-    const content = await readFile(facetPath, { encoding: 'utf-8' })
-    const parsed: unknown = jsonParse(content)
-    if (!isValidSessionFacets(parsed)) {
-      // Delete corrupted cache file so it gets re-extracted next run
-      try {
-        await unlink(facetPath)
-      } catch {
-        // Ignore deletion errors
-      }
-      return null
-    }
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-async function saveFacets(facets: SessionFacets): Promise<void> {
-  try {
-    await mkdir(getFacetsDir(), { recursive: true })
-  } catch {
-    // Directory may already exist
-  }
-  const facetPath = join(getFacetsDir(), `${facets.session_id}.json`)
-  await writeFile(facetPath, jsonStringify(facets, null, 2), {
-    encoding: 'utf-8',
-    mode: 0o600,
-  })
-}
-
-async function loadCachedSessionMeta(
-  sessionId: string,
-): Promise<SessionMeta | null> {
-  const metaPath = join(getSessionMetaDir(), `${sessionId}.json`)
-  try {
-    const content = await readFile(metaPath, { encoding: 'utf-8' })
-    return jsonParse(content)
-  } catch {
-    return null
-  }
-}
-
-async function saveSessionMeta(meta: SessionMeta): Promise<void> {
-  try {
-    await mkdir(getSessionMetaDir(), { recursive: true })
-  } catch {
-    // Directory may already exist
-  }
-  const metaPath = join(getSessionMetaDir(), `${meta.session_id}.json`)
-  await writeFile(metaPath, jsonStringify(meta, null, 2), {
-    encoding: 'utf-8',
-    mode: 0o600,
-  })
 }
 
 async function extractFacetsFromAPI(
@@ -2994,7 +2889,7 @@ ${jsonStringify(insights, null, 2)}
 
 Report URL: ${reportUrl}
 HTML file: ${htmlPath}
-Facets directory: ${getFacetsDir()}
+Facets directory: ${insightsCacheRuntime.getFacetsDirectory()}
 
 Here is what the user sees:
 ${userSummary}
@@ -3010,22 +2905,6 @@ Want to dig into any section or try one of the suggestions?
       },
     ]
   },
-}
-
-function isValidSessionFacets(obj: unknown): obj is SessionFacets {
-  if (!obj || typeof obj !== 'object') return false
-  const o = obj as Record<string, unknown>
-  return (
-    typeof o.underlying_goal === 'string' &&
-    typeof o.outcome === 'string' &&
-    typeof o.brief_summary === 'string' &&
-    o.goal_categories !== null &&
-    typeof o.goal_categories === 'object' &&
-    o.user_satisfaction_counts !== null &&
-    typeof o.user_satisfaction_counts === 'object' &&
-    o.friction_counts !== null &&
-    typeof o.friction_counts === 'object'
-  )
 }
 
 export default usageReport

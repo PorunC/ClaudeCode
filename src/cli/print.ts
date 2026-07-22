@@ -32,6 +32,7 @@ import {
 } from 'src/domain/mcp/reconnectState.js'
 import { projectDisabledMcpServerState } from 'src/domain/mcp/serverDisableState.js'
 import { selectMcpRuntimeConfigByName } from 'src/domain/mcp/runtimeConfigLookup.js'
+import { projectMcpReconnectControlOutcome } from 'src/presentation/mcp/reconnectControlOutcome.js'
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
@@ -2671,6 +2672,20 @@ function runHeadlessStreaming(
     })
   }
 
+  const sendMcpReconnectControlOutcome = (
+    message: SDKControlRequest,
+    client: MCPServerConnection,
+  ): void => {
+    const outcome = projectMcpReconnectControlOutcome(client)
+    if (outcome.type === 'success') {
+      registerElicitationHandlers([client])
+      reregisterChannelHandlerAfterReconnect(client)
+      sendControlResponseSuccess(message)
+      return
+    }
+    sendControlResponseError(message, outcome.message)
+  }
+
   // Handle unexpected permission responses by looking up the unresolved tool
   // call in the transcript and executing it
   const handledOrphanedToolUseIds = new Set<string>()
@@ -3062,17 +3077,7 @@ function runHeadlessStreaming(
               serverName,
               result,
             )
-            if (result.client.type === 'connected') {
-              registerElicitationHandlers([result.client])
-              reregisterChannelHandlerAfterReconnect(result.client)
-              sendControlResponseSuccess(message)
-            } else {
-              const errorMessage =
-                result.client.type === 'failed'
-                  ? (result.client.error ?? 'Connection failed')
-                  : `Server status: ${result.client.type}`
-              sendControlResponseError(message, errorMessage)
-            }
+            sendMcpReconnectControlOutcome(message, result.client)
           }
         } else if (message.request.subtype === 'mcp_toggle') {
           const currentAppState = getAppState()
@@ -3122,17 +3127,7 @@ function runHeadlessStreaming(
               ...prev,
               mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
             }))
-            if (result.client.type === 'connected') {
-              registerElicitationHandlers([result.client])
-              reregisterChannelHandlerAfterReconnect(result.client)
-              sendControlResponseSuccess(message)
-            } else {
-              const errorMessage =
-                result.client.type === 'failed'
-                  ? (result.client.error ?? 'Connection failed')
-                  : `Server status: ${result.client.type}`
-              sendControlResponseError(message, errorMessage)
-            }
+            sendMcpReconnectControlOutcome(message, result.client)
           }
         } else if (message.request.subtype === 'channel_enable') {
           const currentAppState = getAppState()

@@ -30,6 +30,7 @@ import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
 } from 'src/domain/mcp/reconnectState.js'
+import { projectDisabledMcpServerState } from 'src/domain/mcp/serverDisableState.js'
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
@@ -142,8 +143,6 @@ import type { PermissionMode } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionMode as InternalPermissionMode } from 'src/types/permissions.js'
 import { cwd } from 'process'
 import { getCwd } from 'src/utils/cwd.js'
-import omit from 'lodash-es/omit.js'
-import reject from 'lodash-es/reject.js'
 import { isPolicyAllowed } from 'src/services/policyLimits/index.js'
 import type { ReplBridgeHandle } from 'src/bridge/replBridge.js'
 import { getRemoteSessionUrl } from 'src/constants/product.js'
@@ -255,7 +254,6 @@ import {
   ElicitationCompleteNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { getMcpPrefix } from 'src/services/mcp/mcpStringUtils.js'
-import { commandBelongsToServer } from 'src/services/mcp/utils.js'
 import { setupVscodeSdkMcp } from 'src/services/mcp/vscodeSdkMcp.js'
 import { getAllMcpConfigs } from 'src/bootstrap/claudeCodeMcpConfigs.js'
 import {
@@ -3098,22 +3096,13 @@ function runHeadlessStreaming(
               await clearServerCache(serverName, config)
             }
             // Update appState.mcp to reflect disabled status and remove tools/commands/resources
-            const prefix = getMcpPrefix(serverName)
             setAppState(prev => ({
               ...prev,
-              mcp: {
-                ...prev.mcp,
-                clients: prev.mcp.clients.map(c =>
-                  c.name === serverName
-                    ? { name: serverName, type: 'disabled' as const, config }
-                    : c,
-                ),
-                tools: reject(prev.mcp.tools, t => t.name?.startsWith(prefix)),
-                commands: reject(prev.mcp.commands, c =>
-                  commandBelongsToServer(c, serverName),
-                ),
-                resources: omit(prev.mcp.resources, serverName),
-              },
+              mcp: projectDisabledMcpServerState(
+                prev.mcp,
+                serverName,
+                config,
+              ),
             }))
             sendControlResponseSuccess(message)
           } else {

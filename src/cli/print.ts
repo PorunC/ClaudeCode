@@ -29,6 +29,7 @@ import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/applicati
 import { runMcpReconnectControlFlow } from 'src/application/mcp/runReconnectControlFlow.js'
 import { clearMcpServerAuth } from 'src/application/mcp/clearServerAuth.js'
 import { runMcpAuthenticateControlFlow } from 'src/application/mcp/runAuthenticateControlFlow.js'
+import { submitMcpOAuthCallback } from 'src/application/mcp/submitOAuthCallback.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -37,6 +38,7 @@ import { projectDisabledMcpServerState } from 'src/domain/mcp/serverDisableState
 import { selectMcpRuntimeConfigByName } from 'src/domain/mcp/runtimeConfigLookup.js'
 import { projectMcpReconnectControlOutcome } from 'src/presentation/mcp/reconnectControlOutcome.js'
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
+import { formatMcpOAuthCallbackError } from 'src/presentation/mcp/oauthCallbackOutcome.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -2772,6 +2774,12 @@ function runHeadlessStreaming(
 
   const mcpOAuthControlSession = {
     getActiveFlow: (serverName: string) => activeOAuthFlows.get(serverName),
+    getCallbackSubmitter: (serverName: string) =>
+      oauthCallbackSubmitters.get(serverName),
+    markManualCallbackUsed: (serverName: string) => {
+      oauthManualCallbackUsed.add(serverName)
+    },
+    getAuthPromise: (serverName: string) => oauthAuthPromises.get(serverName),
     setActiveFlow: (serverName: string, controller: AbortController) => {
       activeOAuthFlows.set(serverName, controller)
     },
@@ -3266,53 +3274,18 @@ function runHeadlessStreaming(
           }
         } else if (message.request.subtype === 'mcp_oauth_callback_url') {
           const { serverName, callbackUrl } = message.request
-          const submit = oauthCallbackSubmitters.get(serverName)
-          if (submit) {
-            // Validate the callback URL before submitting. The submit
-            // callback in auth.ts silently ignores URLs missing a code
-            // param, which would leave the auth promise unresolved and
-            // block the control message loop until timeout.
-            let hasCodeOrError = false
-            try {
-              const parsed = new URL(callbackUrl)
-              hasCodeOrError =
-                parsed.searchParams.has('code') ||
-                parsed.searchParams.has('error')
-            } catch {
-              // Invalid URL
-            }
-            if (!hasCodeOrError) {
-              sendControlResponseError(
-                message,
-                'Invalid callback URL: missing authorization code. Please paste the full redirect URL including the code parameter.',
-              )
-            } else {
-              oauthManualCallbackUsed.add(serverName)
-              submit(callbackUrl)
-              // Wait for auth (token exchange) to complete before responding.
-              // Reconnect is handled by the extension via handleAuthDone →
-              // mcp_reconnect (which updates dynamicMcpState for tools).
-              const authPromise = oauthAuthPromises.get(serverName)
-              if (authPromise) {
-                try {
-                  await authPromise
-                  sendControlResponseSuccess(message)
-                } catch (error) {
-                  sendControlResponseError(
-                    message,
-                    error instanceof Error
-                      ? error.message
-                      : 'OAuth authentication failed',
-                  )
-                }
-              } else {
-                sendControlResponseSuccess(message)
-              }
-            }
+          const outcome = await submitMcpOAuthCallback({
+            serverName,
+            callbackUrl,
+            session: mcpOAuthControlSession,
+          })
+
+          if (outcome.type === 'success') {
+            sendControlResponseSuccess(message)
           } else {
             sendControlResponseError(
               message,
-              `No active OAuth flow for server: ${serverName}`,
+              formatMcpOAuthCallbackError(outcome),
             )
           }
         } else if (message.request.subtype === 'claude_authenticate') {

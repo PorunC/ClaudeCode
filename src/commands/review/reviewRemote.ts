@@ -10,6 +10,7 @@
  */
 
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.js'
+import { bughunterEnvironment } from '../../bootstrap/bughunterEnvironment.js'
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../../services/analytics/growthbook.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -187,6 +188,7 @@ export async function launchRemoteReview(
   // Upper bounds: 27min on wallclock leaves ~3min for finalization under
   // RemoteAgentTask's 30min poll timeout. If GB is set above that, the
   // hang we're fixing comes back — fall to the safe default instead.
+  const devBundleB64 = bughunterEnvironment.getDevBundleB64()
   const commonEnvVars = {
     BUGHUNTER_DRY_RUN: '1',
     BUGHUNTER_FLEET_SIZE: String(posInt(raw?.fleet_size, 5, 20)),
@@ -197,8 +199,8 @@ export async function launchRemoteReview(
     BUGHUNTER_TOTAL_WALLCLOCK: String(
       posInt(raw?.total_wallclock_minutes, 22, 27),
     ),
-    ...(process.env.BUGHUNTER_DEV_BUNDLE_B64 && {
-      BUGHUNTER_DEV_BUNDLE_B64: process.env.BUGHUNTER_DEV_BUNDLE_B64,
+    ...(devBundleB64 && {
+      BUGHUNTER_DEV_BUNDLE_B64: devBundleB64,
     }),
   }
 

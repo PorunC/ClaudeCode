@@ -1,7 +1,6 @@
 import { getIsNonInteractiveSession } from '../../bootstrap/state.js'
+import { commandAvailability } from '../../bootstrap/commandAvailability.js'
 import type { Command, LocalJSXCommandModule } from '../../types/command.js'
-import { isOverageProvisioningAllowed } from '../../utils/auth.js'
-import { isEnvTruthy } from '../../utils/envUtils.js'
 
 export type ExtraUsageCommandLoader = () => Promise<LocalJSXCommandModule>
 
@@ -23,18 +22,12 @@ async function loadConfiguredExtraUsageCommand(): Promise<
   return loadExtraUsageCommand()
 }
 
-function isExtraUsageAllowed(): boolean {
-  if (isEnvTruthy(process.env.DISABLE_EXTRA_USAGE_COMMAND)) {
-    return false
-  }
-  return isOverageProvisioningAllowed()
-}
-
 export const extraUsage = {
   type: 'local-jsx',
   name: 'extra-usage',
   description: 'Configure extra usage to keep working when limits are hit',
-  isEnabled: () => isExtraUsageAllowed() && !getIsNonInteractiveSession(),
+  isEnabled: () =>
+    commandAvailability.isExtraUsageAllowed() && !getIsNonInteractiveSession(),
   load: loadConfiguredExtraUsageCommand,
 } satisfies Command
 
@@ -43,7 +36,8 @@ export const extraUsageNonInteractive = {
   name: 'extra-usage',
   supportsNonInteractive: true,
   description: 'Configure extra usage to keep working when limits are hit',
-  isEnabled: () => isExtraUsageAllowed() && getIsNonInteractiveSession(),
+  isEnabled: () =>
+    commandAvailability.isExtraUsageAllowed() && getIsNonInteractiveSession(),
   get isHidden() {
     return !getIsNonInteractiveSession()
   },

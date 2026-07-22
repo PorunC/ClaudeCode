@@ -1,4 +1,5 @@
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.js'
+import { commandAvailability } from '../bootstrap/commandAvailability.js'
 import type { Command } from '../commands.js'
 import type { ToolUseContext } from '../Tool.js'
 
@@ -41,7 +42,7 @@ export function createMovedToPluginCommand({
       args: string,
       context: ToolUseContext,
     ): Promise<ContentBlockParam[]> {
-      if (process.env.USER_TYPE === 'ant') {
+      if (commandAvailability.isInternalUser()) {
         return [
           {
             type: 'text',

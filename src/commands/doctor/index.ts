@@ -1,5 +1,5 @@
 import type { Command, LocalJSXCommandModule } from '../../types/command.js'
-import { isEnvTruthy } from '../../utils/envUtils.js'
+import { commandAvailability } from '../../bootstrap/commandAvailability.js'
 
 export type DoctorCommandLoader = () => Promise<LocalJSXCommandModule>
 
@@ -22,7 +22,7 @@ async function loadConfiguredDoctorCommand(): Promise<LocalJSXCommandModule> {
 const doctor: Command = {
   name: 'doctor',
   description: 'Diagnose and verify your Claude Code installation and settings',
-  isEnabled: () => !isEnvTruthy(process.env.DISABLE_DOCTOR_COMMAND),
+  isEnabled: commandAvailability.isDoctorEnabled,
   type: 'local-jsx',
   load: loadConfiguredDoctorCommand,
 }

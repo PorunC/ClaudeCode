@@ -1,4 +1,5 @@
 import { getBridgeDebugHandle } from '../bridge/bridgeDebug.js'
+import { commandAvailability } from '../bootstrap/commandAvailability.js'
 import type { Command } from '../commands.js'
 import type { LocalCommandCall } from '../types/command.js'
 
@@ -192,7 +193,7 @@ const bridgeKick = {
   type: 'local',
   name: 'bridge-kick',
   description: 'Inject bridge failure states for manual recovery testing',
-  isEnabled: () => process.env.USER_TYPE === 'ant',
+  isEnabled: commandAvailability.isInternalUser,
   supportsNonInteractive: false,
   load: () => Promise.resolve({ call }),
 } satisfies Command

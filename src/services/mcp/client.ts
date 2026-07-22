@@ -82,6 +82,13 @@ import {
   normalizeMcpToolSearchHint,
 } from '../../domain/mcp/toolProjection.js'
 export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
+import {
+  formatMcpToolCallDuration,
+  isMcpHttpConnectionClosedError,
+  isMcpToolAbortError,
+  isMcpToolAuthenticationFailure,
+  projectMcpToolCallFailure,
+} from '../../domain/mcp/toolCallOutcome.js'
 import { processMCPResult } from '../../infrastructure/mcp/resultProcessing.js'
 import {
   createClaudeAiProxyFetch,
@@ -1650,39 +1657,17 @@ async function callMCPTool({
         ),
     })
 
-    if ('isError' in result && result.isError) {
-      let errorDetails = 'Unknown error'
-      if (
-        'content' in result &&
-        Array.isArray(result.content) &&
-        result.content.length > 0
-      ) {
-        const firstContent = result.content[0]
-        if (
-          firstContent &&
-          typeof firstContent === 'object' &&
-          'text' in firstContent
-        ) {
-          errorDetails = firstContent.text
-        }
-      } else if ('error' in result) {
-        // Fallback for legacy error format
-        errorDetails = String(result.error)
-      }
-      logMCPError(name, errorDetails)
+    const toolFailure = projectMcpToolCallFailure(result)
+    if (toolFailure) {
+      logMCPError(name, toolFailure.message)
       throw new McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-        errorDetails,
+        toolFailure.message,
         'MCP tool returned error',
-        '_meta' in result && result._meta ? { _meta: result._meta } : undefined,
+        toolFailure.mcpMeta,
       )
     }
     const elapsed = Date.now() - toolStartTime
-    const duration =
-      elapsed < 1000
-        ? `${elapsed}ms`
-        : elapsed < 60000
-          ? `${Math.floor(elapsed / 1000)}s`
-          : `${Math.floor(elapsed / 60000)}m ${Math.floor((elapsed % 60000) / 1000)}s`
+    const duration = formatMcpToolCallDuration(elapsed)
 
     logMCPDebug(name, `Tool '${tool}' completed successfully in ${duration}`)
 
@@ -1713,7 +1698,7 @@ async function callMCPTool({
 
     const elapsed = Date.now() - toolStartTime
 
-    if (e instanceof Error && e.name !== 'AbortError') {
+    if (e instanceof Error && !isMcpToolAbortError(e)) {
       logMCPDebug(
         name,
         `Tool '${tool}' failed after ${Math.floor(elapsed / 1000)}s: ${e.message}`,
@@ -1723,8 +1708,12 @@ async function callMCPTool({
     // Check for 401 errors indicating expired/invalid OAuth tokens
     // The MCP SDK's StreamableHTTPError has a `code` property with the HTTP status
     if (e instanceof Error) {
-      const errorCode = 'code' in e ? (e.code as number | undefined) : undefined
-      if (errorCode === 401 || e instanceof UnauthorizedError) {
+      if (
+        isMcpToolAuthenticationFailure(
+          e,
+          error => error instanceof UnauthorizedError,
+        )
+      ) {
         logMCPDebug(
           name,
           `Tool call returned 401 Unauthorized - token may have expired`,
@@ -1744,11 +1733,10 @@ async function callMCPTool({
       // In both cases, clear the connection cache so the next tool call
       // creates a fresh session.
       const isSessionExpired = isMcpSessionExpiredError(e)
-      const isConnectionClosedOnHttp =
-        'code' in e &&
-        (e as Error & { code?: number }).code === -32000 &&
-        e.message.includes('Connection closed') &&
-        (config.type === 'http' || config.type === 'claudeai-proxy')
+      const isConnectionClosedOnHttp = isMcpHttpConnectionClosedError(
+        e,
+        config.type,
+      )
       if (isSessionExpired || isConnectionClosedOnHttp) {
         logMCPDebug(
           name,
@@ -1761,7 +1749,7 @@ async function callMCPTool({
     }
 
     // When the users hits esc, avoid logspew
-    if (!(e instanceof Error) || e.name !== 'AbortError') {
+    if (!isMcpToolAbortError(e)) {
       throw e
     }
     return { content: undefined }

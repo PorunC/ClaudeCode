@@ -410,7 +410,7 @@ export type GlobalConfig = {
   // `expiresAt` is the dedup key — content-addressed, self-clears when /login
   // replaces the token. `failCount` caps false positives: transient refresh
   // failures (auth server 5xx, lock errors) get 3 retries before backoff kicks
-  // in, mirroring useReplBridge's MAX_CONSECUTIVE_INIT_FAILURES. Dead-token
+  // in, mirroring the interactive remote-control retry fuse. Dead-token
   // accounts cap at 3 config writes; healthy+transient-blip self-heals in ~210s.
   bridgeOauthDeadExpiresAt?: number
   bridgeOauthDeadFailCount?: number

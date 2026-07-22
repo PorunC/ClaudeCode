@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  projectRemoteControlFailureState,
   projectRemoteControlState,
   type RemoteControlConnectionState,
 } from './remoteControlState.js'
@@ -237,5 +238,79 @@ describe('remote control Domain state projection', () => {
 
     expect(applicationSource).toContain('projectRemoteControlState(')
     expect(hookSource).not.toContain('projectRemoteControlState')
+  })
+})
+
+describe('remote control Domain failure projection', () => {
+  test('disables a fused session and preserves a matching reference', () => {
+    const initial = state({
+      replBridgeConnected: true,
+      replBridgeError: 'old error',
+    })
+    const fused = projectRemoteControlFailureState(
+      { ...initial, replBridgeEnabled: true },
+      { type: 'fused', error: 'restart to retry' },
+    )
+
+    expect(fused.replBridgeEnabled).toBeFalse()
+    expect(fused.replBridgeError).toBe('restart to retry')
+    expect(
+      projectRemoteControlFailureState(fused, {
+        type: 'fused',
+        error: 'restart to retry',
+      }),
+    ).toBe(fused)
+  })
+
+  test('uses an unavailable fallback without replacing an existing error', () => {
+    const initial = { ...state(), replBridgeEnabled: true }
+    const fallback = projectRemoteControlFailureState(initial, {
+      type: 'unavailable',
+      fallbackError: 'fallback',
+    })
+    const retained = projectRemoteControlFailureState(
+      { ...initial, replBridgeError: 'specific' },
+      { type: 'unavailable', fallbackError: 'fallback' },
+    )
+
+    expect(fallback).not.toBe(initial)
+    expect(fallback.replBridgeError).toBe('fallback')
+    expect(retained.replBridgeError).toBe('specific')
+  })
+
+  test('replaces the current initialization error', () => {
+    const initial = {
+      ...state({ replBridgeError: 'old error' }),
+      replBridgeEnabled: true,
+    }
+    const projected = projectRemoteControlFailureState(initial, {
+      type: 'error',
+      error: 'latest error',
+    })
+
+    expect(projected).toEqual({
+      ...initial,
+      replBridgeError: 'latest error',
+    })
+  })
+
+  test('dismisses only truthy errors with the historical state update', () => {
+    const enabled = { ...state(), replBridgeEnabled: true }
+    const empty = { ...enabled, replBridgeError: '' }
+    const failed = { ...enabled, replBridgeError: 'failed' }
+
+    expect(
+      projectRemoteControlFailureState(enabled, { type: 'dismiss' }),
+    ).toBe(enabled)
+    expect(
+      projectRemoteControlFailureState(empty, { type: 'dismiss' }),
+    ).toBe(empty)
+    expect(
+      projectRemoteControlFailureState(failed, { type: 'dismiss' }),
+    ).toEqual({
+      ...failed,
+      replBridgeEnabled: false,
+      replBridgeError: undefined,
+    })
   })
 })

@@ -36,6 +36,17 @@ export type RemoteControlStateTransition =
       error: string | undefined
     }>
 
+export type RemoteControlFailureState = Readonly<{
+  replBridgeEnabled: boolean
+  replBridgeError: string | undefined
+}>
+
+export type RemoteControlFailureTransition =
+  | Readonly<{ type: 'fused'; error: string }>
+  | Readonly<{ type: 'unavailable'; fallbackError: string }>
+  | Readonly<{ type: 'error'; error: string }>
+  | Readonly<{ type: 'dismiss' }>
+
 /** Project bridge lifecycle events without owning transport or UI effects. */
 export function projectRemoteControlState<
   State extends RemoteControlConnectionState,
@@ -106,6 +117,44 @@ export function projectRemoteControlState<
         replBridgeReconnecting: false,
         replBridgeSessionActive: false,
         replBridgeConnected: false,
+      }
+  }
+}
+
+/** Project retry and dismiss outcomes without owning timers or UI effects. */
+export function projectRemoteControlFailureState<
+  State extends RemoteControlFailureState,
+>(state: State, transition: RemoteControlFailureTransition): State {
+  switch (transition.type) {
+    case 'fused':
+      if (
+        state.replBridgeError === transition.error &&
+        !state.replBridgeEnabled
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        replBridgeError: transition.error,
+        replBridgeEnabled: false,
+      }
+    case 'unavailable':
+      return {
+        ...state,
+        replBridgeError:
+          state.replBridgeError ?? transition.fallbackError,
+      }
+    case 'error':
+      return {
+        ...state,
+        replBridgeError: transition.error,
+      }
+    case 'dismiss':
+      if (!state.replBridgeError) return state
+      return {
+        ...state,
+        replBridgeEnabled: false,
+        replBridgeError: undefined,
       }
   }
 }

@@ -165,7 +165,7 @@ export async function initReplBridge(
     // attempt. The count threshold tolerates transient refresh failures (auth
     // server 5xx, lockfile errors per auth.ts:1437/1444/1485): each process
     // independently retries until 3 consecutive failures prove the token dead.
-    // Mirrors useReplBridge's MAX_CONSECUTIVE_INIT_FAILURES for in-process.
+    // Mirrors the interactive remote-control retry fuse for in-process use.
     // The expiresAt key is content-addressed: /login → new token → new expiresAt
     // → this stops matching without any explicit clear.
     const cfg = getGlobalConfig()

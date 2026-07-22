@@ -137,24 +137,38 @@ describe('remote control failure supervisor Application flow', () => {
     expect(source).not.toContain('process.')
   })
 
-  test('owns retry and dismiss state outside the interactive hook', async () => {
-    const hookSource = (
-      await Bun.file(
+  test('owns retry and dismiss state behind the injected runtime', async () => {
+    const [handlingSource, bootstrapSource, hookSource] = await Promise.all([
+      Bun.file(
+        new URL('./remoteControlFailureHandling.ts', import.meta.url),
+      ).text(),
+      Bun.file(
+        new URL('../../bootstrap/remoteControlFailures.ts', import.meta.url),
+      ).text(),
+      Bun.file(
         new URL('../../hooks/useReplBridge.tsx', import.meta.url),
-      ).text()
-    ).split('//# sourceMappingURL=')[0]!
+      ).text(),
+    ])
 
-    expect(hookSource).toContain('createRemoteControlFailureSupervisor({')
+    expect(bootstrapSource).toContain('createRemoteControlFailureSupervisor({')
+    expect(handlingSource).toContain('.getInitializationDecision()')
+    expect(handlingSource).toContain('.recordFailure()')
+    expect(handlingSource).toContain('.recordSuccess()')
+    expect(handlingSource).toContain('.scheduleDismiss(')
+    expect(handlingSource).toContain('.clearDismiss()')
     expect(hookSource).toContain(
       "if (feature('BRIDGE_MODE') && !failureSupervisorRef.current)",
     )
     expect(hookSource).toContain(
+      'remoteControlFailureRuntime.createSupervisor()',
+    )
+    expect(hookSource).not.toContain(
       'failureSupervisor?.getInitializationDecision()',
     )
-    expect(hookSource).toContain('failureSupervisor?.recordFailure()')
-    expect(hookSource).toContain('failureSupervisor?.recordSuccess()')
-    expect(hookSource).toContain('failureSupervisor?.scheduleDismiss(')
-    expect(hookSource).toContain('failureSupervisor?.clearDismiss()')
+    expect(hookSource).not.toContain('failureSupervisor?.recordFailure()')
+    expect(hookSource).not.toContain('failureSupervisor?.recordSuccess()')
+    expect(hookSource).not.toContain('failureSupervisor?.scheduleDismiss(')
+    expect(hookSource).not.toContain('failureSupervisor?.clearDismiss()')
     expect(hookSource).not.toContain('consecutiveFailuresRef')
     expect(hookSource).not.toContain('failureTimeoutRef')
   })

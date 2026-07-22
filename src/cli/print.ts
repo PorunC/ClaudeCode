@@ -27,6 +27,7 @@ import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerC
 import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/application/mcp/reconcileMcpServers.js'
 import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/application/mcp/handleMcpSetServers.js'
 import { runMcpReconnectControlFlow } from 'src/application/mcp/runReconnectControlFlow.js'
+import { clearMcpServerAuth } from 'src/application/mcp/clearServerAuth.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -1496,6 +1497,20 @@ function runHeadlessStreaming(
             )
           }
         : undefined,
+    })
+
+  const clearControlMcpAuth = (
+    serverName: string,
+    config: ScopedMcpServerConfig,
+  ) =>
+    clearMcpServerAuth({
+      serverName,
+      config,
+      revokeTokens: revokeServerTokens,
+      reconnect: (name, reconnectConfig) =>
+        reconnectControlMcpServer(name, reconnectConfig, {
+          syncDynamicState: false,
+        }),
     })
 
   // Shared tool assembly for ask() and the get_context_usage control request.
@@ -3468,10 +3483,7 @@ function runHeadlessStreaming(
               `Cannot clear auth for server type "${config.type}"`,
             )
           } else {
-            await revokeServerTokens(serverName, config)
-            await reconnectControlMcpServer(serverName, config, {
-              syncDynamicState: false,
-            })
+            await clearControlMcpAuth(serverName, config)
             sendControlResponseSuccess(message, {})
           }
         } else if (message.request.subtype === 'apply_flag_settings') {

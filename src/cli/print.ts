@@ -1,7 +1,6 @@
 // biome-ignore-all assist/source/organizeImports: ANT-ONLY import markers must not be reordered
 import { feature } from 'bun:bundle'
 import { reloadPluginsUseCase } from 'src/bootstrap/reloadPlugins.js'
-import { readFile, stat } from 'fs/promises'
 import { dirname } from 'path'
 import { downloadUserSettings } from 'src/services/settingsSync/index.js'
 import { waitForRemoteManagedSettingsToLoad } from 'src/services/remoteManagedSettings/index.js'
@@ -36,6 +35,11 @@ import {
   type ClaudeOAuthControlSession,
 } from 'src/application/auth/runClaudeAuthenticateControlFlow.js'
 import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaudeOAuthCompletion.js'
+import { seedReadState } from 'src/application/context/seedReadState.js'
+import {
+  readReadStateSeedContent,
+  readReadStateSeedMtime,
+} from 'src/infrastructure/filesystem/readStateSeedFile.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -3075,42 +3079,18 @@ function runHeadlessStreaming(
             cancelled: removed.length > 0,
           })
         } else if (message.request.subtype === 'seed_read_state') {
-          // Client observed a Read that was later removed from context (e.g.
-          // by snip), so transcript-based seeding missed it. Queued into
-          // pendingSeeds; applied at the next clone-replace boundary.
-          try {
-            // expandPath: all other readFileState writers normalize (~, relative,
-            // session cwd vs process cwd). FileEditTool looks up by expandPath'd
-            // key — a verbatim client path would miss.
-            const normalizedPath = expandPath(message.request.path)
-            // Check disk mtime before reading content. If the file changed
-            // since the client's observation, readFile would return C_current
-            // but we'd store it with the client's M_observed — getChangedFiles
-            // then sees disk > cache.timestamp, re-reads, diffs C_current vs
-            // C_current = empty, emits no attachment, and the model is never
-            // told about the C_observed → C_current change. Skipping the seed
-            // makes Edit fail "file not read yet" → forces a fresh Read.
-            // Math.floor matches FileReadTool and getFileModificationTime.
-            const diskMtime = Math.floor((await stat(normalizedPath)).mtimeMs)
-            if (diskMtime <= message.request.mtime) {
-              const raw = await readFile(normalizedPath, 'utf-8')
-              // Strip BOM + normalize CRLF→LF to match readFileInRange and
-              // readFileSyncWithMetadata. FileEditTool's content-compare
-              // fallback (for Windows mtime bumps without content change)
-              // compares against LF-normalized disk reads.
-              const content = (
-                raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
-              ).replaceAll('\r\n', '\n')
-              pendingSeeds.set(normalizedPath, {
-                content,
-                timestamp: diskMtime,
-                offset: undefined,
-                limit: undefined,
-              })
-            }
-          } catch {
-            // ENOENT etc — skip seeding but still succeed
-          }
+          await seedReadState(
+            {
+              path: message.request.path as string,
+              observedMtime: message.request.mtime as number,
+            },
+            {
+              normalizePath: expandPath,
+              readMtime: readReadStateSeedMtime,
+              readContent: readReadStateSeedContent,
+              storeSeed: (path, seed) => pendingSeeds.set(path, seed),
+            },
+          )
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'mcp_set_servers') {
           const { response, sdkServersChanged } = await applyMcpServerChanges(

@@ -188,6 +188,7 @@ import { createAbortController } from 'src/utils/abortController.js'
 import { createCombinedAbortSignal } from 'src/utils/combinedAbortSignal.js'
 import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/session/generateAndPersistSessionTitle.js'
 import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
+import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -1614,6 +1615,40 @@ function runHeadlessStreaming(
       createSignal: () => createAbortController().signal,
       generateSessionTitle: options.generateSessionTitle,
     })
+
+  const sideQuestionControl = createSideQuestionControlFlow({
+    getSavedCacheSafeParams: getLastCacheSafeParams,
+    refreshSavedCacheSafeParams: saved => ({
+      ...saved,
+      // Interrupted snapshots hold an aborted controller; it is not part
+      // of the cache key, so replace it before creating the child context.
+      toolUseContext: {
+        ...saved.toolUseContext,
+        abortController: createAbortController(),
+      },
+    }),
+    async buildFallbackCacheSafeParams() {
+      return buildSideQuestionFallbackParams({
+        tools: buildAllTools(getAppState()),
+        commands: currentCommands,
+        mcpClients: [
+          ...getAppState().mcp.clients,
+          ...sdkClients,
+          ...dynamicMcpState.clients,
+        ],
+        messages: mutableMessages,
+        readFileState,
+        getAppState,
+        setAppState,
+        customSystemPrompt: options.systemPrompt,
+        appendSystemPrompt: options.appendSystemPrompt,
+        thinkingConfig: options.thinkingConfig,
+        agents: currentAgents,
+        queryDeps: (await import('src/bootstrap/queryDeps.js')).productionDeps(),
+      })
+    },
+    runSideQuestion,
+  })
 
   // Bridge handle for remote-control (SDK control message).
   // Mirrors the REPL's useReplBridge hook: the handle is created when
@@ -3406,68 +3441,16 @@ function runHeadlessStreaming(
             },
           )
         } else if (message.request.subtype === 'side_question') {
-          // Same fire-and-forget pattern as generate_session_title above —
-          // the forked agent's API roundtrip must not block the stdin loop.
-          //
-          // The snapshot captured by stopHooks (for querySource === 'sdk')
-          // holds the exact systemPrompt/userContext/systemContext/messages
-          // sent on the last main-thread turn. Reusing them gives a byte-
-          // identical prefix → prompt cache hit.
-          //
-          // Fallback (resume before first turn completes — no snapshot yet):
-          // rebuild from scratch. buildSideQuestionFallbackParams mirrors
-          // QueryEngine.ts:ask()'s system prompt assembly (including
-          // --system-prompt / --append-system-prompt) so the rebuilt prefix
-          // matches in the common case. May still miss the cache for
-          // coordinator mode or memory-mechanics extras — acceptable, the
-          // alternative is the side question failing entirely.
           const { question } = message.request
-          void (async () => {
-            try {
-              const saved = getLastCacheSafeParams()
-              const cacheSafeParams = saved
-                ? {
-                    ...saved,
-                    // If the last turn was interrupted, the snapshot holds an
-                    // already-aborted controller; createChildAbortController in
-                    // createSubagentContext would propagate it and the fork
-                    // would die before sending a request. The controller is
-                    // not part of the cache key — swapping in a fresh one is
-                    // safe. Same guard as generate_session_title above.
-                    toolUseContext: {
-                      ...saved.toolUseContext,
-                      abortController: createAbortController(),
-                    },
-                  }
-                : await buildSideQuestionFallbackParams({
-                    tools: buildAllTools(getAppState()),
-                    commands: currentCommands,
-                    mcpClients: [
-                      ...getAppState().mcp.clients,
-                      ...sdkClients,
-                      ...dynamicMcpState.clients,
-                    ],
-                    messages: mutableMessages,
-                    readFileState,
-                    getAppState,
-                    setAppState,
-                    customSystemPrompt: options.systemPrompt,
-                    appendSystemPrompt: options.appendSystemPrompt,
-                    thinkingConfig: options.thinkingConfig,
-                    agents: currentAgents,
-                    queryDeps: (await import(
-                      'src/bootstrap/queryDeps.js'
-                    )).productionDeps(),
-                  })
-              const result = await runSideQuestion({
-                question,
-                cacheSafeParams,
-              })
-              sendControlResponseSuccess(message, { response: result.response })
-            } catch (e) {
-              sendControlResponseError(message, errorMessage(e))
-            }
-          })()
+          // Fire-and-forget so the forked request cannot block stdin.
+          void sideQuestionControl(question, {
+            sendSuccess: result =>
+              sendControlResponseSuccess(message, {
+                response: result.response,
+              }),
+            sendError: error =>
+              sendControlResponseError(message, errorMessage(error)),
+          })
         } else if (
           (feature('PROACTIVE') || feature('KAIROS')) &&
           (message.request as { subtype: string }).subtype === 'set_proactive'

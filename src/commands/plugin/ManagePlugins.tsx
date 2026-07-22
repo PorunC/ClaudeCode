@@ -1,7 +1,4 @@
 import figures from 'figures';
-import type { Dirent } from 'fs';
-import * as fs from 'fs/promises';
-import * as path from 'path';
 import * as React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfigurableShortcutHint } from '../../components/ConfigurableShortcutHint.js';
@@ -27,7 +24,6 @@ import type { Tool } from '../../Tool.js';
 import type { LoadedPlugin, PluginError } from '../../types/plugin.js';
 import { count } from '../../utils/array.js';
 import { openBrowser } from '../../utils/browser.js';
-import { logForDebugging } from '../../utils/debug.js';
 import { errorMessage, toError } from '../../utils/errors.js';
 import { logError } from '../../utils/log.js';
 import { clearAllCaches } from '../../bootstrap/pluginCaches.js';
@@ -42,7 +38,6 @@ import { loadPluginOptions, type PluginOptionSchema, savePluginOptions } from '.
 import { isPluginBlockedByPolicy } from '../../utils/plugins/pluginPolicy.js';
 import { getPluginEditableScopes } from '../../utils/plugins/pluginStartupCheck.js';
 import { getSettings_DEPRECATED, getSettingsForSource, updateSettingsForSource } from '../../utils/settings/settings.js';
-import { jsonParse } from '../../utils/slowOperations.js';
 import { plural } from '../../utils/stringUtils.js';
 import { formatErrorMessage, getErrorGuidance } from './PluginErrors.js';
 import { PluginOptionsDialog } from './PluginOptionsDialog.js';
@@ -51,6 +46,7 @@ import type { ViewState as ParentViewState } from './types.js';
 import { UnifiedInstalledCell } from './UnifiedInstalledCell.js';
 import type { UnifiedInstalledItem } from './unifiedTypes.js';
 import { usePagination } from './usePagination.js';
+import { pluginComponentRuntime } from '../../bootstrap/pluginComponentCatalog.js';
 type Props = {
   setViewState: (state: ParentViewState) => void;
   setResult: (result: string | null) => void;
@@ -117,79 +113,6 @@ type PluginState = {
   pendingUpdate?: boolean; // Marked for update
 };
 
-/**
- * Get list of base file names (without .md extension) from a directory
- * @param dirPath The directory path to list files from
- * @returns Array of base file names without .md extension
- * @example
- * // Given directory contains: agent-sdk-verifier-py.md, agent-sdk-verifier-ts.md, README.txt
- * await getBaseFileNames('/path/to/agents')
- * // Returns: ['agent-sdk-verifier-py', 'agent-sdk-verifier-ts']
- */
-async function getBaseFileNames(dirPath: string): Promise<string[]> {
-  try {
-    const entries = await fs.readdir(dirPath, {
-      withFileTypes: true
-    });
-    return entries.filter((entry: Dirent) => entry.isFile() && entry.name.endsWith('.md')).map((entry: Dirent) => {
-      // Remove .md extension specifically
-      const baseName = path.basename(entry.name, '.md');
-      return baseName;
-    });
-  } catch (error) {
-    const errorMsg = errorMessage(error);
-    logForDebugging(`Failed to read plugin components from ${dirPath}: ${errorMsg}`, {
-      level: 'error'
-    });
-    logError(toError(error));
-    // Return empty array to allow graceful degradation - plugin details can still be shown
-    return [];
-  }
-}
-
-/**
- * Get list of skill directory names from a skills directory
- * Skills are directories containing a SKILL.md file
- * @param dirPath The skills directory path to scan
- * @returns Array of skill directory names that contain SKILL.md
- * @example
- * // Given directory contains: my-skill/SKILL.md, another-skill/SKILL.md, README.txt
- * await getSkillDirNames('/path/to/skills')
- * // Returns: ['my-skill', 'another-skill']
- */
-async function getSkillDirNames(dirPath: string): Promise<string[]> {
-  try {
-    const entries = await fs.readdir(dirPath, {
-      withFileTypes: true
-    });
-    const skillNames: string[] = [];
-    for (const entry of entries) {
-      // Check if it's a directory or symlink (symlinks may point to skill directories)
-      if (entry.isDirectory() || entry.isSymbolicLink()) {
-        // Check if this directory contains a SKILL.md file
-        const skillFilePath = path.join(dirPath, entry.name, 'SKILL.md');
-        try {
-          const st = await fs.stat(skillFilePath);
-          if (st.isFile()) {
-            skillNames.push(entry.name);
-          }
-        } catch {
-          // No SKILL.md file in this directory, skip it
-        }
-      }
-    }
-    return skillNames;
-  } catch (error) {
-    const errorMsg = errorMessage(error);
-    logForDebugging(`Failed to read skill directories from ${dirPath}: ${errorMsg}`, {
-      level: 'error'
-    });
-    logError(toError(error));
-    // Return empty array to allow graceful degradation - plugin details can still be shown
-    return [];
-  }
-}
-
 // Component to display installed plugin components
 function PluginComponentsDisplay({
   plugin,
@@ -249,7 +172,7 @@ function PluginComponentsDisplay({
           for (const commandPath of commandPathList) {
             if (typeof commandPath === 'string') {
               // commandPath is already a full path
-              const baseNames = await getBaseFileNames(commandPath);
+              const baseNames = await pluginComponentRuntime.listPluginMarkdownNames(commandPath);
               commandList.push(...baseNames);
             }
           }
@@ -268,7 +191,7 @@ function PluginComponentsDisplay({
           for (const agentPath of agentPathList) {
             if (typeof agentPath === 'string') {
               // agentPath is already a full path
-              const baseNames_0 = await getBaseFileNames(agentPath);
+              const baseNames_0 = await pluginComponentRuntime.listPluginMarkdownNames(agentPath);
               agentList.push(...baseNames_0);
             }
           }
@@ -288,7 +211,7 @@ function PluginComponentsDisplay({
           for (const skillPath of skillPathList) {
             if (typeof skillPath === 'string') {
               // skillPath is already a full path to a skills directory
-              const skillDirNames = await getSkillDirNames(skillPath);
+              const skillDirNames = await pluginComponentRuntime.listPluginSkillNames(skillPath);
               skillList.push(...skillDirNames);
             }
           }
@@ -835,20 +758,13 @@ export function ManagePlugins({
       // If not in manifest, read raw marketplace.json directly (bypassing schema validation)
       // This works even with old cached marketplaces from before MCPB support
       if (!hasMcpb) {
-        try {
-          const marketplaceDir = path.join(selectedPlugin!.plugin.path, '..');
-          const marketplaceJsonPath = path.join(marketplaceDir, '.claude-plugin', 'marketplace.json');
-          const content = await fs.readFile(marketplaceJsonPath, 'utf-8');
-          const marketplace_1 = jsonParse(content);
-          const entry_0 = marketplace_1.plugins?.find((p: {
-            name: string;
-          }) => p.name === selectedPlugin!.plugin.name);
-          if (entry_0?.mcpServers) {
-            const spec = entry_0.mcpServers;
-            hasMcpb = typeof spec === 'string' && isMcpbSource(spec) || Array.isArray(spec) && spec.some((s_3: unknown) => typeof s_3 === 'string' && isMcpbSource(s_3));
-          }
-        } catch (err) {
-          logForDebugging(`Failed to read raw marketplace.json: ${err}`);
+        const entry_0 = await pluginComponentRuntime.readRawMarketplacePluginEntry(
+          selectedPlugin!.plugin.path,
+          selectedPlugin!.plugin.name,
+        );
+        if (entry_0?.mcpServers) {
+          const spec = entry_0.mcpServers;
+          hasMcpb = typeof spec === 'string' && isMcpbSource(spec) || Array.isArray(spec) && spec.some((s_3: unknown) => typeof s_3 === 'string' && isMcpbSource(s_3));
         }
       }
       setSelectedPluginHasMcpb(hasMcpb);

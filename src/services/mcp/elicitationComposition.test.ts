@@ -142,6 +142,65 @@ describe('MCP elicitation composition', () => {
     ])
   })
 
+  test('queues REPL URL elicitations and retries only after waiting dismissal', async () => {
+    let toolCalls = 0
+    let queuedEvent: any
+    let state: any = { elicitation: { queue: [] } }
+
+    const result = await callMCPToolWithUrlElicitationRetry({
+      client: connectedClient,
+      clientConnection: connectedClient,
+      tool: 'authorize',
+      args: {},
+      signal: new AbortController().signal,
+      setAppState: update => {
+        state = update(state)
+        queuedEvent = state.elicitation.queue[0]
+        queuedEvent.respond({ action: 'accept' })
+        queuedEvent.onWaitingDismiss('retry')
+      },
+      async callToolFn() {
+        toolCalls++
+        if (toolCalls === 1) throw requiredError()
+        return { content: 'completed' }
+      },
+    })
+
+    expect(result).toEqual({ content: 'completed' })
+    expect(toolCalls).toBe(2)
+    expect(queuedEvent).toMatchObject({
+      serverName: 'test-server',
+      requestId: 'error-elicit-elicitation-1',
+      waitingState: { actionLabel: 'Retry now', showCancel: true },
+    })
+  })
+
+  test('returns a canceled result without queueing when the signal is already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    let setAppStateCalls = 0
+
+    const result = await callMCPToolWithUrlElicitationRetry({
+      client: connectedClient,
+      clientConnection: connectedClient,
+      tool: 'authorize',
+      args: {},
+      signal: controller.signal,
+      setAppState: () => {
+        setAppStateCalls++
+      },
+      async callToolFn() {
+        throw requiredError()
+      },
+    })
+
+    expect(result).toEqual({
+      content:
+        'URL elicitation was canceled by the user. The tool "authorize" could not complete because it requires the user to open a URL.',
+    })
+    expect(setAppStateCalls).toBe(0)
+  })
+
   test('keeps the MCP client independent from the elicitation handler', () => {
     const source = readFileSync(new URL('./client.ts', import.meta.url), 'utf8')
     const imports = new Bun.Transpiler({ loader: 'ts' }).scanImports(source)

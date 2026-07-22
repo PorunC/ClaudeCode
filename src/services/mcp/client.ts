@@ -64,6 +64,7 @@ import { reportMcpIdeConnectionSuccess } from '../../application/mcp/ideConnecti
 import { loadMcpServerData } from '../../application/mcp/loadMcpServerData.js'
 import { prefetchMcpResources } from '../../application/mcp/prefetchMcpResources.js'
 import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
+import { retryMcpToolWithUrlElicitation } from '../../application/mcp/retryMcpToolWithUrlElicitation.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -1423,6 +1424,70 @@ type MCPToolCallResult = {
   structuredContent?: Record<string, unknown>
 }
 
+/** Queue the REPL fallback when print/SDK mode has no elicitation handler. */
+function requestMcpUrlElicitation(
+  serverName: string,
+  elicitation: ElicitRequestURLParams,
+  signal: AbortSignal,
+  setAppState: (f: (prev: AppState) => AppState) => void,
+  handleElicitation?: (
+    serverName: string,
+    params: ElicitRequestURLParams,
+    signal: AbortSignal,
+  ) => Promise<ElicitResult>,
+): Promise<ElicitResult> {
+  if (handleElicitation) {
+    return handleElicitation(serverName, elicitation, signal)
+  }
+
+  const waitingState = {
+    actionLabel: 'Retry now',
+    showCancel: true,
+  }
+  return new Promise<ElicitResult>(resolve => {
+    const onAbort = () => {
+      void resolve({ action: 'cancel' })
+    }
+    if (signal.aborted) {
+      onAbort()
+      return
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+
+    setAppState(prev => ({
+      ...prev,
+      elicitation: {
+        queue: [
+          ...prev.elicitation.queue,
+          {
+            serverName,
+            requestId: `error-elicit-${elicitation.elicitationId}`,
+            params: elicitation,
+            signal,
+            waitingState,
+            respond: result => {
+              // Phase 1 consent: accept is a no-op; waiting dismissal drives retry.
+              if (result.action === 'accept') {
+                return
+              }
+              signal.removeEventListener('abort', onAbort)
+              void resolve(result)
+            },
+            onWaitingDismiss: action => {
+              signal.removeEventListener('abort', onAbort)
+              if (action === 'retry') {
+                void resolve({ action: 'accept' })
+              } else {
+                void resolve({ action: 'cancel' })
+              }
+            },
+          },
+        ],
+      },
+    }))
+  })
+}
+
 /** @internal Exported for testing. */
 export async function callMCPToolWithUrlElicitationRetry({
   client: connectedClient,
@@ -1463,186 +1528,56 @@ export async function callMCPToolWithUrlElicitationRetry({
   ) => Promise<ElicitResult>
   elicitationHooks?: ToolUseContext['mcpElicitationHooks']
 }): Promise<MCPToolCallResult> {
-  const MAX_URL_ELICITATION_RETRIES = 3
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await callToolFn({
+  return retryMcpToolWithUrlElicitation({
+    toolName: tool,
+    signal,
+    callTool: () =>
+      callToolFn({
         client: connectedClient,
         tool,
         args,
         meta,
         signal,
         onProgress,
-      })
-    } catch (error) {
-      // The MCP SDK's Protocol creates plain McpError (not UrlElicitationRequiredError)
-      // for error responses, so we check the error code instead of instanceof.
-      if (
-        !(error instanceof McpError) ||
-        error.code !== ErrorCode.UrlElicitationRequired
-      ) {
-        throw error
-      }
-
-      // Limit the number of URL elicitation retries
-      if (attempt >= MAX_URL_ELICITATION_RETRIES) {
-        throw error
-      }
-
-      const errorData = error.data
-      const rawElicitations =
-        errorData != null &&
-        typeof errorData === 'object' &&
-        'elicitations' in errorData &&
-        Array.isArray(errorData.elicitations)
-          ? (errorData.elicitations as unknown[])
-          : []
-
-      // Validate each element has the required fields for ElicitRequestURLParams
-      const elicitations = rawElicitations.filter(
-        (e): e is ElicitRequestURLParams => {
-          if (e == null || typeof e !== 'object') return false
-          const obj = e as Record<string, unknown>
-          return (
-            obj.mode === 'url' &&
-            typeof obj.url === 'string' &&
-            typeof obj.elicitationId === 'string' &&
-            typeof obj.message === 'string'
-          )
-        },
-      )
-
-      const serverName =
-        clientConnection.type === 'connected'
-          ? clientConnection.name
-          : 'unknown'
-
-      if (elicitations.length === 0) {
-        logMCPDebug(
-          serverName,
-          `Tool '${tool}' returned -32042 but no valid elicitations in error data`,
-        )
-        throw error
-      }
-
-      logMCPDebug(
-        serverName,
-        `Tool '${tool}' requires URL elicitation (error -32042, attempt ${attempt + 1}), processing ${elicitations.length} elicitation(s)`,
-      )
-
-      // Process each URL elicitation from the error.
-      // The completion notification handler (in registerElicitationHandler) sets
-      // `completed: true` on the matching queue event; the dialog reacts to this flag.
-      for (const elicitation of elicitations) {
-        const { elicitationId } = elicitation
-
-        // Run elicitation hooks — they can resolve URL elicitations programmatically
-        const hookResponse =
-          await elicitationHooks?.runElicitationHooks(
+      }),
+    isUrlElicitationError: error =>
+      error instanceof McpError &&
+      error.code === ErrorCode.UrlElicitationRequired,
+    getErrorData: error => (error as McpError).data,
+    getServerName: () =>
+      clientConnection.type === 'connected'
+        ? clientConnection.name
+        : 'unknown',
+    runElicitationHooks: elicitationHooks
+      ? (serverName, elicitation, hookSignal) =>
+          elicitationHooks.runElicitationHooks(
             serverName,
             elicitation,
-            signal,
+            hookSignal,
           )
-        if (hookResponse) {
-          logMCPDebug(
+      : undefined,
+    requestElicitation: (serverName, elicitation, requestSignal) =>
+      requestMcpUrlElicitation(
+        serverName,
+        elicitation,
+        requestSignal,
+        setAppState,
+        handleElicitation,
+      ),
+    runElicitationResultHooks: elicitationHooks
+      ? (serverName, result, resultSignal, mode, elicitationId) =>
+          elicitationHooks.runElicitationResultHooks(
             serverName,
-            `URL elicitation ${elicitationId} resolved by hook: ${jsonStringify(hookResponse)}`,
+            result,
+            resultSignal,
+            mode,
+            elicitationId,
           )
-          if (hookResponse.action !== 'accept') {
-            return {
-              content: `URL elicitation was ${hookResponse.action === 'decline' ? 'declined' : hookResponse.action + 'ed'} by a hook. The tool "${tool}" could not complete because it requires the user to open a URL.`,
-            }
-          }
-          // Hook accepted — skip the UI and proceed to retry
-          continue
-        }
-
-        // Resolve the URL elicitation via callback (print/SDK mode) or queue (REPL mode).
-        let userResult: ElicitResult
-        if (handleElicitation) {
-          // Print/SDK mode: delegate to structuredIO which sends a control request
-          userResult = await handleElicitation(serverName, elicitation, signal)
-        } else {
-          // REPL mode: queue for ElicitationDialog with two-phase consent/waiting flow
-          const waitingState = {
-            actionLabel: 'Retry now',
-            showCancel: true,
-          }
-          userResult = await new Promise<ElicitResult>(resolve => {
-            const onAbort = () => {
-              void resolve({ action: 'cancel' })
-            }
-            if (signal.aborted) {
-              onAbort()
-              return
-            }
-            signal.addEventListener('abort', onAbort, { once: true })
-
-            setAppState(prev => ({
-              ...prev,
-              elicitation: {
-                queue: [
-                  ...prev.elicitation.queue,
-                  {
-                    serverName,
-                    requestId: `error-elicit-${elicitationId}`,
-                    params: elicitation,
-                    signal,
-                    waitingState,
-                    respond: result => {
-                      // Phase 1 consent: accept is a no-op (doesn't resolve retry Promise)
-                      if (result.action === 'accept') {
-                        return
-                      }
-                      // Decline or cancel: resolve the retry Promise
-                      signal.removeEventListener('abort', onAbort)
-                      void resolve(result)
-                    },
-                    onWaitingDismiss: action => {
-                      signal.removeEventListener('abort', onAbort)
-                      if (action === 'retry') {
-                        void resolve({ action: 'accept' })
-                      } else {
-                        void resolve({ action: 'cancel' })
-                      }
-                    },
-                  },
-                ],
-              },
-            }))
-          })
-        }
-
-        // Run ElicitationResult hooks — they can modify or block the response
-        const finalResult = elicitationHooks
-          ? await elicitationHooks.runElicitationResultHooks(
-              serverName,
-              userResult,
-              signal,
-              'url',
-              elicitationId,
-            )
-          : userResult
-
-        if (finalResult.action !== 'accept') {
-          logMCPDebug(
-            serverName,
-            `User ${finalResult.action === 'decline' ? 'declined' : finalResult.action + 'ed'} URL elicitation ${elicitationId}`,
-          )
-          return {
-            content: `URL elicitation was ${finalResult.action === 'decline' ? 'declined' : finalResult.action + 'ed'} by the user. The tool "${tool}" could not complete because it requires the user to open a URL.`,
-          }
-        }
-
-        logMCPDebug(
-          serverName,
-          `Elicitation ${elicitationId} completed, retrying tool call`,
-        )
-      }
-
-      // Loop back to retry the tool call
-    }
-  }
+      : undefined,
+    formatValue: jsonStringify,
+    logDebug: (serverName, message) => logMCPDebug(serverName, message),
+    createStoppedResult: content => ({ content }),
+  })
 }
 
 async function callMCPTool({

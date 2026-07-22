@@ -28,6 +28,7 @@ import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervis
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
 import type { RemoteControlPermissionRuntime, RemoteControlPermissionRuntimeFactory } from '../application/ports/remoteControlPermissions.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
+import { projectRemoteControlState } from '../domain/session/remoteControlState.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -201,21 +202,15 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   // Sync replBridgeConnected so the forwarding effect starts/stops
                   // writing as the transport comes up or dies.
                   if (state === 'failed') {
-                    setAppState(prev_3 => {
-                      if (!prev_3.replBridgeConnected) return prev_3;
-                      return {
-                        ...prev_3,
-                        replBridgeConnected: false
-                      };
-                    });
+                    setAppState(prev_3 => projectRemoteControlState(prev_3, {
+                      mode: 'outbound-only',
+                      lifecycle: 'failed'
+                    }));
                   } else if (state === 'ready' || state === 'connected') {
-                    setAppState(prev_4 => {
-                      if (prev_4.replBridgeConnected) return prev_4;
-                      return {
-                        ...prev_4,
-                        replBridgeConnected: true
-                      };
-                    });
+                    setAppState(prev_4 => projectRemoteControlState(prev_4, {
+                      mode: 'outbound-only',
+                      lifecycle: state
+                    }));
                   }
                   return;
                 }
@@ -227,34 +222,24 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                       const sessionUrl = handle ? getRemoteSessionUrl(handle.bridgeSessionId, handle.sessionIngressUrl) : prev_9.replBridgeSessionUrl;
                       const envId = handle?.environmentId;
                       const sessionId = handle?.bridgeSessionId;
-                      if (prev_9.replBridgeConnected && !prev_9.replBridgeSessionActive && !prev_9.replBridgeReconnecting && prev_9.replBridgeConnectUrl === connectUrl && prev_9.replBridgeSessionUrl === sessionUrl && prev_9.replBridgeEnvironmentId === envId && prev_9.replBridgeSessionId === sessionId) {
-                        return prev_9;
-                      }
-                      return {
-                        ...prev_9,
-                        replBridgeConnected: true,
-                        replBridgeSessionActive: false,
-                        replBridgeReconnecting: false,
-                        replBridgeConnectUrl: connectUrl,
-                        replBridgeSessionUrl: sessionUrl,
-                        replBridgeEnvironmentId: envId,
-                        replBridgeSessionId: sessionId,
-                        replBridgeError: undefined
-                      };
+                      return projectRemoteControlState(prev_9, {
+                        mode: 'interactive',
+                        lifecycle: 'ready',
+                        connection: {
+                          connectUrl,
+                          sessionUrl,
+                          environmentId: envId,
+                          sessionId
+                        }
+                      });
                     });
                     break;
                   case 'connected':
                     {
-                      setAppState(prev_8 => {
-                        if (prev_8.replBridgeSessionActive) return prev_8;
-                        return {
-                          ...prev_8,
-                          replBridgeConnected: true,
-                          replBridgeSessionActive: true,
-                          replBridgeReconnecting: false,
-                          replBridgeError: undefined
-                        };
-                      });
+                      setAppState(prev_8 => projectRemoteControlState(prev_8, {
+                        mode: 'interactive',
+                        lifecycle: 'connected'
+                      }));
                       // Send system/init so remote clients (web/iOS/Android) get
                       // session metadata. REPL uses query() directly — never hits
                       // QueryEngine's SDKMessage layer — so this is the only path
@@ -300,25 +285,19 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                       break;
                     }
                   case 'reconnecting':
-                    setAppState(prev_7 => {
-                      if (prev_7.replBridgeReconnecting) return prev_7;
-                      return {
-                        ...prev_7,
-                        replBridgeReconnecting: true,
-                        replBridgeSessionActive: false
-                      };
-                    });
+                    setAppState(prev_7 => projectRemoteControlState(prev_7, {
+                      mode: 'interactive',
+                      lifecycle: 'reconnecting'
+                    }));
                     break;
                   case 'failed':
                     // Clear any previous failure dismiss timer
                     failureSupervisor?.clearDismiss();
                     notifyBridgeFailed(detail_0);
-                    setAppState(prev_5 => ({
-                      ...prev_5,
-                      replBridgeError: detail_0,
-                      replBridgeReconnecting: false,
-                      replBridgeSessionActive: false,
-                      replBridgeConnected: false
+                    setAppState(prev_5 => projectRemoteControlState(prev_5, {
+                      mode: 'interactive',
+                      lifecycle: 'failed',
+                      error: detail_0
                     }));
                     // Auto-disable after timeout so the hook stops retrying.
                     failureSupervisor?.scheduleDismiss(() => {

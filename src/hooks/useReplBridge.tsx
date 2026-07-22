@@ -1,7 +1,7 @@
 import { feature } from 'bun:bundle';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { setMainLoopModelOverride } from '../bootstrap/state.js';
-import { type BridgePermissionCallbacks, type BridgePermissionResponse, isBridgePermissionResponse } from '../bridge/bridgePermissionCallbacks.js';
+import type { BridgePermissionCallbacks } from '../bridge/bridgePermissionCallbacks.js';
 import { buildBridgeConnectUrl } from '../bridge/bridgeStatusUtil.js';
 import { extractInboundMessageFields } from '../bridge/inboundMessages.js';
 import type { BridgeState, ReplBridgeHandle } from '../bridge/replBridge.js';
@@ -11,7 +11,6 @@ import { getSlashCommandToolSkills, isBridgeSafeCommand } from '../commands.js';
 import { getRemoteSessionUrl } from '../constants/product.js';
 import { useNotifications } from '../context/notifications.js';
 import type { PermissionMode, SDKMessage } from '../entrypoints/agentSdkTypes.js';
-import type { SDKControlResponse } from '../entrypoints/sdk/controlTypes.js';
 import { Text } from '../ink.js';
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js';
 import { useAppState, useAppStateStore, useSetAppState } from '../state/appStateHooks.js';
@@ -29,7 +28,8 @@ import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBri
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
-import { createRemoteControlPermissionResponseRouter, type RemoteControlPermissionResponseRouter } from '../application/bridge/remoteControlPermissionResponseRouter.js';
+import { createRemoteControlPermissionResponseRouter } from '../application/bridge/remoteControlPermissionResponseRouter.js';
+import { createRemoteControlPermissionTransport, type RemoteControlPermissionResponse, type RemoteControlPermissionTransport } from '../infrastructure/bridge/remoteControlPermissionTransport.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -161,7 +161,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
         try {
           let shouldShowAppUpgradeMessage!: () => Promise<boolean>;
           let perpetual = false;
-          let permissionResponses!: RemoteControlPermissionResponseRouter<BridgePermissionResponse>;
+          let permissionTransport!: RemoteControlPermissionTransport;
           const initialization = await runRemoteControlInitialization({
             getPendingTeardown: () => teardownPromiseRef.current,
             clearPendingTeardown: () => {
@@ -387,30 +387,19 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 }
               }
 
-              permissionResponses = createRemoteControlPermissionResponseRouter<BridgePermissionResponse>({
+              const permissionResponses = createRemoteControlPermissionResponseRouter<RemoteControlPermissionResponse>({
                 onMissingHandler(requestId) {
                   logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
                 }
               });
-
-              // Dispatch incoming control_response messages to registered handlers
-              function handlePermissionResponse(msg_0: SDKControlResponse): void {
-                const requestId = msg_0.response?.request_id;
-                if (!requestId) return;
-                permissionResponses.dispatch(requestId, () => {
-                  // Extract the permission decision from the control_response payload
-                  const inner = msg_0.response;
-                  if (inner.subtype === 'success' && inner.response && isBridgePermissionResponse(inner.response)) {
-                    return inner.response;
-                  }
-                  return undefined;
-                });
-              }
+              permissionTransport = createRemoteControlPermissionTransport({
+                responseRouter: permissionResponses
+              });
               return initReplBridge({
                 outboundOnly,
                 tags: outboundOnly ? ['ccr-mirror'] : undefined,
                 onInboundMessage: handleInboundMessage,
-                onPermissionResponse: handlePermissionResponse,
+                onPermissionResponse: permissionTransport.handleResponse,
                 onInterrupt() {
                   abortControllerRef.current?.abort();
                 },
@@ -562,48 +551,8 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
             });
             logForDebugging(`[bridge:repl] Mirror initialized, session=${handle_0.bridgeSessionId}`);
           } else {
-            // Build bridge permission callbacks so the interactive permission
-            // handler can race bridge responses against local user interaction.
-            const permissionCallbacks: BridgePermissionCallbacks = {
-              sendRequest(requestId_0, toolName, input, toolUseId, description, permissionSuggestions, blockedPath) {
-                handle_0.sendControlRequest({
-                  type: 'control_request',
-                  request_id: requestId_0,
-                  request: {
-                    subtype: 'can_use_tool',
-                    tool_name: toolName,
-                    input,
-                    tool_use_id: toolUseId,
-                    description,
-                    ...(permissionSuggestions ? {
-                      permission_suggestions: permissionSuggestions
-                    } : {}),
-                    ...(blockedPath ? {
-                      blocked_path: blockedPath
-                    } : {})
-                  }
-                });
-              },
-              sendResponse(requestId_1, response) {
-                const payload: Record<string, unknown> = {
-                  ...response
-                };
-                handle_0.sendControlResponse({
-                  type: 'control_response',
-                  response: {
-                    subtype: 'success',
-                    request_id: requestId_1,
-                    response: payload
-                  }
-                });
-              },
-              cancelRequest(requestId_2) {
-                handle_0.sendControlCancelRequest(requestId_2);
-              },
-              onResponse(requestId_3, handler_0) {
-                return permissionResponses.register(requestId_3, handler_0);
-              }
-            };
+            // Infrastructure adapts permission callbacks to SDK wire messages.
+            const permissionCallbacks: BridgePermissionCallbacks = permissionTransport.createCallbacks(handle_0);
             setAppState(prev_16 => ({
               ...prev_16,
               replBridgePermissionCallbacks: permissionCallbacks

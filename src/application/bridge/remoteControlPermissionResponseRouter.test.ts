@@ -116,18 +116,24 @@ describe('remote control permission response Application router', () => {
   })
 
   test('owns the pending response registry outside the interactive hook', async () => {
-    const hookSource = (
-      await Bun.file(
+    const [hookSource, transportSource] = await Promise.all([
+      Bun.file(
         new URL('../../hooks/useReplBridge.tsx', import.meta.url),
-      ).text()
-    ).split('//# sourceMappingURL=')[0]!
+      ).text(),
+      Bun.file(
+        new URL(
+          '../../infrastructure/bridge/remoteControlPermissionTransport.ts',
+          import.meta.url,
+        ),
+      ).text(),
+    ])
+    const hookImplementation = hookSource.split('//# sourceMappingURL=')[0]!
 
-    expect(hookSource).toContain(
-      'let permissionResponses!: RemoteControlPermissionResponseRouter<BridgePermissionResponse>;',
+    expect(hookImplementation).toContain(
+      'createRemoteControlPermissionResponseRouter<RemoteControlPermissionResponse>({',
     )
-    expect(hookSource).toContain('permissionResponses.dispatch(')
-    expect(hookSource).toContain('permissionResponses.register(')
-    expect(hookSource).not.toContain('const permissionResponses')
-    expect(hookSource).not.toContain('pendingPermissionHandlers')
+    expect(transportSource).toContain('responseRouter.dispatch(')
+    expect(transportSource).toContain('responseRouter.register(')
+    expect(hookImplementation).not.toContain('pendingPermissionHandlers')
   })
 })

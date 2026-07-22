@@ -82,6 +82,13 @@ import { getLoggingSafeMcpBaseUrl } from './utils.js'
 import { inferCompactSchema } from '../../domain/mcp/compactSchema.js'
 export { inferCompactSchema } from '../../domain/mcp/compactSchema.js'
 import {
+  isIncludedMcpToolName,
+  isMcpToolAlwaysLoaded,
+  mcpToolInputToAutoClassifierInput,
+  normalizeMcpToolSearchHint,
+} from '../../domain/mcp/toolProjection.js'
+export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
+import {
   processMCPResult,
   transformMCPResult,
   transformResultContent,
@@ -304,14 +311,6 @@ function getRemoteMcpServerConnectionBatchSize(): number {
 
 function isLocalMcpServer(config: ScopedMcpServerConfig): boolean {
   return !config.type || config.type === 'stdio' || config.type === 'sdk'
-}
-
-// For the IDE MCP servers, we only include specific tools
-const ALLOWED_IDE_TOOLS = ['mcp__ide__executeCode', 'mcp__ide__getDiagnostics']
-function isIncludedMcpTool(tool: Tool): boolean {
-  return (
-    !tool.name.startsWith('mcp__ide__') || ALLOWED_IDE_TOOLS.includes(tool.name)
-  )
 }
 
 /**
@@ -1436,21 +1435,6 @@ export async function ensureConnectedClient(
 // reconnects), bounded to prevent unbounded growth with many MCP servers.
 const MCP_FETCH_CACHE_SIZE = 20
 
-/**
- * Encode MCP tool input for the auto-mode security classifier.
- * Exported so the auto-mode eval scripts can mirror production encoding
- * for `mcp__*` tool stubs without duplicating this logic.
- */
-export function mcpToolInputToAutoClassifierInput(
-  input: Record<string, unknown>,
-  toolName: string,
-): string {
-  const keys = Object.keys(input)
-  return keys.length > 0
-    ? keys.map(k => `${k}=${String(input[k])}`).join(' ')
-    : toolName
-}
-
 export const fetchToolsForClient = memoizeWithLRU(
   async (client: MCPServerConnection): Promise<Tool[]> => {
     if (client.type !== 'connected') return []
@@ -1487,13 +1471,12 @@ export const fetchToolsForClient = memoizeWithLRU(
             // Collapse whitespace: _meta is open to external MCP servers, and
             // a newline here would inject orphan lines into the deferred-tool
             // list (formatDeferredToolLine joins on '\n').
-            searchHint:
-              typeof tool._meta?.['anthropic/searchHint'] === 'string'
-                ? tool._meta['anthropic/searchHint']
-                    .replace(/\s+/g, ' ')
-                    .trim() || undefined
-                : undefined,
-            alwaysLoad: tool._meta?.['anthropic/alwaysLoad'] === true,
+            searchHint: normalizeMcpToolSearchHint(
+              tool._meta?.['anthropic/searchHint'],
+            ),
+            alwaysLoad: isMcpToolAlwaysLoaded(
+              tool._meta?.['anthropic/alwaysLoad'],
+            ),
             async description() {
               return tool.description ?? ''
             },
@@ -1699,7 +1682,7 @@ export const fetchToolsForClient = memoizeWithLRU(
               : {}),
           }
         })
-        .filter(isIncludedMcpTool)
+        .filter(tool => isIncludedMcpToolName(tool.name))
     } catch (error) {
       logMCPError(client.name, `Failed to fetch tools: ${errorMessage(error)}`)
       return []

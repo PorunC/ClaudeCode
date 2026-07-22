@@ -92,13 +92,25 @@ describe('MCP connection recovery policy', () => {
   })
 
   test('keeps pure recovery policy out of the MCP service implementation', async () => {
-    const source = await Bun.file(
-      new URL('../../services/mcp/client.ts', import.meta.url),
-    ).text()
+    const [applicationSource, serviceSource] = await Promise.all([
+      Bun.file(
+        new URL(
+          '../../application/mcp/connectionEventHandlers.ts',
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(
+        new URL('../../services/mcp/client.ts', import.meta.url),
+      ).text(),
+    ])
 
-    expect(source).toContain('advanceMcpConnectionErrorCount')
-    expect(source).toContain('describeMcpConnectionError')
-    expect(source).not.toContain("msg.includes('ECONNRESET')")
-    expect(source).not.toContain('const MAX_ERRORS_BEFORE_RECONNECT')
+    expect(applicationSource).toContain('advanceMcpConnectionErrorCount')
+    expect(applicationSource).toContain('describeMcpConnectionError')
+    expect(serviceSource).not.toContain('advanceMcpConnectionErrorCount')
+    expect(serviceSource).not.toContain('describeMcpConnectionError')
+    expect(applicationSource).not.toContain("msg.includes('ECONNRESET')")
+    expect(applicationSource).not.toContain(
+      'const MAX_ERRORS_BEFORE_RECONNECT',
+    )
   })
 })

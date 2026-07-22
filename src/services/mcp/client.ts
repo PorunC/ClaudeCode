@@ -51,6 +51,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
+import { registerMcpConnectionEventHandlers } from '../../application/mcp/connectionEventHandlers.js'
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import { getLoggingSafeMcpBaseUrl } from './utils.js'
@@ -63,14 +64,6 @@ import {
   normalizeMcpToolSearchHint,
 } from '../../domain/mcp/toolProjection.js'
 export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
-import {
-  advanceMcpConnectionErrorCount,
-  describeMcpConnectionError,
-  isMcpReconnectExhaustedError,
-  isMcpRemoteRecoveryTransport,
-  isMcpSessionRecoveryTransport,
-  MCP_TERMINAL_CONNECTION_ERROR_LIMIT,
-} from '../../domain/mcp/connectionRecovery.js'
 import { processMCPResult } from '../../infrastructure/mcp/resultProcessing.js'
 import {
   createClaudeAiProxyFetch,
@@ -150,6 +143,7 @@ import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConne
 import {
   McpAuthError,
   McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+  isMcpSessionExpiredError,
 } from '../../infrastructure/mcp/errors.js'
 import { notifyIdeConnected } from '../../infrastructure/ide/connectionNotification.js'
 import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
@@ -844,141 +838,29 @@ export const connectToServer = memoize(
         }
       }
 
-      // Enhanced connection drop detection and logging for all transport types
-      const connectionStartTime = Date.now()
-      let hasErrorOccurred = false
+      registerMcpConnectionEventHandlers({
+        client,
+        transportType: serverRef.type,
+        now: Date.now,
+        log: message => logMCPDebug(name, message),
+        formatError: errorMessage,
+        isSessionExpired: isMcpSessionExpiredError,
+        onConnectionClosed: () => {
+          const key = getServerCacheKey(name, serverRef)
 
-      // Store original handlers
-      const originalOnerror = client.onerror
-      const originalOnclose = client.onclose
-
-      // The SDK's transport calls onerror on connection failures but doesn't call onclose,
-      // which CC uses to trigger reconnection. We bridge this gap by tracking consecutive
-      // terminal errors and manually closing after the Domain policy limit.
-      let consecutiveConnectionErrors = 0
-
-      // Guard against re-entry: close() aborts in-flight streams which may fire
-      // onerror again before the close chain completes.
-      let hasTriggeredClose = false
-
-      // client.close() → transport.close() → transport.onclose → SDK's _onclose():
-      // rejects all pending request handlers (so hung callTool() promises fail with
-      // McpError -32000 "Connection closed") and then invokes our client.onclose
-      // handler below (which clears the memo cache so the next call reconnects).
-      // Calling client.onclose?.() directly would only clear the cache — pending
-      // tool calls would stay hung.
-      const closeTransportAndRejectPending = (reason: string) => {
-        if (hasTriggeredClose) return
-        hasTriggeredClose = true
-        logMCPDebug(name, `Closing transport (${reason})`)
-        void client.close().catch(e => {
-          logMCPDebug(name, `Error during close: ${errorMessage(e)}`)
-        })
-      }
-
-      // Enhanced error handler with detailed logging
-      client.onerror = (error: Error) => {
-        const uptime = Date.now() - connectionStartTime
-        hasErrorOccurred = true
-        const transportType = serverRef.type || 'stdio'
-
-        // Log the connection drop with context
-        logMCPDebug(
-          name,
-          `${transportType.toUpperCase()} connection dropped after ${Math.floor(uptime / 1000)}s uptime`,
-        )
-
-        // Log specific error details for debugging
-        if (error.message) {
-          logMCPDebug(name, describeMcpConnectionError(error.message))
-        }
-
-        // For HTTP transports, detect session expiry (404 + JSON-RPC -32001)
-        // and close the transport so pending tool calls reject and the next
-        // call reconnects with a fresh session ID.
-        if (
-          isMcpSessionRecoveryTransport(transportType) &&
-          isMcpSessionExpiredError(error)
-        ) {
-          logMCPDebug(
-            name,
-            `MCP session expired (server returned 404 with session-not-found), triggering reconnection`,
-          )
-          closeTransportAndRejectPending('session expired')
-          if (originalOnerror) {
-            originalOnerror(error)
-          }
-          return
-        }
-
-        // For remote transports (SSE/HTTP), track terminal connection errors
-        // and trigger reconnection via close if we see repeated failures.
-        if (isMcpRemoteRecoveryTransport(transportType)) {
-          // The SDK's StreamableHTTP transport fires this after exhausting its
-          // own SSE reconnect attempts (default maxRetries: 2) — but it never
-          // calls onclose, so pending callTool() promises hang indefinitely.
-          // This is the definitive "transport gave up" signal.
-          if (isMcpReconnectExhaustedError(error.message)) {
-            closeTransportAndRejectPending('SSE reconnection exhausted')
-            if (originalOnerror) {
-              originalOnerror(error)
-            }
-            return
+          // Clear fetch caches before the connection cache so a reconnect
+          // cannot reuse data owned by the previous client.
+          fetchToolsForClient.cache.delete(name)
+          fetchResourcesForClient.cache.delete(name)
+          fetchCommandsForClient.cache.delete(name)
+          if (feature('MCP_SKILLS')) {
+            fetchMcpSkillsForClient!.cache.delete(name)
           }
 
-          const transition = advanceMcpConnectionErrorCount(
-            consecutiveConnectionErrors,
-            error.message,
-          )
-          consecutiveConnectionErrors = transition.nextCount
-          if (transition.isTerminal) {
-            logMCPDebug(
-              name,
-              `Terminal connection error ${transition.observedCount}/${MCP_TERMINAL_CONNECTION_ERROR_LIMIT}`,
-            )
-
-            if (transition.shouldReconnect) {
-              closeTransportAndRejectPending('max consecutive terminal errors')
-            }
-          }
-        }
-
-        // Call original handler
-        if (originalOnerror) {
-          originalOnerror(error)
-        }
-      }
-
-      // Enhanced close handler with connection drop context
-      client.onclose = () => {
-        const uptime = Date.now() - connectionStartTime
-        const transportType = serverRef.type ?? 'unknown'
-
-        logMCPDebug(
-          name,
-          `${transportType.toUpperCase()} connection closed after ${Math.floor(uptime / 1000)}s (${hasErrorOccurred ? 'with errors' : 'cleanly'})`,
-        )
-
-        // Clear the memoization cache so next operation reconnects
-        const key = getServerCacheKey(name, serverRef)
-
-        // Also clear fetch caches (keyed by server name). Reconnection
-        // creates a new connection object; without clearing, the next
-        // fetch would return stale tools/resources from the old connection.
-        fetchToolsForClient.cache.delete(name)
-        fetchResourcesForClient.cache.delete(name)
-        fetchCommandsForClient.cache.delete(name)
-        if (feature('MCP_SKILLS')) {
-          fetchMcpSkillsForClient!.cache.delete(name)
-        }
-
-        connectToServer.cache.delete(key)
-        logMCPDebug(name, `Cleared connection cache for reconnection`)
-
-        if (originalOnclose) {
-          originalOnclose()
-        }
-      }
+          connectToServer.cache.delete(key)
+          logMCPDebug(name, `Cleared connection cache for reconnection`)
+        },
+      })
 
       const cleanup = async () => {
         // In-process servers (e.g. Chrome MCP) don't have child processes or stderr

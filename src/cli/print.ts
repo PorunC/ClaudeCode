@@ -44,6 +44,7 @@ import {
   readReadStateSeedMtime,
 } from 'src/infrastructure/filesystem/readStateSeedFile.js'
 import { createMcpSdkMessageTargetsPort } from 'src/infrastructure/mcp/sdkMessageDispatch.js'
+import { createFileRewindUseCase } from 'src/bootstrap/fileRewind.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -54,6 +55,7 @@ import { projectMcpReconnectControlOutcome } from 'src/presentation/mcp/reconnec
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { formatMcpOAuthCallbackError } from 'src/presentation/mcp/oauthCallbackOutcome.js'
 import { projectReloadPluginsControlResponse } from 'src/presentation/plugins/reloadControlResponse.js'
+import { projectRewindFilesControlOutcome } from 'src/presentation/files/rewindControlOutcome.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -152,7 +154,6 @@ import type {
   PermissionResult,
   McpServerConfigForProcessTransport,
   McpServerStatus,
-  RewindFilesResult,
 } from 'src/entrypoints/agentSdkTypes.js'
 import type {
   StdoutMessage,
@@ -330,12 +331,6 @@ import type { UUID } from 'crypto'
 import { randomUUID } from 'crypto'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/messages.mjs'
 import type { AppState } from 'src/state/AppStateStore.js'
-import {
-  fileHistoryRewind,
-  fileHistoryCanRestore,
-  fileHistoryEnabled,
-  fileHistoryGetDiffStats,
-} from 'src/utils/fileHistory.js'
 import {
   restoreAgentFromSession,
   restoreSessionStateFromLog,
@@ -542,6 +537,8 @@ export async function runHeadless(
     permissionRequestHookRuntime: StructuredPermissionRequestHookRuntime
   },
 ): Promise<void> {
+  const rewindFilesUseCase = createFileRewindUseCase(getAppState, setAppState)
+
   if (
     process.env.USER_TYPE === 'ant' &&
     isEnvTruthy(process.env.CLAUDE_CODE_EXIT_AFTER_FIRST_RENDER)
@@ -800,13 +797,10 @@ export async function runHeadless(
       return
     }
 
-    const currentAppState = getAppState()
-    const result = await handleRewindFiles(
-      options.rewindFiles as UUID,
-      currentAppState,
-      setAppState,
-      false,
-    )
+    const result = await rewindFilesUseCase({
+      userMessageId: options.rewindFiles,
+      dryRun: false,
+    })
     if (!result.canRewind) {
       process.stderr.write(`Error: ${result.error || 'Unexpected error'}\n`)
       gracefulShutdownSync(1)
@@ -1071,6 +1065,7 @@ function runHeadlessStreaming(
   let abortController: AbortController | undefined
   // Same queue sendRequest() enqueues to — one FIFO for everything.
   const output = structuredIO.outbound
+  const rewindFilesUseCase = createFileRewindUseCase(getAppState, setAppState)
 
   // Ctrl+C in -p mode: abort the in-flight query, then shut down gracefully.
   // gracefulShutdown persists session state and flushes analytics, with a
@@ -3057,20 +3052,16 @@ function runHeadlessStreaming(
           )
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'rewind_files') {
-          const appState = getAppState()
-          const result = await handleRewindFiles(
-            message.request.user_message_id as UUID,
-            appState,
-            setAppState,
-            message.request.dry_run ?? false,
-          )
-          if (result.canRewind || message.request.dry_run) {
-            sendControlResponseSuccess(message, result)
+          const dryRun = message.request.dry_run ?? false
+          const result = await rewindFilesUseCase({
+            userMessageId: message.request.user_message_id as string,
+            dryRun,
+          })
+          const outcome = projectRewindFilesControlOutcome(result, dryRun)
+          if (outcome.type === 'success') {
+            sendControlResponseSuccess(message, outcome.response)
           } else {
-            sendControlResponseError(
-              message,
-              result.error ?? 'Unexpected error',
-            )
+            sendControlResponseError(message, outcome.message)
           }
         } else if (message.request.subtype === 'cancel_async_message') {
           const targetUuid = message.request.message_uuid
@@ -4125,54 +4116,6 @@ async function handleInitializeRequest(
       })
     }
   }
-}
-
-async function handleRewindFiles(
-  userMessageId: UUID,
-  appState: AppState,
-  setAppState: (updater: (prev: AppState) => AppState) => void,
-  dryRun: boolean,
-): Promise<RewindFilesResult> {
-  if (!fileHistoryEnabled()) {
-    return { canRewind: false, error: 'File rewinding is not enabled.' }
-  }
-  if (!fileHistoryCanRestore(appState.fileHistory, userMessageId)) {
-    return {
-      canRewind: false,
-      error: 'No file checkpoint found for this message.',
-    }
-  }
-
-  if (dryRun) {
-    const diffStats = await fileHistoryGetDiffStats(
-      appState.fileHistory,
-      userMessageId,
-    )
-    return {
-      canRewind: true,
-      filesChanged: diffStats?.filesChanged,
-      insertions: diffStats?.insertions,
-      deletions: diffStats?.deletions,
-    }
-  }
-
-  try {
-    await fileHistoryRewind(
-      updater =>
-        setAppState(prev => ({
-          ...prev,
-          fileHistory: updater(prev.fileHistory),
-        })),
-      userMessageId,
-    )
-  } catch (error) {
-    return {
-      canRewind: false,
-      error: `Failed to rewind: ${errorMessage(error)}`,
-    }
-  }
-
-  return { canRewind: true }
 }
 
 function handleSetPermissionMode(

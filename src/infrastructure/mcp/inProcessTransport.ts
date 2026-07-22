@@ -1,6 +1,12 @@
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
 
+/** Minimal server lifecycle needed by the in-process MCP wiring. */
+export type McpInProcessServer = {
+  connect(transport: Transport): Promise<void>
+  close(): Promise<void>
+}
+
 /**
  * In-process linked transport pair for running an MCP server and client
  * in the same process without spawning a subprocess.
@@ -60,4 +66,13 @@ export function createLinkedTransportPair(): [Transport, Transport] {
   a._setPeer(b)
   b._setPeer(a)
   return [a, b]
+}
+
+/** Connect an already-created MCP server to the client-side linked transport. */
+export async function connectMcpInProcessServer(
+  server: McpInProcessServer,
+): Promise<Transport> {
+  const [clientTransport, serverTransport] = createLinkedTransportPair()
+  await server.connect(serverTransport)
+  return clientTransport
 }

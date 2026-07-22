@@ -1,10 +1,7 @@
 import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import {
-  createFetchWithInit,
-  type Transport,
-} from '@modelcontextprotocol/sdk/shared/transport.js'
+import { createFetchWithInit } from '@modelcontextprotocol/sdk/shared/transport.js'
 import {
   CallToolResultSchema,
   ElicitRequestSchema,
@@ -99,6 +96,7 @@ import {
   createMcpStreamableHttpTransport,
   type McpStreamableHttpTransportOptions,
 } from '../../infrastructure/mcp/streamableHttpTransport.js'
+import type { McpInProcessServer } from '../../infrastructure/mcp/inProcessTransport.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -302,9 +300,7 @@ export const connectToServer = memoize(
     },
   ): Promise<MCPServerConnection> => {
     const connectStartTime = Date.now()
-    let inProcessServer:
-      | { connect(t: Transport): Promise<void>; close(): Promise<void> }
-      | undefined
+    let inProcessServer: McpInProcessServer | undefined
     try {
       let transport
 
@@ -589,14 +585,12 @@ export const connectToServer = memoize(
         const { createClaudeForChromeMcpServer } = await import(
           '@ant/claude-for-chrome-mcp'
         )
-        const { createLinkedTransportPair } = await import(
-          './InProcessTransport.js'
+        const { connectMcpInProcessServer } = await import(
+          '../../infrastructure/mcp/inProcessTransport.js'
         )
         const context = createChromeContext(serverRef.env)
         inProcessServer = createClaudeForChromeMcpServer(context)
-        const [clientTransport, serverTransport] = createLinkedTransportPair()
-        await inProcessServer.connect(serverTransport)
-        transport = clientTransport
+        transport = await connectMcpInProcessServer(inProcessServer)
         logMCPDebug(name, `In-process Chrome MCP server started`)
       } else if (
         feature('CHICAGO_MCP') &&
@@ -609,13 +603,11 @@ export const connectToServer = memoize(
         const { createComputerUseMcpServerForCli } = await import(
           '../../utils/computerUse/mcpServer.js'
         )
-        const { createLinkedTransportPair } = await import(
-          './InProcessTransport.js'
+        const { connectMcpInProcessServer } = await import(
+          '../../infrastructure/mcp/inProcessTransport.js'
         )
         inProcessServer = await createComputerUseMcpServerForCli()
-        const [clientTransport, serverTransport] = createLinkedTransportPair()
-        await inProcessServer.connect(serverTransport)
-        transport = clientTransport
+        transport = await connectMcpInProcessServer(inProcessServer)
         logMCPDebug(name, `In-process Computer Use MCP server started`)
       } else if (serverRef.type === 'stdio' || !serverRef.type) {
         transport = createMcpStdioTransport({

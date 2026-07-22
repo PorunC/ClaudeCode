@@ -24,6 +24,7 @@ import uniqBy from 'lodash-es/uniqBy.js'
 import { uniq } from 'src/utils/array.js'
 import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.js'
 import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
+import { planMcpServerReconciliation } from 'src/domain/mcp/serverReconciliation.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -5425,21 +5426,13 @@ export async function reconcileMcpServers(
   response: SDKControlMcpSetServersResponse
   newState: DynamicMcpState
 }> {
-  const currentNames = new Set(Object.keys(currentState.configs))
   const desiredNames = new Set(Object.keys(desiredConfigs))
-
-  const toRemove = [...currentNames].filter(n => !desiredNames.has(n))
-  const toAdd = [...desiredNames].filter(n => !currentNames.has(n))
-
-  // Check for config changes (same name, different config)
-  const toCheck = [...currentNames].filter(n => desiredNames.has(n))
-  const toReplace = toCheck.filter(name => {
-    const currentConfig = currentState.configs[name]
-    const desiredConfigRaw = desiredConfigs[name]
-    if (!currentConfig || !desiredConfigRaw) return true
-    const desiredConfig = toScopedConfig(desiredConfigRaw)
-    return !areMcpConfigsEqual(currentConfig, desiredConfig)
-  })
+  const { toRemove, toAdd, toReplace } = planMcpServerReconciliation(
+    currentState.configs,
+    desiredConfigs,
+    (currentConfig, desiredConfig) =>
+      areMcpConfigsEqual(currentConfig, toScopedConfig(desiredConfig)),
+  )
 
   const removed: string[] = []
   const added: string[] = []

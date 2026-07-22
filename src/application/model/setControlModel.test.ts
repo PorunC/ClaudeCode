@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { createSetControlModelUseCases } from './setControlModel.js'
+import {
+  createInteractiveRemoteControlModelHandler,
+  createSetControlModelUseCases,
+} from './setControlModel.js'
 
 function createUseCases(trace: string[]) {
   return createSetControlModelUseCases({
@@ -57,6 +60,85 @@ describe('set model Application control flows', () => {
     createUseCases(trace).setBridgeModel(undefined)
 
     expect(trace).toEqual(['active:undefined', 'override:undefined'])
+  })
+
+  test('applies interactive overrides before projecting session state', () => {
+    type State = { model: string | null; retained: string }
+    const trace: string[] = []
+    let currentState: State = { model: 'old-model', retained: 'value' }
+    const handleModel = createInteractiveRemoteControlModelHandler<State>({
+      setModelOverride: model => trace.push(`override:${model}`),
+      getSessionModel(state) {
+        trace.push('session:get')
+        return state.model
+      },
+      setSessionModel(state, model) {
+        trace.push(`session:set:${model}`)
+        return { ...state, model }
+      },
+    })
+
+    handleModel({
+      model: 'default',
+      updateState(updater) {
+        trace.push('state:update')
+        currentState = updater(currentState)
+      },
+    })
+
+    expect(currentState).toEqual({ model: null, retained: 'value' })
+    expect(trace).toEqual([
+      'override:null',
+      'state:update',
+      'session:get',
+      'session:set:null',
+    ])
+  })
+
+  test('preserves matching interactive session state references', () => {
+    type State = { model: string | null }
+    const initial: State = { model: 'custom-model' }
+    let currentState = initial
+    const trace: string[] = []
+    const handleModel = createInteractiveRemoteControlModelHandler<State>({
+      setModelOverride: model => trace.push(`override:${model}`),
+      getSessionModel: state => state.model,
+      setSessionModel() {
+        throw new Error('must not project matching state')
+      },
+    })
+
+    handleModel({
+      model: 'custom-model',
+      updateState(updater) {
+        currentState = updater(currentState)
+      },
+    })
+
+    expect(currentState).toBe(initial)
+    expect(trace).toEqual(['override:custom-model'])
+  })
+
+  test('does not project state when the concrete override rejects', () => {
+    const overrideError = new Error('override failed')
+    let updated = false
+    const handleModel = createInteractiveRemoteControlModelHandler({
+      setModelOverride() {
+        throw overrideError
+      },
+      getSessionModel: () => null,
+      setSessionModel: state => state,
+    })
+
+    expect(() =>
+      handleModel({
+        model: 'custom-model',
+        updateState() {
+          updated = true
+        },
+      }),
+    ).toThrow(overrideError)
+    expect(updated).toBeFalse()
   })
 
   test('depends only on Domain policy and injected ports', async () => {

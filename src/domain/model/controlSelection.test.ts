@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   classifyBridgeModelSelection,
   classifySdkControlModelSelection,
+  resolveInteractiveBridgeModelOverride,
 } from './controlSelection.js'
 
 describe('model control selection rules', () => {
@@ -36,6 +37,15 @@ describe('model control selection rules', () => {
       type: 'explicit',
       model: '',
     })
+  })
+
+  test('clears interactive overrides for missing and default values', () => {
+    expect(resolveInteractiveBridgeModelOverride(undefined)).toBeNull()
+    expect(resolveInteractiveBridgeModelOverride('default')).toBeNull()
+    expect(resolveInteractiveBridgeModelOverride('')).toBe('')
+    expect(resolveInteractiveBridgeModelOverride('custom-model')).toBe(
+      'custom-model',
+    )
   })
 
   test('has no runtime, SDK, or side-effect dependencies', async () => {

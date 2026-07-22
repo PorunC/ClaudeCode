@@ -9,6 +9,7 @@ import { createInteractiveRemoteControlPermissionRuntime } from './bootstrap/rem
 import { handleInteractiveRemoteControlInboundMessage } from './bootstrap/remoteControlInboundMessages.js';
 import { publishInteractiveRemoteControlSystemInit } from './bootstrap/remoteControlSystemInit.js';
 import { handleInteractiveRemoteControlPermissionMode } from './bootstrap/remoteControlPermissionMode.js';
+import { handleInteractiveRemoteControlModel } from './bootstrap/remoteControlModel.js';
 import type { AppState } from './state/AppStateStore.js';
 import type { FpsMetrics } from './utils/fpsTracker.js';
 type AppWrapperProps = {
@@ -22,7 +23,7 @@ type ProductionQueryDepsModule = {
 function loadProductionQueryDeps(): QueryDeps {
   return (require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule).productionDeps();
 }
-export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: Omit<REPLProps, 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage' | 'publishRemoteControlSystemInit' | 'handleRemoteControlPermissionMode'>, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
+export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: Omit<REPLProps, 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage' | 'publishRemoteControlSystemInit' | 'handleRemoteControlPermissionMode' | 'handleRemoteControlModel'>, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
   const [{ App }, { REPL }, { hookHelperCommandRuntime }, {
     HookHelperCommandRuntimeProvider
   }, { permissionRequestHookRuntime }, {
@@ -38,7 +39,7 @@ export async function launchRepl(root: Root, appProps: AppWrapperProps, replProp
   await renderAndRun(root, <App {...appProps}>
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
-          <REPL {...replProps} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} publishRemoteControlSystemInit={publishInteractiveRemoteControlSystemInit} handleRemoteControlPermissionMode={handleInteractiveRemoteControlPermissionMode} />
+          <REPL {...replProps} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} publishRemoteControlSystemInit={publishInteractiveRemoteControlSystemInit} handleRemoteControlPermissionMode={handleInteractiveRemoteControlPermissionMode} handleRemoteControlModel={handleInteractiveRemoteControlModel} />
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>
     </App>);

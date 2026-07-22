@@ -1,6 +1,5 @@
 import { feature } from 'bun:bundle';
 import React, { useCallback, useEffect, useRef } from 'react';
-import { setMainLoopModelOverride } from '../bootstrap/state.js';
 import type { BridgePermissionCallbacks } from '../bridge/bridgePermissionCallbacks.js';
 import { buildBridgeConnectUrl } from '../bridge/bridgeStatusUtil.js';
 import type { BridgeState, ReplBridgeHandle } from '../bridge/replBridge.js';
@@ -23,6 +22,7 @@ import type { RemoteControlPermissionRuntime, RemoteControlPermissionRuntimeFact
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import type { RemoteControlSystemInitAgent, RemoteControlSystemInitPublisher } from '../application/bridge/publishRemoteControlSystemInit.js';
 import type { RemoteControlPermissionModeHandler } from '../application/bridge/handleRemoteControlPermissionMode.js';
+import type { InteractiveRemoteControlModelHandler as RemoteControlModelHandler } from '../application/model/setControlModel.js';
 import { projectRemoteControlState } from '../domain/session/remoteControlState.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
@@ -54,7 +54,8 @@ export type InteractiveRemoteControlPermissionRuntime = RemoteControlPermissionR
 export type InteractiveRemoteControlPermissionRuntimeFactory = RemoteControlPermissionRuntimeFactory<ReplBridgeHandle, BridgePermissionCallbacks>;
 export type InteractiveRemoteControlSystemInitPublisher = RemoteControlSystemInitPublisher<Command, RemoteControlSystemInitAgent, ReplBridgeHandle>;
 export type InteractiveRemoteControlPermissionModeHandler = RemoteControlPermissionModeHandler<PermissionMode, AppState>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler): {
+export type InteractiveRemoteControlModelHandler = RemoteControlModelHandler<AppState>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -294,14 +295,9 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   abortControllerRef.current?.abort();
                 },
                 onSetModel(model) {
-                  const resolved = model === 'default' ? null : model ?? null;
-                  setMainLoopModelOverride(resolved);
-                  setAppState(prev_10 => {
-                    if (prev_10.mainLoopModelForSession === resolved) return prev_10;
-                    return {
-                      ...prev_10,
-                      mainLoopModelForSession: resolved
-                    };
+                  handleRemoteControlModel({
+                    model,
+                    updateState: setAppState
                   });
                 },
                 onSetMaxThinkingTokens(maxTokens) {

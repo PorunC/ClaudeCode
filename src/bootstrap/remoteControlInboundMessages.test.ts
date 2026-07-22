@@ -43,7 +43,7 @@ describe('remote control inbound message Bootstrap composition', () => {
       'handleRemoteControlInboundMessage={handleRemoteControlInboundMessage}',
     )
     expect(replSource).toContain(
-      'mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage, publishRemoteControlSystemInit, handleRemoteControlPermissionMode)',
+      'mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage, publishRemoteControlSystemInit, handleRemoteControlPermissionMode, handleRemoteControlModel)',
     )
     expect(hookSource).toContain(
       'onInboundMessage: handleRemoteControlInboundMessage',

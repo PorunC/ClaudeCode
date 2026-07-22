@@ -33,3 +33,10 @@ export function classifyBridgeModelSelection(
   if (requestedModel === 'default') return { type: 'default' }
   return { type: 'explicit', model: requestedModel }
 }
+
+/** Resolve the interactive bridge value, where default clears the override. */
+export function resolveInteractiveBridgeModelOverride(
+  requestedModel: string | undefined,
+): string | null {
+  return requestedModel === 'default' ? null : requestedModel ?? null
+}

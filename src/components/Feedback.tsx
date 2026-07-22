@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { readFile, stat } from 'fs/promises';
 import * as React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { getLastAPIRequest } from 'src/bootstrap/state.js';
@@ -22,7 +21,7 @@ import { type GitRepoState, getGitState, getIsGit } from '../utils/git.js';
 import { getAuthHeaders, getUserAgent } from '../utils/http.js';
 import { getInMemoryErrors, logError } from '../utils/log.js';
 import { isEssentialTrafficOnly } from '../utils/privacyLevel.js';
-import { extractTeammateTranscriptsFromTasks, getTranscriptPath, loadAllSubagentTranscriptsFromDisk, MAX_TRANSCRIPT_READ_BYTES } from '../utils/sessionStorage.js';
+import { extractTeammateTranscriptsFromTasks, loadAllSubagentTranscriptsFromDisk } from '../utils/sessionStorage.js';
 import { jsonStringify } from '../utils/slowOperations.js';
 import { asSystemPrompt } from '../utils/systemPromptType.js';
 import { redactSensitiveInfo } from '../shared/security/redactSensitiveInfo.js';
@@ -51,6 +50,7 @@ type Props = {
       messages?: Message[];
     };
   };
+  loadRawTranscript?: () => Promise<string | null>;
 };
 type Step = 'userInput' | 'consent' | 'submitting' | 'done';
 type FeedbackData = {
@@ -95,29 +95,13 @@ function getSanitizedErrorLogs(): Array<{
     return errorCopy;
   });
 }
-async function loadRawTranscriptJsonl(): Promise<string | null> {
-  try {
-    const transcriptPath = getTranscriptPath();
-    const {
-      size
-    } = await stat(transcriptPath);
-    if (size > MAX_TRANSCRIPT_READ_BYTES) {
-      logForDebugging(`Skipping raw transcript read: file too large (${size} bytes)`, {
-        level: 'warn'
-      });
-      return null;
-    }
-    return await readFile(transcriptPath, 'utf-8');
-  } catch {
-    return null;
-  }
-}
 export function Feedback({
   abortSignal,
   messages,
   initialDescription,
   onDone,
-  backgroundTasks = {}
+  backgroundTasks = {},
+  loadRawTranscript = async () => null,
 }: Props): React.ReactNode {
   const [step, setStep] = useState<Step>('userInput');
   const [cursorOffset, setCursorOffset] = useState(0);
@@ -158,7 +142,7 @@ export function Feedback({
     // Extract last assistant message ID from messages array
     const lastAssistantMessage = getLastAssistantMessage(messages);
     const lastAssistantMessageId = lastAssistantMessage?.requestId ?? null;
-    const [diskTranscripts, rawTranscriptJsonl] = await Promise.all([loadAllSubagentTranscriptsFromDisk(), loadRawTranscriptJsonl()]);
+    const [diskTranscripts, rawTranscriptJsonl] = await Promise.all([loadAllSubagentTranscriptsFromDisk(), loadRawTranscript()]);
     const teammateTranscripts = extractTeammateTranscriptsFromTasks(backgroundTasks);
     const subagentTranscripts = {
       ...diskTranscripts,
@@ -208,7 +192,7 @@ export function Feedback({
       // Stay on userInput step so user can retry with their content preserved
       setStep('userInput');
     }
-  }, [description, envInfo.isGit, messages]);
+  }, [description, envInfo.isGit, loadRawTranscript, messages]);
 
   // Handle cancel - this will be called by Dialog's automatic Esc handling
   const handleCancel = useCallback(() => {

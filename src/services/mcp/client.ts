@@ -62,6 +62,7 @@ import {
 import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFailure.js'
 import { prepareMcpConnectionMetadata } from '../../application/mcp/connectionMetadata.js'
 import { reportMcpIdeConnectionSuccess } from '../../application/mcp/ideConnectionSuccess.js'
+import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -1305,70 +1306,22 @@ export async function reconnectMcpServerImpl(
   commands: Command[]
   resources?: ServerResource[]
 }> {
-  try {
-    // Invalidate the keychain cache so we read fresh credentials from disk.
-    // This is necessary when another process (e.g. the VS Code extension host)
-    // has modified stored tokens (cleared auth, saved new OAuth tokens) and then
-    // asks the CLI subprocess to reconnect.  Without this, the subprocess would
-    // use stale cached data and never notice the tokens were removed.
-    clearKeychainCache()
-
-    await clearServerCache(name, config)
-    const client = await connectToServer(name, config)
-
-    if (client.type !== 'connected') {
-      return {
-        client,
-        tools: [],
-        commands: [],
-      }
-    }
-
-    if (config.type === 'claudeai-proxy') {
-      markClaudeAiMcpConnected(name)
-    }
-
-    const supportsResources = !!client.capabilities?.resources
-
-    const [tools, mcpCommands, mcpSkills, resources] = await Promise.all([
-      fetchToolsForClient(client),
-      fetchCommandsForClient(client),
-      feature('MCP_SKILLS') && supportsResources
-        ? fetchMcpSkillsForClient!(client)
-        : Promise.resolve([]),
-      supportsResources ? fetchResourcesForClient(client) : Promise.resolve([]),
-    ])
-    const commands = [...mcpCommands, ...mcpSkills]
-
-    // Check if we need to add resource tools
-    const resourceTools: Tool[] = []
-    if (supportsResources) {
-      // Only add resource tools if no other server has them
-      const hasResourceTools = [ListMcpResourcesTool, ReadMcpResourceTool].some(
-        tool => tools.some(t => toolMatchesName(t, tool.name)),
-      )
-      if (!hasResourceTools) {
-        resourceTools.push(ListMcpResourcesTool, ReadMcpResourceTool)
-      }
-    }
-
-    return {
-      client,
-      tools: [...tools, ...resourceTools],
-      commands,
-      resources: resources.length > 0 ? resources : undefined,
-    }
-  } catch (error) {
-    // Handle errors gracefully - connection might have closed during fetch
-    logMCPError(name, `Error during reconnection: ${errorMessage(error)}`)
-
-    // Return with failed status
-    return {
-      client: { name, type: 'failed' as const, config },
-      tools: [],
-      commands: [],
-    }
-  }
+  return reconnectMcpServer(name, config, {
+    // IDE extension hosts can update stored OAuth tokens before reconnecting.
+    clearCredentialCache: clearKeychainCache,
+    clearServerCache,
+    connect: connectToServer,
+    markProxyConnected: markClaudeAiMcpConnected,
+    isSkillsEnabled: () => feature('MCP_SKILLS') ? true : false,
+    fetchTools: fetchToolsForClient,
+    fetchCommands: fetchCommandsForClient,
+    fetchSkills: client => fetchMcpSkillsForClient!(client),
+    fetchResources: fetchResourcesForClient,
+    resourceTools: [ListMcpResourcesTool, ReadMcpResourceTool],
+    toolMatchesName,
+    formatError: errorMessage,
+    logError: (serverName, message) => logMCPError(serverName, message),
+  })
 }
 
 function createMcpAuthToolForClient(

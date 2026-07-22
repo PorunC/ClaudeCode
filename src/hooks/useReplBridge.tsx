@@ -27,6 +27,7 @@ import { isBypassPermissionsModeDisabled } from '../utils/permissions/permission
 import { getAutoModeUnavailableReason, isAutoModeGateEnabled, transitionPermissionMode } from '../bootstrap/permissionModeTransitions.js';
 import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBridge.js';
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
+import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -62,11 +63,18 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
   // bridge reconnections so Bridge #2+ only sends new messages — sending
   // duplicate UUIDs causes the server to kill the WebSocket.
   const flushedUUIDsRef = useRef(new Set<string>());
-  const failureTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Persists across effect re-runs (unlike the effect's local state). Reset
   // only on successful init. Hits MAX_CONSECUTIVE_INIT_FAILURES → fuse blown
   // for the session, regardless of replBridgeEnabled re-toggling.
-  const consecutiveFailuresRef = useRef(0);
+  const failureSupervisorRef = useRef<RemoteControlFailureSupervisor | null>(null);
+  if (feature('BRIDGE_MODE') && !failureSupervisorRef.current) {
+    failureSupervisorRef.current = createRemoteControlFailureSupervisor({
+      maxConsecutiveFailures: MAX_CONSECUTIVE_INIT_FAILURES,
+      scheduleDismiss: callback => setTimeout(callback, BRIDGE_FAILURE_DISMISS_MS),
+      cancelDismiss: clearTimeout
+    });
+  }
+  const failureSupervisor = failureSupervisorRef.current;
   const setAppState = useSetAppState();
   const commandsRef = useRef(commands);
   commandsRef.current = commands;
@@ -126,8 +134,9 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
           priority: 'immediate'
         });
       }
-      if (consecutiveFailuresRef.current >= MAX_CONSECUTIVE_INIT_FAILURES) {
-        logForDebugging(`[bridge:repl] Hook: ${consecutiveFailuresRef.current} consecutive init failures, not retrying this session`);
+      const initializationDecision = failureSupervisor?.getInitializationDecision();
+      if (initializationDecision?.type === 'fused') {
+        logForDebugging(`[bridge:repl] Hook: ${initializationDecision.consecutiveFailures} consecutive init failures, not retrying this session`);
         // Clear replBridgeEnabled so /remote-control doesn't mistakenly show
         // BridgeDisconnectDialog for a bridge that never connected.
         const fuseHint = 'disabled after repeated failures · restart to retry';
@@ -354,7 +363,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 break;
               case 'failed':
                 // Clear any previous failure dismiss timer
-                clearTimeout(failureTimeoutRef.current);
+                failureSupervisor?.clearDismiss();
                 notifyBridgeFailed(detail_0);
                 setAppState(prev_5 => ({
                   ...prev_5,
@@ -364,9 +373,8 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   replBridgeConnected: false
                 }));
                 // Auto-disable after timeout so the hook stops retrying.
-                failureTimeoutRef.current = setTimeout(() => {
+                failureSupervisor?.scheduleDismiss(() => {
                   if (cancelled) return;
-                  failureTimeoutRef.current = undefined;
                   setAppState(prev_6 => {
                     if (!prev_6.replBridgeError) return prev_6;
                     return {
@@ -375,7 +383,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                       replBridgeError: undefined
                     };
                   });
-                }, BRIDGE_FAILURE_DISMISS_MS);
+                });
                 break;
             }
           }
@@ -510,16 +518,15 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
             // cases (no_oauth, policy_denied, etc.) onStateChange('failed')
             // already fired with a specific hint. The GrowthBook-gate-off case
             // is intentionally silent — not a failure, just not rolled out.
-            consecutiveFailuresRef.current++;
-            logForDebugging(`[bridge:repl] Init returned null (precondition or session creation failed); consecutive failures: ${consecutiveFailuresRef.current}`);
-            clearTimeout(failureTimeoutRef.current);
+            const consecutiveFailures = failureSupervisor?.recordFailure() ?? 0;
+            logForDebugging(`[bridge:repl] Init returned null (precondition or session creation failed); consecutive failures: ${consecutiveFailures}`);
+            failureSupervisor?.clearDismiss();
             setAppState(prev_13 => ({
               ...prev_13,
               replBridgeError: prev_13.replBridgeError ?? 'check debug logs for details'
             }));
-            failureTimeoutRef.current = setTimeout(() => {
+            failureSupervisor?.scheduleDismiss(() => {
               if (cancelled) return;
-              failureTimeoutRef.current = undefined;
               setAppState(prev_14 => {
                 if (!prev_14.replBridgeError) return prev_14;
                 return {
@@ -528,12 +535,12 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   replBridgeError: undefined
                 };
               });
-            }, BRIDGE_FAILURE_DISMISS_MS);
+            });
             return;
           }
           handleRef.current = handle_0;
           setReplBridgeHandle(handle_0);
-          consecutiveFailuresRef.current = 0;
+          failureSupervisor?.recordSuccess();
           // Skip initial messages in the forwarding effect — they were
           // already loaded as session events during creation.
           messageForwarder?.markCurrentMessagesForwarded(initialMessageCount);
@@ -637,18 +644,17 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
           // into the UI. Also fixes pre-existing spurious setAppState/
           // setMessages on cancelled throws.
           if (cancelled) return;
-          consecutiveFailuresRef.current++;
+          const consecutiveFailures = failureSupervisor?.recordFailure() ?? 0;
           const errMsg = errorMessage(err);
-          logForDebugging(`[bridge:repl] Init failed: ${errMsg}; consecutive failures: ${consecutiveFailuresRef.current}`);
-          clearTimeout(failureTimeoutRef.current);
+          logForDebugging(`[bridge:repl] Init failed: ${errMsg}; consecutive failures: ${consecutiveFailures}`);
+          failureSupervisor?.clearDismiss();
           notifyBridgeFailed(errMsg);
           setAppState(prev_0 => ({
             ...prev_0,
             replBridgeError: errMsg
           }));
-          failureTimeoutRef.current = setTimeout(() => {
+          failureSupervisor?.scheduleDismiss(() => {
             if (cancelled) return;
-            failureTimeoutRef.current = undefined;
             setAppState(prev_1 => {
               if (!prev_1.replBridgeError) return prev_1;
               return {
@@ -657,7 +663,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 replBridgeError: undefined
               };
             });
-          }, BRIDGE_FAILURE_DISMISS_MS);
+          });
           if (!outboundOnly) {
             setMessages(prev_2 => [...prev_2, createSystemMessage(`Remote Control failed to connect: ${errMsg}`, 'warning')]);
           }
@@ -665,8 +671,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
       })();
       return () => {
         cancelled = true;
-        clearTimeout(failureTimeoutRef.current);
-        failureTimeoutRef.current = undefined;
+        failureSupervisor?.clearDismiss();
         if (handleRef.current) {
           logForDebugging(`[bridge:repl] Hook cleanup: starting teardown for env=${handleRef.current.environmentId} session=${handleRef.current.bridgeSessionId}`);
           teardownPromiseRef.current = handleRef.current.teardown();

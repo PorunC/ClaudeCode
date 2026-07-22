@@ -54,6 +54,12 @@ import {
 import { cleanupMcpConnection } from '../../application/mcp/connectionCleanup.js'
 import { registerMcpConnectionEventHandlers } from '../../application/mcp/connectionEventHandlers.js'
 import { clearMcpServerCache } from '../../application/mcp/clearServerCache.js'
+import {
+  reportMcpConnectionFailed,
+  reportMcpConnectionSucceeded,
+  type McpConnectionFailureReport,
+  type McpConnectionSuccessReport,
+} from '../../application/mcp/connectionOutcome.js'
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import { getLoggingSafeMcpBaseUrl } from './utils.js'
@@ -241,6 +247,48 @@ function mcpBaseUrlAnalytics(serverRef: ScopedMcpServerConfig): {
           url as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
       }
     : {}
+}
+
+function recordMcpConnectionSucceeded(
+  report: McpConnectionSuccessReport,
+): void {
+  logEvent('tengu_mcp_server_connection_succeeded', {
+    connectionDurationMs: report.connectionDurationMs,
+    transportType:
+      report.transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    totalServers: report.totalServers,
+    stdioCount: report.stdioCount,
+    sseCount: report.sseCount,
+    httpCount: report.httpCount,
+    sseIdeCount: report.sseIdeCount,
+    wsIdeCount: report.wsIdeCount,
+    ...(report.mcpServerBaseUrl
+      ? {
+          mcpServerBaseUrl:
+            report.mcpServerBaseUrl as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+        }
+      : {}),
+  })
+}
+
+function recordMcpConnectionFailed(report: McpConnectionFailureReport): void {
+  logEvent('tengu_mcp_server_connection_failed', {
+    connectionDurationMs: report.connectionDurationMs,
+    totalServers: report.totalServers,
+    stdioCount: report.stdioCount,
+    sseCount: report.sseCount,
+    httpCount: report.httpCount,
+    sseIdeCount: report.sseIdeCount,
+    wsIdeCount: report.wsIdeCount,
+    transportType:
+      report.transportType as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+    ...(report.mcpServerBaseUrl
+      ? {
+          mcpServerBaseUrl:
+            report.mcpServerBaseUrl as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+        }
+      : {}),
+  })
 }
 
 /**
@@ -891,18 +939,13 @@ export const connectToServer = memoize(
         await cleanup()
       }
 
-      const connectionDurationMs = Date.now() - connectStartTime
-      logEvent('tengu_mcp_server_connection_succeeded', {
-        connectionDurationMs,
-        transportType: (serverRef.type ??
-          'stdio') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        totalServers: serverStats?.totalServers,
-        stdioCount: serverStats?.stdioCount,
-        sseCount: serverStats?.sseCount,
-        httpCount: serverStats?.httpCount,
-        sseIdeCount: serverStats?.sseIdeCount,
-        wsIdeCount: serverStats?.wsIdeCount,
-        ...mcpBaseUrlAnalytics(serverRef),
+      reportMcpConnectionSucceeded({
+        connectionStartTime: connectStartTime,
+        now: Date.now,
+        transportType: serverRef.type,
+        serverStats,
+        getMcpServerBaseUrl: () => getLoggingSafeMcpBaseUrl(serverRef),
+        recordSuccess: recordMcpConnectionSucceeded,
       })
       return {
         name,
@@ -915,37 +958,30 @@ export const connectToServer = memoize(
         cleanup: wrappedCleanup,
       }
     } catch (error) {
-      const connectionDurationMs = Date.now() - connectStartTime
-      logEvent('tengu_mcp_server_connection_failed', {
-        connectionDurationMs,
-        totalServers: serverStats?.totalServers || 1,
-        stdioCount:
-          serverStats?.stdioCount || (serverRef.type === 'stdio' ? 1 : 0),
-        sseCount: serverStats?.sseCount || (serverRef.type === 'sse' ? 1 : 0),
-        httpCount:
-          serverStats?.httpCount || (serverRef.type === 'http' ? 1 : 0),
-        sseIdeCount:
-          serverStats?.sseIdeCount || (serverRef.type === 'sse-ide' ? 1 : 0),
-        wsIdeCount:
-          serverStats?.wsIdeCount || (serverRef.type === 'ws-ide' ? 1 : 0),
-        transportType: (serverRef.type ??
-          'stdio') as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        ...mcpBaseUrlAnalytics(serverRef),
-      })
-      logMCPDebug(
-        name,
-        `Connection failed after ${connectionDurationMs}ms: ${errorMessage(error)}`,
+      const formattedError = reportMcpConnectionFailed(
+        {
+          connectionStartTime: connectStartTime,
+          now: Date.now,
+          transportType: serverRef.type,
+          serverStats,
+          getMcpServerBaseUrl: () => getLoggingSafeMcpBaseUrl(serverRef),
+          recordFailure: recordMcpConnectionFailed,
+          logDebug: message => logMCPDebug(name, message),
+          logError: message => logMCPError(name, message),
+          formatError: errorMessage,
+          closeInProcessServer: inProcessServer
+            ? () => {
+                inProcessServer.close().catch(() => {})
+              }
+            : undefined,
+        },
+        error,
       )
-      logMCPError(name, `Connection failed: ${errorMessage(error)}`)
-
-      if (inProcessServer) {
-        inProcessServer.close().catch(() => {})
-      }
       return {
         name,
         type: 'failed' as const,
         config: serverRef,
-        error: errorMessage(error),
+        error: formattedError,
       }
     }
   },

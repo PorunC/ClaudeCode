@@ -65,6 +65,14 @@ import {
   normalizeMcpToolSearchHint,
 } from '../../domain/mcp/toolProjection.js'
 export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
+import {
+  advanceMcpConnectionErrorCount,
+  describeMcpConnectionError,
+  isMcpReconnectExhaustedError,
+  isMcpRemoteRecoveryTransport,
+  isMcpSessionRecoveryTransport,
+  MCP_TERMINAL_CONNECTION_ERROR_LIMIT,
+} from '../../domain/mcp/connectionRecovery.js'
 import { processMCPResult } from '../../infrastructure/mcp/resultProcessing.js'
 import {
   createClaudeAiProxyFetch,
@@ -851,9 +859,8 @@ export const connectToServer = memoize(
 
       // The SDK's transport calls onerror on connection failures but doesn't call onclose,
       // which CC uses to trigger reconnection. We bridge this gap by tracking consecutive
-      // terminal errors and manually closing after MAX_ERRORS_BEFORE_RECONNECT failures.
+      // terminal errors and manually closing after the Domain policy limit.
       let consecutiveConnectionErrors = 0
-      const MAX_ERRORS_BEFORE_RECONNECT = 3
 
       // Guard against re-entry: close() aborts in-flight streams which may fire
       // onerror again before the close chain completes.
@@ -874,22 +881,6 @@ export const connectToServer = memoize(
         })
       }
 
-      const isTerminalConnectionError = (msg: string): boolean => {
-        return (
-          msg.includes('ECONNRESET') ||
-          msg.includes('ETIMEDOUT') ||
-          msg.includes('EPIPE') ||
-          msg.includes('EHOSTUNREACH') ||
-          msg.includes('ECONNREFUSED') ||
-          msg.includes('Body Timeout Error') ||
-          msg.includes('terminated') ||
-          // SDK SSE reconnection intermediate errors — may be wrapped around the
-          // actual network error, so the substrings above won't match
-          msg.includes('SSE stream disconnected') ||
-          msg.includes('Failed to reconnect SSE stream')
-        )
-      }
-
       // Enhanced error handler with detailed logging
       client.onerror = (error: Error) => {
         const uptime = Date.now() - connectionStartTime
@@ -904,45 +895,14 @@ export const connectToServer = memoize(
 
         // Log specific error details for debugging
         if (error.message) {
-          if (error.message.includes('ECONNRESET')) {
-            logMCPDebug(
-              name,
-              `Connection reset - server may have crashed or restarted`,
-            )
-          } else if (error.message.includes('ETIMEDOUT')) {
-            logMCPDebug(
-              name,
-              `Connection timeout - network issue or server unresponsive`,
-            )
-          } else if (error.message.includes('ECONNREFUSED')) {
-            logMCPDebug(name, `Connection refused - server may be down`)
-          } else if (error.message.includes('EPIPE')) {
-            logMCPDebug(
-              name,
-              `Broken pipe - server closed connection unexpectedly`,
-            )
-          } else if (error.message.includes('EHOSTUNREACH')) {
-            logMCPDebug(name, `Host unreachable - network connectivity issue`)
-          } else if (error.message.includes('ESRCH')) {
-            logMCPDebug(
-              name,
-              `Process not found - stdio server process terminated`,
-            )
-          } else if (error.message.includes('spawn')) {
-            logMCPDebug(
-              name,
-              `Failed to spawn process - check command and permissions`,
-            )
-          } else {
-            logMCPDebug(name, `Connection error: ${error.message}`)
-          }
+          logMCPDebug(name, describeMcpConnectionError(error.message))
         }
 
         // For HTTP transports, detect session expiry (404 + JSON-RPC -32001)
         // and close the transport so pending tool calls reject and the next
         // call reconnects with a fresh session ID.
         if (
-          (transportType === 'http' || transportType === 'claudeai-proxy') &&
+          isMcpSessionRecoveryTransport(transportType) &&
           isMcpSessionExpiredError(error)
         ) {
           logMCPDebug(
@@ -958,16 +918,12 @@ export const connectToServer = memoize(
 
         // For remote transports (SSE/HTTP), track terminal connection errors
         // and trigger reconnection via close if we see repeated failures.
-        if (
-          transportType === 'sse' ||
-          transportType === 'http' ||
-          transportType === 'claudeai-proxy'
-        ) {
+        if (isMcpRemoteRecoveryTransport(transportType)) {
           // The SDK's StreamableHTTP transport fires this after exhausting its
           // own SSE reconnect attempts (default maxRetries: 2) — but it never
           // calls onclose, so pending callTool() promises hang indefinitely.
           // This is the definitive "transport gave up" signal.
-          if (error.message.includes('Maximum reconnection attempts')) {
+          if (isMcpReconnectExhaustedError(error.message)) {
             closeTransportAndRejectPending('SSE reconnection exhausted')
             if (originalOnerror) {
               originalOnerror(error)
@@ -975,20 +931,20 @@ export const connectToServer = memoize(
             return
           }
 
-          if (isTerminalConnectionError(error.message)) {
-            consecutiveConnectionErrors++
+          const transition = advanceMcpConnectionErrorCount(
+            consecutiveConnectionErrors,
+            error.message,
+          )
+          consecutiveConnectionErrors = transition.nextCount
+          if (transition.isTerminal) {
             logMCPDebug(
               name,
-              `Terminal connection error ${consecutiveConnectionErrors}/${MAX_ERRORS_BEFORE_RECONNECT}`,
+              `Terminal connection error ${transition.observedCount}/${MCP_TERMINAL_CONNECTION_ERROR_LIMIT}`,
             )
 
-            if (consecutiveConnectionErrors >= MAX_ERRORS_BEFORE_RECONNECT) {
-              consecutiveConnectionErrors = 0
+            if (transition.shouldReconnect) {
               closeTransportAndRejectPending('max consecutive terminal errors')
             }
-          } else {
-            // Non-terminal error (e.g., transient issue), reset counter
-            consecutiveConnectionErrors = 0
           }
         }
 

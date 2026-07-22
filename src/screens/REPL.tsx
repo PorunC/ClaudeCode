@@ -161,7 +161,7 @@ import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestio
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import type { OpenTranscriptInExternalEditor } from '../application/session/openTranscriptInExternalEditor.js';
-import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
+import type { WorkspaceSearchRuntime } from '../application/search/workspaceSearchRuntime.js';
 import { mergeClients, useMergedClients } from '../hooks/useMergedClients.js';
 import { getQuerySourceForREPL } from '../utils/promptCategory.js';
 import { useMergedTools } from '../hooks/useMergedTools.js';
@@ -632,7 +632,7 @@ export type Props = {
   remoteControlFailureRuntime: InteractiveRemoteControlFailureRuntime;
   remoteControlSessionRuntime: InteractiveRemoteControlSessionRuntime;
   openTranscriptInExternalEditor: InteractiveTranscriptExternalEditor;
-  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
+  workspaceSearchRuntime: WorkspaceSearchRuntime;
 };
 export type InteractiveTranscriptExternalEditor = OpenTranscriptInExternalEditor<MessageType[], Tools>;
 export type Screen = 'prompt' | 'transcript';
@@ -675,7 +675,7 @@ export function REPL({
   remoteControlFailureRuntime,
   remoteControlSessionRuntime,
   openTranscriptInExternalEditor,
-  openWorkspaceSearchResult
+  workspaceSearchRuntime
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -4980,7 +4980,7 @@ export function REPL({
                       {}
                       <PromptInput debug={debug} ideSelection={ideSelection} hasSuppressedDialogs={!!hasSuppressedDialogs} isLocalJSXCommandActive={isShowingLocalJSXCommand} getToolUseContext={getToolUseContext} toolPermissionContext={toolPermissionContext} setToolPermissionContext={setToolPermissionContext} apiKeyStatus={apiKeyStatus} commands={commands} agents={agentDefinitions.activeAgents} isLoading={isLoading} onExit={handleExit} verbose={verbose} messages={messages} onAutoUpdaterResult={setAutoUpdaterResult} autoUpdaterResult={autoUpdaterResult} input={inputValue} onInputChange={setInputValue} mode={inputMode} onModeChange={setInputMode} stashedPrompt={stashedPrompt} setStashedPrompt={setStashedPrompt} submitCount={submitCount} onShowMessageSelector={handleShowMessageSelector} onMessageActionsEnter={
             // Works during isLoading — edit cancels first; uuid selection survives appends.
-            feature('MESSAGE_ACTIONS') && isFullscreenEnvEnabled() && !disableMessageActions ? enterMessageActions : undefined} mcpClients={mcpClients} pastedContents={pastedContents} setPastedContents={setPastedContents} vimMode={vimMode} setVimMode={setVimMode} showBashesDialog={showBashesDialog} setShowBashesDialog={setShowBashesDialog} onSubmit={onSubmit} onAgentSubmit={onAgentSubmit} isSearchingHistory={isSearchingHistory} setIsSearchingHistory={setIsSearchingHistory} helpOpen={isHelpOpen} setHelpOpen={setIsHelpOpen} insertTextRef={feature('VOICE_MODE') ? insertTextRef : undefined} voiceInterimRange={voice.interimRange} openWorkspaceSearchResult={openWorkspaceSearchResult} />
+            feature('MESSAGE_ACTIONS') && isFullscreenEnvEnabled() && !disableMessageActions ? enterMessageActions : undefined} mcpClients={mcpClients} pastedContents={pastedContents} setPastedContents={setPastedContents} vimMode={vimMode} setVimMode={setVimMode} showBashesDialog={showBashesDialog} setShowBashesDialog={setShowBashesDialog} onSubmit={onSubmit} onAgentSubmit={onAgentSubmit} isSearchingHistory={isSearchingHistory} setIsSearchingHistory={setIsSearchingHistory} helpOpen={isHelpOpen} setHelpOpen={setIsHelpOpen} insertTextRef={feature('VOICE_MODE') ? insertTextRef : undefined} voiceInterimRange={voice.interimRange} workspaceSearchRuntime={workspaceSearchRuntime} />
                       <SessionBackgroundHint onBackgroundSession={handleBackgroundSession} isLoading={isLoading} />
                     </>}
                 {cursor &&

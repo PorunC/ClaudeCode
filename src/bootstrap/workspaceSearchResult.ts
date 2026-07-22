@@ -1,10 +1,7 @@
-import { feature } from 'bun:bundle'
 import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js'
+import { interactiveWorkspaceSearchRuntime } from './workspaceSearch.js'
 
-/** Keep search editor composition out of builds without QUICK_SEARCH. */
+/** Compatibility facade for callers that only consume result opening. */
 export const openInteractiveWorkspaceSearchResult:
-  OpenWorkspaceSearchResult = feature('QUICK_SEARCH')
-    ? require(
-        './workspaceSearchResultComposition.js'
-      ).openComposedWorkspaceSearchResult
-    : () => false
+  OpenWorkspaceSearchResult =
+    interactiveWorkspaceSearchRuntime.openResult

@@ -1,9 +1,8 @@
 import { c as _c } from "react/compiler-runtime";
-import { resolve as resolvePath } from 'path';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterOverlay } from '../context/overlayContext.js';
-import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
+import type { WorkspaceSearchRuntime } from '../application/search/workspaceSearchRuntime.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { Text } from '../ink.js';
 import { logEvent } from '../services/analytics/index.js';
@@ -11,14 +10,13 @@ import { getCwd } from '../utils/cwd.js';
 import { truncatePathMiddle, truncateToWidth } from '../utils/format.js';
 import { highlightMatch } from '../utils/highlightMatch.js';
 import { relativePath } from '../utils/permissions/filesystem.js';
-import { readFileInRange } from '../utils/readFileInRange.js';
 import { ripGrepStream } from '../utils/ripgrep.js';
 import { FuzzyPicker } from './design-system/FuzzyPicker.js';
 import { LoadingState } from './design-system/LoadingState.js';
 type Props = {
   onDone: () => void;
   onInsert: (text: string) => void;
-  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
+  workspaceSearchRuntime: WorkspaceSearchRuntime;
 };
 type Match = {
   file: string;
@@ -41,7 +39,7 @@ export function GlobalSearchDialog(t0) {
   const {
     onDone,
     onInsert,
-    openWorkspaceSearchResult
+    workspaceSearchRuntime
   } = t0;
   useRegisterOverlay("global-search");
   const {
@@ -65,8 +63,8 @@ export function GlobalSearchDialog(t0) {
   const [preview, setPreview] = useState(null);
   const abortRef = useRef(null);
   const timeoutRef = useRef(null);
-  const openWorkspaceSearchResultRef = useRef(openWorkspaceSearchResult);
-  openWorkspaceSearchResultRef.current = openWorkspaceSearchResult;
+  const workspaceSearchRuntimeRef = useRef(workspaceSearchRuntime);
+  workspaceSearchRuntimeRef.current = workspaceSearchRuntime;
   let t2;
   let t3;
   if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
@@ -93,15 +91,19 @@ export function GlobalSearchDialog(t0) {
         return;
       }
       const controller = new AbortController();
-      const absolute = resolvePath(getCwd(), focused.file);
-      const start = Math.max(0, focused.line - PREVIEW_CONTEXT_LINES - 1);
-      readFileInRange(absolute, start, PREVIEW_CONTEXT_LINES * 2 + 1, undefined, controller.signal).then(r => {
+      workspaceSearchRuntimeRef.current.loadPreview({
+        surface: 'global-search',
+        filePath: focused.file,
+        line: focused.line,
+        contextLines: PREVIEW_CONTEXT_LINES,
+        signal: controller.signal
+      }).then(r => {
         if (controller.signal.aborted) {
           return;
         }
         setPreview({
-          file: focused.file,
-          line: focused.line,
+          file: r.filePath,
+          line: r.line,
           content: r.content
         });
       }).catch(() => {
@@ -162,7 +164,7 @@ export function GlobalSearchDialog(t0) {
   let t7;
   if ($[7] !== matches.length || $[8] !== onDone) {
     t7 = m_3 => {
-      openWorkspaceSearchResultRef.current({
+      workspaceSearchRuntimeRef.current.openResult({
         surface: 'global-search',
         filePath: m_3.file,
         line: m_3.line,

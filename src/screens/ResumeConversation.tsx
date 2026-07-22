@@ -38,7 +38,7 @@ import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestio
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
 import type { InteractiveRemoteControlFailureRuntime, InteractiveRemoteControlModelHandler, InteractiveRemoteControlPermissionModeHandler, InteractiveRemoteControlPermissionRuntimeFactory, InteractiveRemoteControlSessionRuntime, InteractiveRemoteControlStateChangeHandler, InteractiveRemoteControlSystemInitPublisher, InteractiveRemoteControlThinkingHandler } from '../hooks/useReplBridge.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
-import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
+import type { WorkspaceSearchRuntime } from '../application/search/workspaceSearchRuntime.js';
 import type { ToolUseContext } from '../Tool.js';
 import type { ToolPermissionContext } from '../Tool.js';
 function parsePrIdentifier(value: string): number | null {
@@ -84,7 +84,7 @@ type Props = {
   remoteControlFailureRuntime: InteractiveRemoteControlFailureRuntime;
   remoteControlSessionRuntime: InteractiveRemoteControlSessionRuntime;
   openTranscriptInExternalEditor: InteractiveTranscriptExternalEditor;
-  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
+  workspaceSearchRuntime: WorkspaceSearchRuntime;
 };
 export function ResumeConversation({
   commands,
@@ -118,7 +118,7 @@ export function ResumeConversation({
   remoteControlFailureRuntime,
   remoteControlSessionRuntime,
   openTranscriptInExternalEditor,
-  openWorkspaceSearchResult
+  workspaceSearchRuntime
 }: Props): React.ReactNode {
   const {
     rows
@@ -330,7 +330,7 @@ export function ResumeConversation({
     return <CrossProjectMessage command={crossProjectCommand} />;
   }
   if (resumeData) {
-    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} publishRemoteControlSystemInit={publishRemoteControlSystemInit} handleRemoteControlPermissionMode={handleRemoteControlPermissionMode} handleRemoteControlModel={handleRemoteControlModel} handleRemoteControlThinking={handleRemoteControlThinking} handleRemoteControlStateChange={handleRemoteControlStateChange} remoteControlFailureRuntime={remoteControlFailureRuntime} remoteControlSessionRuntime={remoteControlSessionRuntime} openTranscriptInExternalEditor={openTranscriptInExternalEditor} openWorkspaceSearchResult={openWorkspaceSearchResult} />;
+    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} publishRemoteControlSystemInit={publishRemoteControlSystemInit} handleRemoteControlPermissionMode={handleRemoteControlPermissionMode} handleRemoteControlModel={handleRemoteControlModel} handleRemoteControlThinking={handleRemoteControlThinking} handleRemoteControlStateChange={handleRemoteControlStateChange} remoteControlFailureRuntime={remoteControlFailureRuntime} remoteControlSessionRuntime={remoteControlSessionRuntime} openTranscriptInExternalEditor={openTranscriptInExternalEditor} workspaceSearchRuntime={workspaceSearchRuntime} />;
   }
   if (loading) {
     return <Box>

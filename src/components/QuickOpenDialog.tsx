@@ -3,22 +3,20 @@ import * as path from 'path';
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useRegisterOverlay } from '../context/overlayContext.js';
-import type { OpenWorkspaceSearchResult } from '../application/search/openWorkspaceSearchResult.js';
+import type { WorkspaceSearchRuntime } from '../application/search/workspaceSearchRuntime.js';
 import { generateFileSuggestions } from '../hooks/fileSuggestions.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { Text } from '../ink.js';
 import { useHookHelperCommandRuntime } from '../presentation/hookHelperCommandRuntime.js';
 import { logEvent } from '../services/analytics/index.js';
-import { getCwd } from '../utils/cwd.js';
 import { truncatePathMiddle, truncateToWidth } from '../utils/format.js';
 import { highlightMatch } from '../utils/highlightMatch.js';
-import { readFileInRange } from '../utils/readFileInRange.js';
 import { FuzzyPicker } from './design-system/FuzzyPicker.js';
 import { LoadingState } from './design-system/LoadingState.js';
 type Props = {
   onDone: () => void;
   onInsert: (text: string) => void;
-  openWorkspaceSearchResult: OpenWorkspaceSearchResult;
+  workspaceSearchRuntime: WorkspaceSearchRuntime;
 };
 const VISIBLE_RESULTS = 8;
 const PREVIEW_LINES = 20;
@@ -32,7 +30,7 @@ export function QuickOpenDialog(t0) {
   const {
     onDone,
     onInsert,
-    openWorkspaceSearchResult
+    workspaceSearchRuntime
   } = t0;
   useRegisterOverlay("quick-open");
   const hookHelperCommandRuntime = useHookHelperCommandRuntime();
@@ -53,8 +51,8 @@ export function QuickOpenDialog(t0) {
   const [focusedPath, setFocusedPath] = useState(undefined);
   const [preview, setPreview] = useState(null);
   const queryGenRef = useRef(0);
-  const openWorkspaceSearchResultRef = useRef(openWorkspaceSearchResult);
-  openWorkspaceSearchResultRef.current = openWorkspaceSearchResult;
+  const workspaceSearchRuntimeRef = useRef(workspaceSearchRuntime);
+  workspaceSearchRuntimeRef.current = workspaceSearchRuntime;
   let t2;
   let t3;
   if ($[1] === Symbol.for("react.memo_cache_sentinel")) {
@@ -107,13 +105,17 @@ export function QuickOpenDialog(t0) {
         return;
       }
       const controller = new AbortController();
-      const absolute = path.resolve(getCwd(), focusedPath);
-      readFileInRange(absolute, 0, effectivePreviewLines, undefined, controller.signal).then(r => {
+      workspaceSearchRuntimeRef.current.loadPreview({
+        surface: 'quick-open',
+        filePath: focusedPath,
+        maxLines: effectivePreviewLines,
+        signal: controller.signal
+      }).then(r => {
         if (controller.signal.aborted) {
           return;
         }
         setPreview({
-          path: focusedPath,
+          path: r.filePath,
           content: r.content
         });
       }).catch(() => {
@@ -142,7 +144,7 @@ export function QuickOpenDialog(t0) {
   let t7;
   if ($[8] !== onDone || $[9] !== results.length) {
     t7 = p_1 => {
-      openWorkspaceSearchResultRef.current({
+      workspaceSearchRuntimeRef.current.openResult({
         surface: 'quick-open',
         filePath: p_1,
         resultCount: results.length

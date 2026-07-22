@@ -1,5 +1,6 @@
 import { diffLines } from 'diff'
 import { extname, join } from 'path'
+import { insightsModelRuntime } from '../bootstrap/insightsModel.js'
 import type { RemoteHostInfo } from '../application/insights/collectRemoteSessions.js'
 import { insightsCacheRuntime } from '../bootstrap/insightsCache.js'
 import { insightsRemoteSessionRuntime } from '../bootstrap/insightsRemoteSessions.js'
@@ -7,7 +8,6 @@ import { insightsReportStore } from '../bootstrap/insightsReportStore.js'
 import { insightsReportSharingRuntime } from '../bootstrap/insightsReportSharing.js'
 import { scanInsightsSessions } from '../bootstrap/insightsSessionScan.js'
 import type { Command } from '../commands.js'
-import { extractTextContent } from '../domain/conversation/messageText.js'
 import {
   isValidSessionFacets,
   type LiteSessionInfo,
@@ -15,7 +15,6 @@ import {
   type SessionMeta,
 } from '../domain/insights/sessionModels.js'
 import { getSessionIdFromLog } from '../domain/session/sessionLogIdentity.js'
-import { queryWithModel } from '../services/api/claude.js'
 import {
   AGENT_TOOL_NAME,
   LEGACY_AGENT_TOOL_NAME,
@@ -28,7 +27,6 @@ import { getDefaultOpusModel } from '../utils/model/model.js'
 import { loadAllLogsFromSessionFile } from '../utils/sessionStorage.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
 import { countCharInString } from '../utils/stringUtils.js'
-import { asSystemPrompt } from '../utils/systemPromptType.js'
 import { escapeXmlAttr as escapeHtml } from '../utils/xml.js'
 
 // Model for facet extraction and summarization (Opus - best quality)
@@ -650,22 +648,11 @@ TRANSCRIPT CHUNK:
 
 async function summarizeTranscriptChunk(chunk: string): Promise<string> {
   try {
-    const result = await queryWithModel({
-      systemPrompt: asSystemPrompt([]),
-      userPrompt: SUMMARIZE_CHUNK_PROMPT + chunk,
-      signal: new AbortController().signal,
-      options: {
-        model: getAnalysisModel(),
-        querySource: 'insights',
-        agents: [],
-        isNonInteractiveSession: true,
-        hasAppendSystemPrompt: false,
-        mcpTools: [],
-        maxOutputTokensOverride: 500,
-      },
-    })
-
-    const text = extractTextContent(result.message.content)
+    const text = await insightsModelRuntime.run(
+      SUMMARIZE_CHUNK_PROMPT + chunk,
+      getAnalysisModel(),
+      500,
+    )
     return text || chunk.slice(0, 2000)
   } catch {
     // On error, just return truncated chunk
@@ -733,22 +720,11 @@ RESPOND WITH ONLY A VALID JSON OBJECT matching this schema:
   "brief_summary": "One sentence: what user wanted and whether they got it"
 }`
 
-    const result = await queryWithModel({
-      systemPrompt: asSystemPrompt([]),
-      userPrompt: jsonPrompt,
-      signal: new AbortController().signal,
-      options: {
-        model: getAnalysisModel(),
-        querySource: 'insights',
-        agents: [],
-        isNonInteractiveSession: true,
-        hasAppendSystemPrompt: false,
-        mcpTools: [],
-        maxOutputTokensOverride: 4096,
-      },
-    })
-
-    const text = extractTextContent(result.message.content)
+    const text = await insightsModelRuntime.run(
+      jsonPrompt,
+      getAnalysisModel(),
+      4096,
+    )
 
     // Parse JSON from response
     const jsonMatch = text.match(/\{[\s\S]*\}/)
@@ -1284,22 +1260,11 @@ async function generateSectionInsight(
   dataContext: string,
 ): Promise<{ name: string; result: unknown }> {
   try {
-    const result = await queryWithModel({
-      systemPrompt: asSystemPrompt([]),
-      userPrompt: section.prompt + '\n\nDATA:\n' + dataContext,
-      signal: new AbortController().signal,
-      options: {
-        model: getInsightsModel(),
-        querySource: 'insights',
-        agents: [],
-        isNonInteractiveSession: true,
-        hasAppendSystemPrompt: false,
-        mcpTools: [],
-        maxOutputTokensOverride: section.maxTokens,
-      },
-    })
-
-    const text = extractTextContent(result.message.content)
+    const text = await insightsModelRuntime.run(
+      section.prompt + '\n\nDATA:\n' + dataContext,
+      getInsightsModel(),
+      section.maxTokens,
+    )
 
     if (text) {
       // Parse JSON from response

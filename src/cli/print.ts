@@ -35,6 +35,7 @@ import {
   type ClaudeOAuthActiveFlow,
   type ClaudeOAuthControlSession,
 } from 'src/application/auth/runClaudeAuthenticateControlFlow.js'
+import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaudeOAuthCompletion.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -3336,43 +3337,39 @@ function runHeadlessStreaming(
           message.request.subtype === 'claude_oauth_callback' ||
           message.request.subtype === 'claude_oauth_wait_for_completion'
         ) {
-          if (!claudeOAuth) {
+          const outcome = observeClaudeOAuthCompletion({
+            session: claudeOAuthControlSession,
+            manualCode:
+              message.request.subtype === 'claude_oauth_callback'
+                ? {
+                    authorizationCode:
+                      message.request.authorizationCode as string,
+                    state: message.request.state as string,
+                  }
+                : undefined,
+            readAccount: () => {
+              const accountInfo = getAccountInformation()
+              return {
+                email: accountInfo?.email,
+                organization: accountInfo?.organization,
+                subscriptionType: accountInfo?.subscription,
+                tokenSource: accountInfo?.tokenSource,
+                apiKeySource: accountInfo?.apiKeySource,
+                apiProvider: getAPIProvider(),
+              }
+            },
+            onSuccess: account => {
+              sendControlResponseSuccess(message, { account })
+            },
+            onFailure: error => {
+              sendControlResponseError(message, errorMessage(error))
+            },
+          })
+
+          if (outcome.type === 'no-active-flow') {
             sendControlResponseError(
               message,
               'No active claude_authenticate flow',
-            )
-          } else {
-            // Inject the manual code synchronously — must happen in stdin
-            // message order so a subsequent claude_authenticate doesn't
-            // replace the service before this code lands.
-            if (message.request.subtype === 'claude_oauth_callback') {
-              claudeOAuth.service.handleManualAuthCodeInput({
-                authorizationCode: message.request.authorizationCode,
-                state: message.request.state,
-              })
-            }
-            // Detach the await — the stdin reader is serial and blocking
-            // here deadlocks claude_oauth_wait_for_completion: flow may
-            // only resolve via a future claude_oauth_callback on stdin,
-            // which can't be read while we're parked. Capture the binding;
-            // claudeOAuth is nulled in flow's own .finally.
-            const { flow } = claudeOAuth
-            void flow.then(
-              () => {
-                const accountInfo = getAccountInformation()
-                sendControlResponseSuccess(message, {
-                  account: {
-                    email: accountInfo?.email,
-                    organization: accountInfo?.organization,
-                    subscriptionType: accountInfo?.subscription,
-                    tokenSource: accountInfo?.tokenSource,
-                    apiKeySource: accountInfo?.apiKeySource,
-                    apiProvider: getAPIProvider(),
-                  },
-                })
-              },
-              (error: unknown) =>
-                sendControlResponseError(message, errorMessage(error)),
             )
           }
         } else if (message.request.subtype === 'mcp_clear_auth') {

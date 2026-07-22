@@ -94,9 +94,8 @@ import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClien
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
 import {
-  createMcpNodeWebSocketClient,
+  createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
-  type McpWebSocketClient,
 } from '../../infrastructure/mcp/connectionAdapters.js'
 export {
   processMCPResult,
@@ -409,23 +408,13 @@ export const connectToServer = memoize(
           }),
         }
 
-        let wsClient: McpWebSocketClient
-        if (typeof Bun !== 'undefined') {
-          // Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
-          // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
-          wsClient = new globalThis.WebSocket(serverRef.url, {
-            protocols: ['mcp'],
-            headers: wsHeaders,
-            proxy: getWebSocketProxyUrl(serverRef.url),
-            tls: tlsOptions || undefined,
-          } as unknown as string[])
-        } else {
-          wsClient = await createMcpNodeWebSocketClient(serverRef.url, {
-            headers: wsHeaders,
-            agent: getWebSocketProxyAgent(serverRef.url),
-            ...(tlsOptions || {}),
-          })
-        }
+        const wsClient = await createMcpWebSocketClient({
+          url: serverRef.url,
+          headers: wsHeaders,
+          tlsOptions,
+          getProxyUrl: getWebSocketProxyUrl,
+          getProxyAgent: getWebSocketProxyAgent,
+        })
         transport = new WebSocketTransport(wsClient)
       } else if (serverRef.type === 'ws') {
         logMCPDebug(
@@ -458,23 +447,13 @@ export const connectToServer = memoize(
           })}`,
         )
 
-        let wsClient: McpWebSocketClient
-        if (typeof Bun !== 'undefined') {
-          // Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
-          // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
-          wsClient = new globalThis.WebSocket(serverRef.url, {
-            protocols: ['mcp'],
-            headers: wsHeaders,
-            proxy: getWebSocketProxyUrl(serverRef.url),
-            tls: tlsOptions || undefined,
-          } as unknown as string[])
-        } else {
-          wsClient = await createMcpNodeWebSocketClient(serverRef.url, {
-            headers: wsHeaders,
-            agent: getWebSocketProxyAgent(serverRef.url),
-            ...(tlsOptions || {}),
-          })
-        }
+        const wsClient = await createMcpWebSocketClient({
+          url: serverRef.url,
+          headers: wsHeaders,
+          tlsOptions,
+          getProxyUrl: getWebSocketProxyUrl,
+          getProxyAgent: getWebSocketProxyAgent,
+        })
         transport = new WebSocketTransport(wsClient)
       } else if (serverRef.type === 'http') {
         logMCPDebug(name, `Initializing HTTP transport to ${serverRef.url}`)

@@ -14,6 +14,27 @@ export type WebSocketModuleLoader = () => Promise<{
   default: WebSocketConstructor
 }>
 
+export type BunMcpWebSocketOptions = {
+  protocols: string[]
+  headers: Record<string, string>
+  proxy?: string
+  tls?: object
+}
+
+export type CreateMcpWebSocketClientOptions = {
+  url: string
+  headers: Record<string, string>
+  tlsOptions?: object
+  isBunRuntime?: boolean
+  getProxyUrl: (url: string) => string | undefined
+  getProxyAgent: (url: string) => unknown
+  createBunClient?: (
+    url: string,
+    options: BunMcpWebSocketOptions,
+  ) => McpWebSocketClient
+  createNodeClient?: typeof createMcpNodeWebSocketClient
+}
+
 const loadWebSocketModule: WebSocketModuleLoader = async () => {
   const wsModule = await import('ws')
   return {
@@ -29,6 +50,43 @@ export async function createMcpNodeWebSocketClient(
 ): Promise<McpWebSocketClient> {
   const wsModule = await loadModule()
   return new wsModule.default(url, ['mcp'], options)
+}
+
+function createBunMcpWebSocketClient(
+  url: string,
+  options: BunMcpWebSocketOptions,
+): McpWebSocketClient {
+  // Bun supports connection options in the WebSocket constructor even though
+  // the shared DOM typings expose only a protocols argument.
+  return new globalThis.WebSocket(
+    url,
+    options as unknown as string[],
+  ) as unknown as McpWebSocketClient
+}
+
+/** Create one MCP WebSocket client with runtime-specific proxy/TLS options. */
+export async function createMcpWebSocketClient(
+  options: CreateMcpWebSocketClientOptions,
+): Promise<McpWebSocketClient> {
+  const isBunRuntime = options.isBunRuntime ?? typeof Bun !== 'undefined'
+  if (isBunRuntime) {
+    const createBunClient =
+      options.createBunClient ?? createBunMcpWebSocketClient
+    return createBunClient(options.url, {
+      protocols: ['mcp'],
+      headers: options.headers,
+      proxy: options.getProxyUrl(options.url),
+      tls: options.tlsOptions || undefined,
+    })
+  }
+
+  const createNodeClient =
+    options.createNodeClient ?? createMcpNodeWebSocketClient
+  return createNodeClient(options.url, {
+    headers: options.headers,
+    agent: options.getProxyAgent(options.url),
+    ...(options.tlsOptions || {}),
+  })
 }
 
 /** Resolve the connection-attempt timeout from the established environment gate. */

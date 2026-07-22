@@ -23,7 +23,6 @@ import {
   type JSONRPCMessage,
   type ListPromptsResult,
   ListPromptsResultSchema,
-  ListResourcesResultSchema,
   ListRootsRequestSchema,
   type ListToolsResult,
   ListToolsResultSchema,
@@ -102,6 +101,7 @@ import {
   areMcpConfigsEqual,
   getServerCacheKey,
 } from '../../infrastructure/mcp/configIdentity.js'
+import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -1692,36 +1692,7 @@ export const fetchToolsForClient = memoizeWithLRU(
   MCP_FETCH_CACHE_SIZE,
 )
 
-export const fetchResourcesForClient = memoizeWithLRU(
-  async (client: MCPServerConnection): Promise<ServerResource[]> => {
-    if (client.type !== 'connected') return []
-
-    try {
-      if (!client.capabilities?.resources) {
-        return []
-      }
-
-      const result = await client.client.request(
-        { method: 'resources/list' },
-        ListResourcesResultSchema,
-      )
-
-      if (!result.resources) return []
-
-      // Add server name to each resource
-      return result.resources.map(resource => ({
-        ...resource,
-        server: client.name,
-      }))
-    } catch (error) {
-      logMCPError(
-        client.name,
-        `Failed to fetch resources: ${errorMessage(error)}`,
-      )
-      return []
-    }
-  },
-  (client: MCPServerConnection) => client.name,
+export const fetchResourcesForClient = createMcpResourceFetcher(
   MCP_FETCH_CACHE_SIZE,
 )
 

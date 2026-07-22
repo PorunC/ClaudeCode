@@ -191,6 +191,7 @@ import { createGenerateSessionTitleControlFlow } from 'src/application/session/r
 import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
 import { createSetProactiveEnabledUseCase } from 'src/application/proactive/setProactiveEnabled.js'
 import { createRemoteControlLifecycle } from 'src/application/bridge/runRemoteControlLifecycle.js'
+import { createRemoteControlMessageForwarder } from 'src/application/bridge/remoteControlMessageForwarder.js'
 import { createRemoteControlConnectionProjector } from 'src/presentation/bridge/remoteControlConnection.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
@@ -1657,32 +1658,15 @@ function runHeadlessStreaming(
   // Mirrors the REPL's useReplBridge hook: the handle is created when
   // `remote_control` is enabled and torn down when disabled.
   let bridgeHandle: ReplBridgeHandle | null = null
-  // Cursor into mutableMessages — tracks how far we've forwarded.
-  // Same index-based diff as useReplBridge's lastWrittenIndexRef.
-  let bridgeLastForwardedIndex = 0
-
-  // Forward new messages from mutableMessages to the bridge.
-  // Called incrementally during each turn (so claude.ai sees progress
-  // and stays alive during permission waits) and again after the turn.
-  //
-  // writeMessages has its own UUID-based dedup (initialMessageUUIDs,
-  // recentPostedUUIDs) — the index cursor here is a pre-filter to avoid
-  // O(n) re-scanning of already-sent messages on every call.
-  function forwardMessagesToBridge(): void {
-    if (!bridgeHandle) return
-    // Guard against mutableMessages shrinking (compaction truncates it).
-    const startIndex = Math.min(
-      bridgeLastForwardedIndex,
-      mutableMessages.length,
-    )
-    const newMessages = mutableMessages
-      .slice(startIndex)
-      .filter(m => m.type === 'user' || m.type === 'assistant')
-    bridgeLastForwardedIndex = mutableMessages.length
-    if (newMessages.length > 0) {
-      bridgeHandle.writeMessages(newMessages)
-    }
-  }
+  const remoteControlMessageForwarder =
+    createRemoteControlMessageForwarder({
+      getHandle: () => bridgeHandle,
+      getMessages: () => mutableMessages,
+      isForwardable: message =>
+        message.type === 'user' || message.type === 'assistant',
+      writeMessages: (handle, messages) => handle.writeMessages(messages),
+      sendResult: handle => handle.sendResult(),
+    })
 
   // Helper to apply MCP server changes - used by both mcp_set_servers control message
   // and background plugin installation.
@@ -2283,7 +2267,7 @@ function runHeadlessStreaming(
               // Forward messages to bridge incrementally (mid-turn) so
               // claude.ai sees progress and the connection stays alive
               // while blocked on permission requests.
-              forwardMessagesToBridge()
+              remoteControlMessageForwarder.forwardMessages()
 
               if (message.type === 'result') {
                 // Flush pending SDK events so they appear before result on the stream.
@@ -2322,8 +2306,7 @@ function runHeadlessStreaming(
           }
 
           // Forward messages to bridge after each turn
-          forwardMessagesToBridge()
-          bridgeHandle?.sendResult()
+          remoteControlMessageForwarder.completeTurn()
 
           if (feature('FILE_PERSISTENCE') && turnStartTime !== undefined) {
             void executeFilePersistence(
@@ -2894,7 +2877,7 @@ function runHeadlessStreaming(
     },
     activateHandle(handle) {
       bridgeHandle = handle
-      bridgeLastForwardedIndex = mutableMessages.length
+      remoteControlMessageForwarder.markCurrentMessagesForwarded()
       // Forward permission requests to the bridge
       structuredIO.setOnControlRequestSent(request => {
         handle.sendControlRequest(request)

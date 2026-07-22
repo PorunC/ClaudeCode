@@ -65,6 +65,7 @@ import { prefetchMcpResources } from '../../application/mcp/prefetchMcpResources
 import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
 import { retryMcpToolWithUrlElicitation } from '../../application/mcp/retryMcpToolWithUrlElicitation.js'
 import { executeMcpToolCall } from '../../application/mcp/executeMcpToolCall.js'
+import { setupMcpSdkClients } from '../../application/mcp/setupMcpSdkClients.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -1696,72 +1697,39 @@ export async function setupSdkMcpClients(
   clients: MCPServerConnection[]
   tools: Tool[]
 }> {
-  const clients: MCPServerConnection[] = []
-  const tools: Tool[] = []
-
-  // Connect to all servers in parallel
-  const results = await Promise.allSettled(
-    Object.entries(sdkMcpConfigs).map(async ([name, config]) => {
-      const transport = new SdkControlClientTransport(name, sendMcpMessage)
-
-      const client = createMcpClient({
+  return setupMcpSdkClients({
+    configs: sdkMcpConfigs,
+    createTransport: name =>
+      new SdkControlClientTransport(name, sendMcpMessage),
+    createClient: () =>
+      createMcpClient({
         version: MACRO.VERSION ?? 'unknown',
         capabilities: {},
-      })
-
-      try {
-        // Connect the client
-        await client.connect(transport)
-
-        // Get capabilities from the server
-        const capabilities = client.getServerCapabilities()
-
-        // Create the connected client object
-        const connectedClient: MCPServerConnection = {
-          type: 'connected',
-          name,
-          capabilities: capabilities || {},
-          client,
-          config: { ...config, scope: 'dynamic' as const },
-          cleanup: async () => {
-            await client.close()
-          },
-        }
-
-        // Fetch tools if the server has them
-        const serverTools: Tool[] = []
-        if (capabilities?.tools) {
-          const sdkTools = await fetchToolsForClient(connectedClient)
-          serverTools.push(...sdkTools)
-        }
-
-        return {
-          client: connectedClient,
-          tools: serverTools,
-        }
-      } catch (error) {
-        // If connection fails, return failed server
-        logMCPError(name, `Failed to connect SDK MCP server: ${error}`)
-        return {
-          client: {
-            type: 'failed' as const,
-            name,
-            config: { ...config, scope: 'user' as const },
-          },
-          tools: [],
-        }
-      }
+      }),
+    createConnectedClient: ({
+      name,
+      config,
+      capabilities,
+      client,
+      cleanup,
+    }) => ({
+      type: 'connected' as const,
+      name,
+      capabilities: capabilities || {},
+      client,
+      config: { ...config, scope: 'dynamic' as const },
+      cleanup,
     }),
-  )
-
-  // Process results and collect clients and tools
-  for (const result of results) {
-    if (result.status === 'fulfilled') {
-      clients.push(result.value.client)
-      tools.push(...result.value.tools)
-    }
-    // If rejected (unexpected), the error was already logged inside the promise
-  }
-
-  return { clients, tools }
+    createFailedClient: (name, config) => ({
+      type: 'failed' as const,
+      name,
+      config: { ...config, scope: 'user' as const },
+    }),
+    hasTools: (capabilities: ConnectedMCPServer['capabilities'] | undefined) =>
+      !!capabilities?.tools,
+    fetchTools: connectedClient => fetchToolsForClient(connectedClient),
+    logConnectionFailure: (name, error) => {
+      logMCPError(name, `Failed to connect SDK MCP server: ${error}`)
+    },
+  })
 }

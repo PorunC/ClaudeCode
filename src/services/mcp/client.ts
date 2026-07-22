@@ -61,6 +61,7 @@ import {
 } from '../../application/mcp/transportFailure.js'
 import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFailure.js'
 import { prepareMcpConnectionMetadata } from '../../application/mcp/connectionMetadata.js'
+import { reportMcpIdeConnectionSuccess } from '../../application/mcp/ideConnectionSuccess.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -844,22 +845,21 @@ export const connectToServer = memoize(
         log: message => logMCPDebug(name, message),
       })
 
-      if (serverRef.type === 'sse-ide' || serverRef.type === 'ws-ide') {
-        const ideConnectionDurationMs = Date.now() - connectStartTime
-        logEvent('tengu_mcp_ide_server_connection_succeeded', {
-          connectionDurationMs: ideConnectionDurationMs,
-          serverVersion:
-            serverVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-        })
-        try {
-          void notifyIdeConnected(client)
-        } catch (error) {
-          logMCPError(
-            name,
-            `Failed to send ide_connected notification: ${error}`,
-          )
-        }
-      }
+      reportMcpIdeConnectionSuccess({
+        transportType: serverRef.type,
+        connectionStartTime: connectStartTime,
+        now: Date.now,
+        serverVersion,
+        recordSuccess: (connectionDurationMs, ideServerVersion) => {
+          logEvent('tengu_mcp_ide_server_connection_succeeded', {
+            connectionDurationMs,
+            serverVersion:
+              ideServerVersion as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+          })
+        },
+        notifyConnected: () => notifyIdeConnected(client),
+        logError: message => logMCPError(name, message),
+      })
 
       registerMcpConnectionEventHandlers({
         client,

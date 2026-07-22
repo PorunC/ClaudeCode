@@ -26,6 +26,7 @@ import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.j
 import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
 import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/application/mcp/reconcileMcpServers.js'
 import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/application/mcp/handleMcpSetServers.js'
+import { runMcpReconnectControlFlow } from 'src/application/mcp/runReconnectControlFlow.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -1469,6 +1470,32 @@ function runHeadlessStreaming(
       name: serverName,
       configuredConfig: getMcpConfigByName(serverName),
       clientSources,
+    })
+
+  const reconnectControlMcpServer = (
+    serverName: string,
+    config: ScopedMcpServerConfig,
+    options: { syncDynamicState: boolean },
+  ) =>
+    runMcpReconnectControlFlow({
+      serverName,
+      config,
+      reconnect: reconnectMcpServerImpl,
+      publishAppState: result => {
+        setAppState(prev => ({
+          ...prev,
+          mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
+        }))
+      },
+      publishDynamicState: options.syncDynamicState
+        ? result => {
+            dynamicMcpState = projectMcpReconnectDynamicState(
+              dynamicMcpState,
+              serverName,
+              result,
+            )
+          }
+        : undefined,
     })
 
   // Shared tool assembly for ask() and the get_context_usage control request.
@@ -3064,18 +3091,10 @@ function runHeadlessStreaming(
           if (!config) {
             sendControlResponseError(message, `Server not found: ${serverName}`)
           } else {
-            const result = await reconnectMcpServerImpl(serverName, config)
-            // Update appState.mcp with the new client, tools, commands, and resources
-            setAppState(prev => ({
-              ...prev,
-              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
-            }))
-            // Also update dynamicMcpState so run() picks up the new tools
-            // on the next turn (run() reads dynamicMcpState, not appState)
-            dynamicMcpState = projectMcpReconnectDynamicState(
-              dynamicMcpState,
+            const result = await reconnectControlMcpServer(
               serverName,
-              result,
+              config,
+              { syncDynamicState: true },
             )
             sendMcpReconnectControlOutcome(message, result.client)
           }
@@ -3120,13 +3139,11 @@ function runHeadlessStreaming(
           } else {
             // Enabling: persist + reconnect
             setMcpServerEnabled(serverName, true)
-            const result = await reconnectMcpServerImpl(serverName, config)
-            // Update appState.mcp with the new client, tools, commands, and resources
-            // This ensures the LLM sees updated tools after enabling the server
-            setAppState(prev => ({
-              ...prev,
-              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
-            }))
+            const result = await reconnectControlMcpServer(
+              serverName,
+              config,
+              { syncDynamicState: false },
+            )
             sendMcpReconnectControlOutcome(message, result.client)
           }
         } else if (message.request.subtype === 'channel_enable') {
@@ -3222,24 +3239,10 @@ function runHeadlessStreaming(
                     return
                   }
                   // Reconnect the server after successful auth
-                  const result = await reconnectMcpServerImpl(
+                  await reconnectControlMcpServer(
                     serverName,
                     config,
-                  )
-                  setAppState(prev => ({
-                    ...prev,
-                    mcp: projectMcpReconnectAppState(
-                      prev.mcp,
-                      serverName,
-                      result,
-                    ),
-                  }))
-                  // Also update dynamicMcpState so run() picks up the new tools
-                  // on the next turn (run() reads dynamicMcpState, not appState)
-                  dynamicMcpState = projectMcpReconnectDynamicState(
-                    dynamicMcpState,
-                    serverName,
-                    result,
+                    { syncDynamicState: true },
                   )
                 })
                 .catch(error => {
@@ -3466,11 +3469,9 @@ function runHeadlessStreaming(
             )
           } else {
             await revokeServerTokens(serverName, config)
-            const result = await reconnectMcpServerImpl(serverName, config)
-            setAppState(prev => ({
-              ...prev,
-              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
-            }))
+            await reconnectControlMcpServer(serverName, config, {
+              syncDynamicState: false,
+            })
             sendControlResponseSuccess(message, {})
           }
         } else if (message.request.subtype === 'apply_flag_settings') {

@@ -39,6 +39,7 @@ import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaude
 import { seedReadState } from 'src/application/context/seedReadState.js'
 import { createGetContextUsageUseCase } from 'src/application/context/getContextUsage.js'
 import { applyFlagSettings } from 'src/application/settings/applyFlagSettings.js'
+import { createGetControlSettingsUseCase } from 'src/application/settings/getControlSettings.js'
 import { runReloadPluginsControlFlow } from 'src/application/plugins/runReloadPluginsControlFlow.js'
 import { createSetMaxThinkingTokensUseCase } from 'src/application/thinking/setMaxThinkingTokens.js'
 import { createSetControlModelUseCases } from 'src/application/model/setControlModel.js'
@@ -1595,6 +1596,15 @@ function runHeadlessStreaming(
     getAgentDefinitions: appState => appState.agentDefinitions,
     collectContextData: input =>
       collectContextData(input, { getSkillToolCommands }),
+  })
+
+  const getControlSettings = createGetControlSettingsUseCase({
+    getAppState,
+    getMainLoopModel,
+    getEffortValue: appState => appState.effortValue,
+    modelSupportsEffort,
+    resolveAppliedEffort,
+    getSettingsWithSources,
   })
 
   // Bridge handle for remote-control (SDK control message).
@@ -3359,21 +3369,7 @@ function runHeadlessStreaming(
 
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'get_settings') {
-          const currentAppState = getAppState()
-          const model = getMainLoopModel()
-          // modelSupportsEffort gate matches claude.ts — applied.effort must
-          // mirror what actually goes to the API, not just what's configured.
-          const effort = modelSupportsEffort(model)
-            ? resolveAppliedEffort(model, currentAppState.effortValue)
-            : undefined
-          sendControlResponseSuccess(message, {
-            ...getSettingsWithSources(),
-            applied: {
-              model,
-              // Numeric effort (ant-only) → null; SDK schema is string-level only.
-              effort: typeof effort === 'string' ? effort : null,
-            },
-          })
+          sendControlResponseSuccess(message, getControlSettings())
         } else if (message.request.subtype === 'stop_task') {
           const { task_id: taskId } = message.request
           try {

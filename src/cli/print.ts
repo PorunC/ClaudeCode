@@ -30,6 +30,7 @@ import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
 } from 'src/domain/mcp/reconnectState.js'
+import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -254,10 +255,7 @@ import {
   ElicitationCompleteNotificationSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 import { getMcpPrefix } from 'src/services/mcp/mcpStringUtils.js'
-import {
-  commandBelongsToServer,
-  filterToolsByServer,
-} from 'src/services/mcp/utils.js'
+import { commandBelongsToServer } from 'src/services/mcp/utils.js'
 import { setupVscodeSdkMcp } from 'src/services/mcp/vscodeSdkMcp.js'
 import { getAllMcpConfigs } from 'src/bootstrap/claudeCodeMcpConfigs.js'
 import {
@@ -1583,97 +1581,24 @@ function runHeadlessStreaming(
     },
   })
 
-  // Build McpServerStatus[] for control responses. Shared by mcp_status and
-  // reload_plugins handlers. Reads closure state: sdkClients, dynamicMcpState.
+  // Compose runtime MCP state for the shared control-response projection.
+  // Shared by mcp_status and reload_plugins handlers.
   function buildMcpServerStatuses(): McpServerStatus[] {
     const currentAppState = getAppState()
-    const currentMcpClients = currentAppState.mcp.clients
-    const allMcpTools = uniqBy(
-      [...currentAppState.mcp.tools, ...dynamicMcpState.tools],
-      'name',
-    )
-    const existingNames = new Set([
-      ...currentMcpClients.map(c => c.name),
-      ...sdkClients.map(c => c.name),
-    ])
-    return [
-      ...currentMcpClients,
-      ...sdkClients,
-      ...dynamicMcpState.clients.filter(c => !existingNames.has(c.name)),
-    ].map(connection => {
-      let config
-      if (
-        connection.config.type === 'sse' ||
-        connection.config.type === 'http'
-      ) {
-        config = {
-          type: connection.config.type,
-          url: connection.config.url,
-          headers: connection.config.headers,
-          oauth: connection.config.oauth,
-        }
-      } else if (connection.config.type === 'claudeai-proxy') {
-        config = {
-          type: 'claudeai-proxy' as const,
-          url: connection.config.url,
-          id: connection.config.id,
-        }
-      } else if (
-        connection.config.type === 'stdio' ||
-        connection.config.type === undefined
-      ) {
-        config = {
-          type: 'stdio' as const,
-          command: connection.config.command,
-          args: connection.config.args,
-        }
-      }
-      const serverTools =
-        connection.type === 'connected'
-          ? filterToolsByServer(allMcpTools, connection.name).map(tool => ({
-              name: tool.mcpInfo?.toolName ?? tool.name,
-              annotations: {
-                readOnly: tool.isReadOnly({}) || undefined,
-                destructive: tool.isDestructive?.({}) || undefined,
-                openWorld: tool.isOpenWorld?.({}) || undefined,
-              },
-            }))
-          : undefined
-      // Capabilities passthrough with allowlist pre-filter. The IDE reads
-      // experimental['claude/channel'] to decide whether to show the
-      // Enable-channel prompt — only echo it if channel_enable would
-      // actually pass the allowlist. Not a security boundary (the
-      // handler re-runs the full gate); just avoids dead buttons.
-      let capabilities: { experimental?: Record<string, unknown> } | undefined
-      if (
-        (feature('KAIROS') || feature('KAIROS_CHANNELS')) &&
-        connection.type === 'connected' &&
-        connection.capabilities.experimental
-      ) {
-        const exp = { ...connection.capabilities.experimental }
-        if (
-          exp['claude/channel'] &&
-          (!isChannelsEnabled() ||
-            !isChannelAllowlisted(connection.config.pluginSource))
-        ) {
-          delete exp['claude/channel']
-        }
-        if (Object.keys(exp).length > 0) {
-          capabilities = { experimental: exp }
-        }
-      }
-      return {
-        name: connection.name,
-        status: connection.type,
-        serverInfo:
-          connection.type === 'connected' ? connection.serverInfo : undefined,
-        error: connection.type === 'failed' ? connection.error : undefined,
-        config,
-        scope: connection.config.scope,
-        tools: serverTools,
-        capabilities,
-      }
-    })
+    let channelsFeatureEnabled = false
+    if (feature('KAIROS') || feature('KAIROS_CHANNELS')) {
+      channelsFeatureEnabled = true
+    }
+    return projectMcpServerStatuses({
+      appClients: currentAppState.mcp.clients,
+      sdkClients,
+      dynamicClients: dynamicMcpState.clients,
+      appTools: currentAppState.mcp.tools,
+      dynamicTools: dynamicMcpState.tools,
+      channelsFeatureEnabled,
+      isChannelCapabilityAllowed: pluginSource =>
+        isChannelsEnabled() && isChannelAllowlisted(pluginSource),
+    }) as McpServerStatus[]
   }
 
   // NOTE: Nested function required - needs closure access to applyMcpServerChanges and updateSdkMcp

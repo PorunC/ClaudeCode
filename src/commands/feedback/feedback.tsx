@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { loadFeedbackRawTranscript } from '../../bootstrap/feedbackTranscript.js';
+import { submitFeedback } from '../../bootstrap/feedbackSubmission.js';
 import type { CommandResultDisplay, LocalJSXCommandContext } from '../../commands.js';
 import { Feedback } from '../../components/Feedback.js';
 import type { LocalJSXCommandOnDone } from '../../types/command.js';
@@ -17,7 +18,7 @@ export function renderFeedbackComponent(onDone: (result?: string, options?: {
     messages?: Message[];
   };
 } = {}): React.ReactNode {
-  return <Feedback abortSignal={abortSignal} messages={messages} initialDescription={initialDescription} onDone={onDone} backgroundTasks={backgroundTasks} loadRawTranscript={loadFeedbackRawTranscript} />;
+  return <Feedback abortSignal={abortSignal} messages={messages} initialDescription={initialDescription} onDone={onDone} backgroundTasks={backgroundTasks} loadRawTranscript={loadFeedbackRawTranscript} submitFeedback={submitFeedback} />;
 }
 export async function call(onDone: LocalJSXCommandOnDone, context: LocalJSXCommandContext, args?: string): Promise<React.ReactNode> {
   const initialDescription = args || '';

@@ -1,6 +1,2 @@
-export const AGENT_PATHS = {
-  project: '.claude/agents',
-  user: '~/.claude/agents',
-} as const
-
-export type ModeState = string
+// Compatibility facade for historical agent type callers.
+export * from '../../infrastructure/agents/agentPaths.js'

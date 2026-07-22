@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import {
+  captureMcpStdioStderr,
   buildMcpStdioServerParameters,
   createMcpStdioTransport,
+  terminateMcpStdioProcess,
+  type McpStdioTransport,
 } from './stdioTransport.js'
 
 describe('MCP stdio transport adapter', () => {
@@ -71,13 +74,82 @@ describe('MCP stdio transport adapter', () => {
     expect(transport.stderr).not.toBeNull()
   })
 
+  test('captures bounded stderr and detaches its listener', () => {
+    let listener: ((data: Buffer) => void) | undefined
+    const stderr = {
+      on: (_event: string, handler: (data: Buffer) => void) => {
+        listener = handler
+      },
+      off: (_event: string, handler: (data: Buffer) => void) => {
+        if (listener === handler) listener = undefined
+      },
+    }
+    const transport = {
+      stderr,
+      pid: null,
+    } as unknown as McpStdioTransport
+    const capture = captureMcpStdioStderr(transport, 5)
+
+    listener?.(Buffer.from('12345'))
+    listener?.(Buffer.from('ignored'))
+    expect(capture.getOutput()).toBe('12345')
+    capture.clear()
+    expect(capture.getOutput()).toBe('')
+    capture.detach()
+    expect(listener).toBeUndefined()
+  })
+
+  test('escalates a live process through SIGINT, SIGTERM, and SIGKILL', async () => {
+    const signals: Array<string | number> = []
+    const logs: string[] = []
+    const transport = { pid: 123 } as McpStdioTransport
+
+    const result = await terminateMcpStdioProcess(transport, {
+      log: message => logs.push(message),
+      signalProcess: (_pid, signal) => signals.push(signal),
+      isRunning: () => true,
+      wait: async () => {},
+    })
+
+    expect(result).toBe(true)
+    expect(signals).toEqual(['SIGINT', 'SIGTERM', 'SIGKILL'])
+    expect(logs).toEqual([
+      'Sending SIGINT to MCP server process',
+      'SIGINT failed, sending SIGTERM to MCP server process',
+      'SIGTERM failed, sending SIGKILL to MCP server process',
+    ])
+  })
+
+  test('preserves the cleanup short-circuit when SIGINT cannot be sent', async () => {
+    const logs: string[] = []
+    const result = await terminateMcpStdioProcess(
+      { pid: 123 } as McpStdioTransport,
+      {
+        log: message => logs.push(message),
+        signalProcess: () => {
+          throw new Error('permission denied')
+        },
+      },
+    )
+
+    expect(result).toBe(false)
+    expect(logs).toEqual([
+      'Sending SIGINT to MCP server process',
+      'Error sending SIGINT: Error: permission denied',
+    ])
+  })
+
   test('keeps the MCP connection service free of SDK stdio construction', async () => {
     const source = await Bun.file(
       new URL('../../services/mcp/client.ts', import.meta.url),
     ).text()
 
     expect(source).toContain('createMcpStdioTransport')
+    expect(source).toContain('captureMcpStdioStderr')
+    expect(source).toContain('terminateMcpStdioProcess')
     expect(source).not.toContain("@modelcontextprotocol/sdk/client/stdio.js")
     expect(source).not.toContain("../../utils/subprocessEnv.js")
+    expect(source).not.toContain('process.kill')
+    expect(source).not.toContain('stderrHandler')
   })
 })

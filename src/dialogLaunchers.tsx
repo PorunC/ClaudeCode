@@ -13,6 +13,7 @@ import { lazyBtwSideQuestionRuntime } from './bootstrap/lazyBtwSideQuestionRunti
 import { lazyHooksConfigCommandRuntime } from './bootstrap/lazyHooksConfigCommandRuntime.js';
 import { createInteractiveRemoteControlPermissionRuntime } from './bootstrap/remoteControlPermissions.js';
 import { handleInteractiveRemoteControlInboundMessage } from './bootstrap/remoteControlInboundMessages.js';
+import { publishInteractiveRemoteControlSystemInit } from './bootstrap/remoteControlSystemInit.js';
 import type { AssistantSession } from './assistant/sessionDiscovery.js';
 import type { StatsStore } from './context/stats.js';
 import type { Root } from './ink.js';
@@ -129,7 +130,7 @@ export async function launchResumeChooser(root: Root, appProps: {
   getFpsMetrics: () => FpsMetrics | undefined;
   stats: StatsStore;
   initialState: AppState;
-}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage'>): Promise<void> {
+}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage' | 'publishRemoteControlSystemInit'>): Promise<void> {
   const [worktreePaths, {
     ResumeConversation
   }, {
@@ -147,7 +148,7 @@ export async function launchResumeChooser(root: Root, appProps: {
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
           <KeybindingSetup>
-            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} />
+            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} publishRemoteControlSystemInit={publishInteractiveRemoteControlSystemInit} />
           </KeybindingSetup>
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>

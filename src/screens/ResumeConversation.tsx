@@ -36,7 +36,7 @@ import { REPL } from './REPL.js';
 import type { QueryDeps } from '../application/ports/queryDeps.js';
 import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestion.js';
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
-import type { InteractiveRemoteControlPermissionRuntimeFactory } from '../hooks/useReplBridge.js';
+import type { InteractiveRemoteControlPermissionRuntimeFactory, InteractiveRemoteControlSystemInitPublisher } from '../hooks/useReplBridge.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import type { ToolUseContext } from '../Tool.js';
 import type { ToolPermissionContext } from '../Tool.js';
@@ -75,6 +75,7 @@ type Props = {
   hooksConfigCommandRuntime: HooksConfigCommandRuntime<ToolPermissionContext>;
   createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory;
   handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler;
+  publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher;
 };
 export function ResumeConversation({
   commands,
@@ -99,7 +100,8 @@ export function ResumeConversation({
   btwSideQuestionRuntime,
   hooksConfigCommandRuntime,
   createRemoteControlPermissionRuntime,
-  handleRemoteControlInboundMessage
+  handleRemoteControlInboundMessage,
+  publishRemoteControlSystemInit
 }: Props): React.ReactNode {
   const {
     rows
@@ -311,7 +313,7 @@ export function ResumeConversation({
     return <CrossProjectMessage command={crossProjectCommand} />;
   }
   if (resumeData) {
-    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} />;
+    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} publishRemoteControlSystemInit={publishRemoteControlSystemInit} />;
   }
   if (loading) {
     return <Box>

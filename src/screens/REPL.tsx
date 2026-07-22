@@ -50,7 +50,7 @@ import { isLocalAgentTask, queuePendingMessage, appendMessageToLocalAgent, type 
 import { registerLeaderToolUseConfirmQueue, unregisterLeaderToolUseConfirmQueue, registerLeaderSetToolPermissionContext, unregisterLeaderSetToolPermissionContext } from '../utils/swarm/leaderPermissionBridge.js';
 import { endInteractionSpan } from '../utils/telemetry/sessionTracing.js';
 import { useLogMessages } from '../hooks/useLogMessages.js';
-import { useReplBridge, type InteractiveRemoteControlPermissionRuntimeFactory } from '../hooks/useReplBridge.js';
+import { useReplBridge, type InteractiveRemoteControlPermissionRuntimeFactory, type InteractiveRemoteControlSystemInitPublisher } from '../hooks/useReplBridge.js';
 import { type Command, type CommandResultDisplay, type ResumeEntrypoint, getCommandName, getSkillToolCommands, isCommandEnabled } from '../commands.js';
 import type { PromptInputMode, QueuedCommand, VimMode } from '../types/textInputTypes.js';
 import { MessageSelector, selectableUserMessagesFilter, messagesAfterAreOnlySynthetic } from '../components/MessageSelector.js';
@@ -626,6 +626,7 @@ export type Props = {
   hooksConfigCommandRuntime: HooksConfigCommandRuntime<ToolPermissionContext>;
   createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory;
   handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler;
+  publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher;
 };
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
@@ -658,7 +659,8 @@ export function REPL({
   btwSideQuestionRuntime,
   hooksConfigCommandRuntime,
   createRemoteControlPermissionRuntime,
-  handleRemoteControlInboundMessage
+  handleRemoteControlInboundMessage,
+  publishRemoteControlSystemInit
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -3895,7 +3897,7 @@ export function REPL({
   // for remote access via claude.ai. No-op in external builds or when not enabled.
   const {
     sendBridgeResult
-  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage);
+  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage, publishRemoteControlSystemInit);
   sendBridgeResultRef.current = sendBridgeResult;
   useAfterFirstRender();
 

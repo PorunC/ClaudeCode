@@ -190,6 +190,7 @@ import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/sess
 import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
 import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
 import { createSetProactiveEnabledUseCase } from 'src/application/proactive/setProactiveEnabled.js'
+import { createRemoteControlLifecycle } from 'src/application/bridge/runRemoteControlLifecycle.js'
 import { createRemoteControlConnectionProjector } from 'src/presentation/bridge/remoteControlConnection.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
@@ -1611,12 +1612,6 @@ function runHeadlessStreaming(
     getSettingsWithSources,
   })
 
-  const projectRemoteControlConnection =
-    createRemoteControlConnectionProjector({
-      buildSessionUrl: getRemoteSessionUrl,
-      buildConnectUrl: buildBridgeConnectUrl,
-    })
-
   const generateSessionTitleControl =
     createGenerateSessionTitleControlFlow({
       getActiveSignal: () => abortController?.signal,
@@ -2838,6 +2833,88 @@ function runHeadlessStreaming(
     })
   }
 
+  const projectRemoteControlConnection =
+    createRemoteControlConnectionProjector({
+      buildSessionUrl: getRemoteSessionUrl,
+      buildConnectUrl: buildBridgeConnectUrl,
+    })
+
+  const remoteControlLifecycle = createRemoteControlLifecycle({
+    getHandle: () => bridgeHandle,
+    initializeBridge: async reportFailure => {
+      const { initReplBridge } = await import(
+        'src/bridge/initReplBridge.js'
+      )
+      return initReplBridge({
+        onInboundMessage(msg) {
+          const fields = extractInboundMessageFields(msg)
+          if (!fields) return
+          const { content, uuid } = fields
+          enqueue({
+            value: content,
+            mode: 'prompt' as const,
+            uuid,
+            skipSlashCommands: true,
+          })
+          void run()
+        },
+        onPermissionResponse(response) {
+          // Forward bridge permission responses into the stdin processing loop
+          // so they resolve pending permission requests from the SDK consumer.
+          structuredIO.injectControlResponse(response)
+        },
+        onInterrupt() {
+          abortController?.abort()
+        },
+        onSetModel(model) {
+          setBridgeModel(model)
+        },
+        onSetMaxThinkingTokens(maxTokens) {
+          setMaxThinkingTokens(maxTokens)
+        },
+        onStateChange(state, detail) {
+          if (state === 'failed') {
+            reportFailure(detail)
+          }
+          logForDebugging(
+            `[bridge:sdk] State change: ${state}${detail ? ` — ${detail}` : ''}`,
+          )
+          output.enqueue({
+            type: 'system' as StdoutMessage['type'],
+            subtype: 'bridge_state' as string,
+            state,
+            detail,
+            uuid: randomUUID(),
+            session_id: getSessionId(),
+          } as StdoutMessage)
+        },
+        initialMessages:
+          mutableMessages.length > 0 ? mutableMessages : undefined,
+      })
+    },
+    activateHandle(handle) {
+      bridgeHandle = handle
+      bridgeLastForwardedIndex = mutableMessages.length
+      // Forward permission requests to the bridge
+      structuredIO.setOnControlRequestSent(request => {
+        handle.sendControlRequest(request)
+      })
+      // Cancel stale bridge permission prompts when the SDK consumer resolves
+      // a can_use_tool request first.
+      structuredIO.setOnControlRequestResolved(requestId => {
+        handle.sendControlCancelRequest(requestId)
+      })
+    },
+    async deactivateHandle(handle) {
+      structuredIO.setOnControlRequestSent(undefined)
+      structuredIO.setOnControlRequestResolved(undefined)
+      await handle.teardown()
+      bridgeHandle = null
+    },
+    projectConnection: projectRemoteControlConnection,
+    defaultInitializationError: 'Remote Control initialization failed',
+  })
+
   const sendMcpReconnectControlOutcome = (
     message: SDKControlRequest,
     client: MCPServerConnection,
@@ -3480,108 +3557,13 @@ function runHeadlessStreaming(
           setProactiveEnabled(req.enabled)
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'remote_control') {
-          if (message.request.enabled) {
-            if (bridgeHandle) {
-              // Already connected
-              sendControlResponseSuccess(
-                message,
-                projectRemoteControlConnection(bridgeHandle),
-              )
-            } else {
-              // initReplBridge surfaces gate-failure reasons via
-              // onStateChange('failed', detail) before returning null.
-              // Capture so the control-response error is actionable
-              // ("/login", "disabled by your organization's policy", etc.)
-              // instead of a generic "initialization failed".
-              let bridgeFailureDetail: string | undefined
-              try {
-                const { initReplBridge } = await import(
-                  'src/bridge/initReplBridge.js'
-                )
-                const handle = await initReplBridge({
-                  onInboundMessage(msg) {
-                    const fields = extractInboundMessageFields(msg)
-                    if (!fields) return
-                    const { content, uuid } = fields
-                    enqueue({
-                      value: content,
-                      mode: 'prompt' as const,
-                      uuid,
-                      skipSlashCommands: true,
-                    })
-                    void run()
-                  },
-                  onPermissionResponse(response) {
-                    // Forward bridge permission responses into the
-                    // stdin processing loop so they resolve pending
-                    // permission requests from the SDK consumer.
-                    structuredIO.injectControlResponse(response)
-                  },
-                  onInterrupt() {
-                    abortController?.abort()
-                  },
-                  onSetModel(model) {
-                    setBridgeModel(model)
-                  },
-                  onSetMaxThinkingTokens(maxTokens) {
-                    setMaxThinkingTokens(maxTokens)
-                  },
-                  onStateChange(state, detail) {
-                    if (state === 'failed') {
-                      bridgeFailureDetail = detail
-                    }
-                    logForDebugging(
-                      `[bridge:sdk] State change: ${state}${detail ? ` — ${detail}` : ''}`,
-                    )
-                    output.enqueue({
-                      type: 'system' as StdoutMessage['type'],
-                      subtype: 'bridge_state' as string,
-                      state,
-                      detail,
-                      uuid: randomUUID(),
-                      session_id: getSessionId(),
-                    } as StdoutMessage)
-                  },
-                  initialMessages:
-                    mutableMessages.length > 0 ? mutableMessages : undefined,
-                })
-                if (!handle) {
-                  sendControlResponseError(
-                    message,
-                    bridgeFailureDetail ??
-                      'Remote Control initialization failed',
-                  )
-                } else {
-                  bridgeHandle = handle
-                  bridgeLastForwardedIndex = mutableMessages.length
-                  // Forward permission requests to the bridge
-                  structuredIO.setOnControlRequestSent(request => {
-                    handle.sendControlRequest(request)
-                  })
-                  // Cancel stale bridge permission prompts when the SDK
-                  // consumer resolves a can_use_tool request first.
-                  structuredIO.setOnControlRequestResolved(requestId => {
-                    handle.sendControlCancelRequest(requestId)
-                  })
-                  sendControlResponseSuccess(
-                    message,
-                    projectRemoteControlConnection(handle),
-                  )
-                }
-              } catch (err) {
-                sendControlResponseError(message, errorMessage(err))
-              }
-            }
-          } else {
-            // Disable
-            if (bridgeHandle) {
-              structuredIO.setOnControlRequestSent(undefined)
-              structuredIO.setOnControlRequestResolved(undefined)
-              await bridgeHandle.teardown()
-              bridgeHandle = null
-            }
-            sendControlResponseSuccess(message)
-          }
+          await remoteControlLifecycle(message.request.enabled, {
+            sendConnected: response =>
+              sendControlResponseSuccess(message, response),
+            sendDisabled: () => sendControlResponseSuccess(message),
+            sendError: error =>
+              sendControlResponseError(message, errorMessage(error)),
+          })
         } else {
           // Unknown control request subtype — send an error response so
           // the caller doesn't hang waiting for a reply that never comes.

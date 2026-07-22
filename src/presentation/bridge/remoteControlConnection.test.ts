@@ -47,7 +47,10 @@ describe('remote control connection Presentation projection', () => {
     expect(source).not.toContain('cli/')
     expect(source).not.toContain('bun:')
     expect(source).not.toContain('process.')
-    expect(handler.match(/projectRemoteControlConnection\(/g)).toHaveLength(2)
+    expect(printSource).toContain(
+      'projectConnection: projectRemoteControlConnection',
+    )
+    expect(handler).not.toContain('projectRemoteControlConnection(')
     expect(handler).not.toContain('getRemoteSessionUrl(')
     expect(handler).not.toContain('buildBridgeConnectUrl(')
   })

@@ -23,6 +23,7 @@ import { assembleToolPool, filterToolsByDenyRules } from 'src/tools.js'
 import uniqBy from 'lodash-es/uniqBy.js'
 import { uniq } from 'src/utils/array.js'
 import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.js'
+import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -1520,41 +1521,31 @@ function runHeadlessStreaming(
 
   // Helper to apply MCP server changes - used by both mcp_set_servers control message
   // and background plugin installation.
-  // NOTE: Nested function required - mutates closure state (sdkMcpConfigs, sdkClients, etc.)
-  let mcpChangesPromise: Promise<{
-    response: SDKControlMcpSetServersResponse
-    sdkServersChanged: boolean
-  }> = Promise.resolve({
-    response: {
+  // Session-scoped because it serializes mutations of the headless runtime state.
+  const applyMcpServerChanges = createMcpServerChangeCoordinator({
+    initialResponse: {
       added: [] as string[],
       removed: [] as string[],
       errors: {} as Record<string, string>,
     },
-    sdkServersChanged: false,
-  })
-
-  function applyMcpServerChanges(
-    servers: Record<string, McpServerConfigForProcessTransport>,
-  ): Promise<{
-    response: SDKControlMcpSetServersResponse
-    sdkServersChanged: boolean
-  }> {
-    // Serialize calls to prevent race conditions between concurrent callers
-    // (background plugin install and mcp_set_servers control messages)
-    const doWork = async (): Promise<{
-      response: SDKControlMcpSetServersResponse
-      sdkServersChanged: boolean
-    }> => {
-      const oldSdkClientNames = new Set(sdkClients.map(c => c.name))
-
-      const result = await handleMcpSetServers(
+    getState: () => ({
+      sdkConfigs: sdkMcpConfigs,
+      sdkClients,
+      sdkTools,
+      dynamicState: dynamicMcpState,
+    }),
+    applyChanges: (servers, state) =>
+      handleMcpSetServers(
         servers,
-        { configs: sdkMcpConfigs, clients: sdkClients, tools: sdkTools },
-        dynamicMcpState,
+        {
+          configs: state.sdkConfigs,
+          clients: state.sdkClients,
+          tools: state.sdkTools,
+        },
+        state.dynamicState,
         setAppState,
-      )
-
-      // Update SDK state (need to mutate sdkMcpConfigs since it's shared)
+      ),
+    commitState: result => {
       for (const key of Object.keys(sdkMcpConfigs)) {
         delete sdkMcpConfigs[key]
       }
@@ -1562,38 +1553,29 @@ function runHeadlessStreaming(
       sdkClients = result.newSdkState.clients
       sdkTools = result.newSdkState.tools
       dynamicMcpState = result.newDynamicState
-
-      // Keep appState.mcp.tools in sync so subagents can see SDK MCP tools.
-      // Use both old and new SDK client names to remove stale tools.
-      if (result.sdkServersChanged) {
-        const newSdkClientNames = new Set(sdkClients.map(c => c.name))
-        const allSdkNames = uniq([...oldSdkClientNames, ...newSdkClientNames])
-        setAppState(prev => ({
-          ...prev,
-          mcp: {
-            ...prev.mcp,
-            tools: [
-              ...prev.mcp.tools.filter(
-                t =>
-                  !allSdkNames.some(name =>
-                    t.name.startsWith(getMcpPrefix(name)),
-                  ),
-              ),
-              ...sdkTools,
-            ],
-          },
-        }))
-      }
-
-      return {
-        response: result.response,
-        sdkServersChanged: result.sdkServersChanged,
-      }
-    }
-
-    mcpChangesPromise = mcpChangesPromise.then(doWork, doWork)
-    return mcpChangesPromise
-  }
+    },
+    captureSdkPublicationState: state =>
+      new Set(state.sdkClients.map(client => client.name)),
+    publishSdkTools: (oldSdkClientNames, newClients, newTools) => {
+      const newSdkClientNames = new Set(newClients.map(c => c.name))
+      const allSdkNames = uniq([...oldSdkClientNames, ...newSdkClientNames])
+      setAppState(prev => ({
+        ...prev,
+        mcp: {
+          ...prev.mcp,
+          tools: [
+            ...prev.mcp.tools.filter(
+              t =>
+                !allSdkNames.some(name =>
+                  t.name.startsWith(getMcpPrefix(name)),
+                ),
+            ),
+            ...newTools,
+          ],
+        },
+      }))
+    },
+  })
 
   // Build McpServerStatus[] for control responses. Shared by mcp_status and
   // reload_plugins handlers. Reads closure state: sdkClients, dynamicMcpState.

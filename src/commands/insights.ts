@@ -1,10 +1,10 @@
 import { execFileSync } from 'child_process'
 import { diffLines } from 'diff'
-import { mkdir, writeFile } from 'fs/promises'
 import { extname, join } from 'path'
 import type { RemoteHostInfo } from '../application/insights/collectRemoteSessions.js'
 import { insightsCacheRuntime } from '../bootstrap/insightsCache.js'
 import { insightsRemoteSessionRuntime } from '../bootstrap/insightsRemoteSessions.js'
+import { insightsReportStore } from '../bootstrap/insightsReportStore.js'
 import { scanInsightsSessions } from '../bootstrap/insightsSessionScan.js'
 import type { Command } from '../commands.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
@@ -195,13 +195,6 @@ const LABEL_MAP: Record<string, string> = {
   moderately_helpful: 'Moderately Helpful',
   very_helpful: 'Very Helpful',
   essential: 'Essential',
-}
-
-// Lazy getters: getClaudeConfigHomeDir() is memoized and reads process.env.
-// Calling it at module scope would populate the memoize cache before
-// entrypoints can set CLAUDE_CONFIG_DIR, breaking all 150+ other callers.
-function getDataDir(): string {
-  return join(getClaudeConfigHomeDir(), 'usage-data')
 }
 
 const FACET_EXTRACTION_PROMPT = `Analyze this Claude Code session and extract structured facets.
@@ -2667,18 +2660,7 @@ export async function generateUsageReport(options?: {
   // Generate HTML report
   const htmlReport = generateHtmlReport(aggregated, insights)
 
-  // Save reports
-  try {
-    await mkdir(getDataDir(), { recursive: true })
-  } catch {
-    // Directory may already exist
-  }
-
-  const htmlPath = join(getDataDir(), 'report.html')
-  await writeFile(htmlPath, htmlReport, {
-    encoding: 'utf-8',
-    mode: 0o600,
-  })
+  const htmlPath = await insightsReportStore.saveHtmlReport(htmlReport)
 
   return {
     insights,

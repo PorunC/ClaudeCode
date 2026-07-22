@@ -26,6 +26,10 @@ import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.j
 import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
 import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/application/mcp/reconcileMcpServers.js'
 import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/application/mcp/handleMcpSetServers.js'
+import {
+  projectMcpReconnectAppState,
+  projectMcpReconnectDynamicState,
+} from 'src/domain/mcp/reconnectState.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -3115,45 +3119,17 @@ function runHeadlessStreaming(
           } else {
             const result = await reconnectMcpServerImpl(serverName, config)
             // Update appState.mcp with the new client, tools, commands, and resources
-            const prefix = getMcpPrefix(serverName)
             setAppState(prev => ({
               ...prev,
-              mcp: {
-                ...prev.mcp,
-                clients: prev.mcp.clients.map(c =>
-                  c.name === serverName ? result.client : c,
-                ),
-                tools: [
-                  ...reject(prev.mcp.tools, t => t.name?.startsWith(prefix)),
-                  ...result.tools,
-                ],
-                commands: [
-                  ...reject(prev.mcp.commands, c =>
-                    commandBelongsToServer(c, serverName),
-                  ),
-                  ...result.commands,
-                ],
-                resources:
-                  result.resources && result.resources.length > 0
-                    ? { ...prev.mcp.resources, [serverName]: result.resources }
-                    : omit(prev.mcp.resources, serverName),
-              },
+              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
             }))
             // Also update dynamicMcpState so run() picks up the new tools
             // on the next turn (run() reads dynamicMcpState, not appState)
-            dynamicMcpState = {
-              ...dynamicMcpState,
-              clients: [
-                ...dynamicMcpState.clients.filter(c => c.name !== serverName),
-                result.client,
-              ],
-              tools: [
-                ...dynamicMcpState.tools.filter(
-                  t => !t.name?.startsWith(prefix),
-                ),
-                ...result.tools,
-              ],
-            }
+            dynamicMcpState = projectMcpReconnectDynamicState(
+              dynamicMcpState,
+              serverName,
+              result,
+            )
             if (result.client.type === 'connected') {
               registerElicitationHandlers([result.client])
               reregisterChannelHandlerAfterReconnect(result.client)
@@ -3221,29 +3197,9 @@ function runHeadlessStreaming(
             const result = await reconnectMcpServerImpl(serverName, config)
             // Update appState.mcp with the new client, tools, commands, and resources
             // This ensures the LLM sees updated tools after enabling the server
-            const prefix = getMcpPrefix(serverName)
             setAppState(prev => ({
               ...prev,
-              mcp: {
-                ...prev.mcp,
-                clients: prev.mcp.clients.map(c =>
-                  c.name === serverName ? result.client : c,
-                ),
-                tools: [
-                  ...reject(prev.mcp.tools, t => t.name?.startsWith(prefix)),
-                  ...result.tools,
-                ],
-                commands: [
-                  ...reject(prev.mcp.commands, c =>
-                    commandBelongsToServer(c, serverName),
-                  ),
-                  ...result.commands,
-                ],
-                resources:
-                  result.resources && result.resources.length > 0
-                    ? { ...prev.mcp.resources, [serverName]: result.resources }
-                    : omit(prev.mcp.resources, serverName),
-              },
+              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
             }))
             if (result.client.type === 'connected') {
               registerElicitationHandlers([result.client])
@@ -3356,52 +3312,21 @@ function runHeadlessStreaming(
                     serverName,
                     config,
                   )
-                  const prefix = getMcpPrefix(serverName)
                   setAppState(prev => ({
                     ...prev,
-                    mcp: {
-                      ...prev.mcp,
-                      clients: prev.mcp.clients.map(c =>
-                        c.name === serverName ? result.client : c,
-                      ),
-                      tools: [
-                        ...reject(prev.mcp.tools, t =>
-                          t.name?.startsWith(prefix),
-                        ),
-                        ...result.tools,
-                      ],
-                      commands: [
-                        ...reject(prev.mcp.commands, c =>
-                          commandBelongsToServer(c, serverName),
-                        ),
-                        ...result.commands,
-                      ],
-                      resources:
-                        result.resources && result.resources.length > 0
-                          ? {
-                              ...prev.mcp.resources,
-                              [serverName]: result.resources,
-                            }
-                          : omit(prev.mcp.resources, serverName),
-                    },
+                    mcp: projectMcpReconnectAppState(
+                      prev.mcp,
+                      serverName,
+                      result,
+                    ),
                   }))
                   // Also update dynamicMcpState so run() picks up the new tools
                   // on the next turn (run() reads dynamicMcpState, not appState)
-                  dynamicMcpState = {
-                    ...dynamicMcpState,
-                    clients: [
-                      ...dynamicMcpState.clients.filter(
-                        c => c.name !== serverName,
-                      ),
-                      result.client,
-                    ],
-                    tools: [
-                      ...dynamicMcpState.tools.filter(
-                        t => !t.name?.startsWith(prefix),
-                      ),
-                      ...result.tools,
-                    ],
-                  }
+                  dynamicMcpState = projectMcpReconnectDynamicState(
+                    dynamicMcpState,
+                    serverName,
+                    result,
+                  )
                 })
                 .catch(error => {
                   logForDebugging(
@@ -3630,32 +3555,9 @@ function runHeadlessStreaming(
           } else {
             await revokeServerTokens(serverName, config)
             const result = await reconnectMcpServerImpl(serverName, config)
-            const prefix = getMcpPrefix(serverName)
             setAppState(prev => ({
               ...prev,
-              mcp: {
-                ...prev.mcp,
-                clients: prev.mcp.clients.map(c =>
-                  c.name === serverName ? result.client : c,
-                ),
-                tools: [
-                  ...reject(prev.mcp.tools, t => t.name?.startsWith(prefix)),
-                  ...result.tools,
-                ],
-                commands: [
-                  ...reject(prev.mcp.commands, c =>
-                    commandBelongsToServer(c, serverName),
-                  ),
-                  ...result.commands,
-                ],
-                resources:
-                  result.resources && result.resources.length > 0
-                    ? {
-                        ...prev.mcp.resources,
-                        [serverName]: result.resources,
-                      }
-                    : omit(prev.mcp.resources, serverName),
-              },
+              mcp: projectMcpReconnectAppState(prev.mcp, serverName, result),
             }))
             sendControlResponseSuccess(message, {})
           }

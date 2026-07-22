@@ -163,6 +163,7 @@ import { query } from '../query.js';
 import type { QueryDeps } from '../application/ports/queryDeps.js';
 import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestion.js';
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
+import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import { mergeClients, useMergedClients } from '../hooks/useMergedClients.js';
 import { getQuerySourceForREPL } from '../utils/promptCategory.js';
 import { useMergedTools } from '../hooks/useMergedTools.js';
@@ -624,6 +625,7 @@ export type Props = {
   btwSideQuestionRuntime: BtwSideQuestionRuntime<ToolUseContext>;
   hooksConfigCommandRuntime: HooksConfigCommandRuntime<ToolPermissionContext>;
   createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory;
+  handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler;
 };
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
@@ -655,7 +657,8 @@ export function REPL({
   loadQueryDeps,
   btwSideQuestionRuntime,
   hooksConfigCommandRuntime,
-  createRemoteControlPermissionRuntime
+  createRemoteControlPermissionRuntime,
+  handleRemoteControlInboundMessage
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -3892,7 +3895,7 @@ export function REPL({
   // for remote access via claude.ai. No-op in external builds or when not enabled.
   const {
     sendBridgeResult
-  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime);
+  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage);
   sendBridgeResultRef.current = sendBridgeResult;
   useAfterFirstRender();
 

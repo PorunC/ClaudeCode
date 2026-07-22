@@ -3,14 +3,13 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import { setMainLoopModelOverride } from '../bootstrap/state.js';
 import type { BridgePermissionCallbacks } from '../bridge/bridgePermissionCallbacks.js';
 import { buildBridgeConnectUrl } from '../bridge/bridgeStatusUtil.js';
-import { extractInboundMessageFields } from '../bridge/inboundMessages.js';
 import type { BridgeState, ReplBridgeHandle } from '../bridge/replBridge.js';
 import { setReplBridgeHandle } from '../bridge/replBridgeHandle.js';
 import type { Command } from '../commands.js';
 import { getSlashCommandToolSkills, isBridgeSafeCommand } from '../commands.js';
 import { getRemoteSessionUrl } from '../constants/product.js';
 import { useNotifications } from '../context/notifications.js';
-import type { PermissionMode, SDKMessage } from '../entrypoints/agentSdkTypes.js';
+import type { PermissionMode } from '../entrypoints/agentSdkTypes.js';
 import { Text } from '../ink.js';
 import { getFeatureValue_CACHED_MAY_BE_STALE } from '../services/analytics/growthbook.js';
 import { useAppState, useAppStateStore, useSetAppState } from '../state/appStateHooks.js';
@@ -19,7 +18,6 @@ import { getAutoModeUnavailableNotification } from '../bootstrap/autoModeGateNot
 import { getCwd } from '../utils/cwd.js';
 import { logForDebugging } from '../utils/debug.js';
 import { errorMessage } from '../utils/errors.js';
-import { enqueue } from '../utils/messageQueueManager.js';
 import { buildSystemInitMessage } from '../utils/messages/systemInit.js';
 import { createBridgeStatusMessage, createSystemMessage } from '../infrastructure/messages/createSystemMessage.js';
 import { isBypassPermissionsModeDisabled } from '../utils/permissions/permissionSetup.js';
@@ -29,6 +27,7 @@ import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
 import type { RemoteControlPermissionRuntime, RemoteControlPermissionRuntimeFactory } from '../application/ports/remoteControlPermissions.js';
+import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -57,7 +56,7 @@ const MAX_CONSECUTIVE_INIT_FAILURES = 3;
  */
 export type InteractiveRemoteControlPermissionRuntime = RemoteControlPermissionRuntime<ReplBridgeHandle, BridgePermissionCallbacks>;
 export type InteractiveRemoteControlPermissionRuntimeFactory = RemoteControlPermissionRuntimeFactory<ReplBridgeHandle, BridgePermissionCallbacks>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory): {
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -192,57 +191,6 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   isAssistantMode
                 } = await import('../assistant/index.js');
                 perpetual = isAssistantMode();
-              }
-
-              // When a user message arrives from claude.ai, inject it into the REPL.
-              // Preserves the original UUID so that when the message is forwarded
-              // back to CCR, it matches the original — avoiding duplicate messages.
-              //
-              // Async because file_attachments (if present) need a network fetch +
-              // disk write before we enqueue with the @path prefix. Caller doesn't
-              // await — messages with attachments just land in the queue slightly
-              // later, which is fine (web messages aren't rapid-fire).
-              async function handleInboundMessage(msg: SDKMessage): Promise<void> {
-                try {
-                  const fields = extractInboundMessageFields(msg);
-                  if (!fields) return;
-                  const {
-                    uuid
-                  } = fields;
-
-                  // Dynamic import keeps the bridge code out of non-BRIDGE_MODE builds.
-                  const {
-                    resolveAndPrepend
-                  } = await import('../bridge/inboundAttachments.js');
-                  let sanitized = fields.content;
-                  if (feature('KAIROS_GITHUB_WEBHOOKS')) {
-                    /* eslint-disable @typescript-eslint/no-require-imports */
-                    const {
-                      sanitizeInboundWebhookContent
-                    } = require('../bridge/webhookSanitizer.js') as typeof import('../bridge/webhookSanitizer.js');
-                    /* eslint-enable @typescript-eslint/no-require-imports */
-                    sanitized = sanitizeInboundWebhookContent(fields.content);
-                  }
-                  const content = await resolveAndPrepend(msg, sanitized);
-                  const preview = typeof content === 'string' ? content.slice(0, 80) : `[${content.length} content blocks]`;
-                  logForDebugging(`[bridge:repl] Injecting inbound user message: ${preview}${uuid ? ` uuid=${uuid}` : ''}`);
-                  enqueue({
-                    value: content,
-                    mode: 'prompt' as const,
-                    uuid,
-                    // skipSlashCommands stays true as defense-in-depth —
-                    // processUserInputBase overrides it internally when bridgeOrigin
-                    // is set AND the resolved command passes isBridgeSafeCommand.
-                    // This keeps exit-word suppression and immediate-command blocks
-                    // intact for any code path that checks skipSlashCommands directly.
-                    skipSlashCommands: true,
-                    bridgeOrigin: true
-                  });
-                } catch (e) {
-                  logForDebugging(`[bridge:repl] handleInboundMessage failed: ${e}`, {
-                    level: 'error'
-                  });
-                }
               }
 
               // State change callback — maps bridge lifecycle events to AppState.
@@ -392,7 +340,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
               return initReplBridge({
                 outboundOnly,
                 tags: outboundOnly ? ['ccr-mirror'] : undefined,
-                onInboundMessage: handleInboundMessage,
+                onInboundMessage: handleRemoteControlInboundMessage,
                 onPermissionResponse: permissionRuntime.handleResponse,
                 onInterrupt() {
                   abortControllerRef.current?.abort();

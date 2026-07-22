@@ -6,6 +6,7 @@ import type { QueryDeps } from './application/ports/queryDeps.js';
 import { lazyBtwSideQuestionRuntime } from './bootstrap/lazyBtwSideQuestionRuntime.js';
 import { lazyHooksConfigCommandRuntime } from './bootstrap/lazyHooksConfigCommandRuntime.js';
 import { createInteractiveRemoteControlPermissionRuntime } from './bootstrap/remoteControlPermissions.js';
+import { handleInteractiveRemoteControlInboundMessage } from './bootstrap/remoteControlInboundMessages.js';
 import type { AppState } from './state/AppStateStore.js';
 import type { FpsMetrics } from './utils/fpsTracker.js';
 type AppWrapperProps = {
@@ -19,7 +20,7 @@ type ProductionQueryDepsModule = {
 function loadProductionQueryDeps(): QueryDeps {
   return (require('./bootstrap/queryDeps.js') as ProductionQueryDepsModule).productionDeps();
 }
-export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: Omit<REPLProps, 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime'>, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
+export async function launchRepl(root: Root, appProps: AppWrapperProps, replProps: Omit<REPLProps, 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime' | 'handleRemoteControlInboundMessage'>, renderAndRun: (root: Root, element: React.ReactNode) => Promise<void>): Promise<void> {
   const [{ App }, { REPL }, { hookHelperCommandRuntime }, {
     HookHelperCommandRuntimeProvider
   }, { permissionRequestHookRuntime }, {
@@ -35,7 +36,7 @@ export async function launchRepl(root: Root, appProps: AppWrapperProps, replProp
   await renderAndRun(root, <App {...appProps}>
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
-          <REPL {...replProps} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} />
+          <REPL {...replProps} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleInteractiveRemoteControlInboundMessage} />
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>
     </App>);

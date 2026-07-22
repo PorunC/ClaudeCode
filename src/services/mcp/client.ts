@@ -62,6 +62,7 @@ import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFail
 import { prepareMcpConnectionMetadata } from '../../application/mcp/connectionMetadata.js'
 import { reportMcpIdeConnectionSuccess } from '../../application/mcp/ideConnectionSuccess.js'
 import { loadMcpServerData } from '../../application/mcp/loadMcpServerData.js'
+import { prefetchMcpResources } from '../../application/mcp/prefetchMcpResources.js'
 import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
 import {
   reportMcpConnectionFailed,
@@ -1395,63 +1396,19 @@ export function prefetchAllMcpResources(
   tools: Tool[]
   commands: Command[]
 }> {
-  return new Promise(resolve => {
-    let pendingCount = 0
-    let completedCount = 0
-
-    pendingCount = Object.keys(mcpConfigs).length
-
-    if (pendingCount === 0) {
-      void resolve({
-        clients: [],
-        tools: [],
-        commands: [],
+  return prefetchMcpResources(mcpConfigs, {
+    load: (configs, onConnectionAttempt) =>
+      getMcpToolsCommandsAndResources(onConnectionAttempt, configs),
+    recordLoaded: summary => {
+      logEvent('tengu_mcp_tools_commands_loaded', {
+        tools_count: summary.toolsCount,
+        commands_count: summary.commandsCount,
+        commands_metadata_length: summary.commandsMetadataLength,
       })
-      return
-    }
-
-    const clients: MCPServerConnection[] = []
-    const tools: Tool[] = []
-    const commands: Command[] = []
-
-    getMcpToolsCommandsAndResources(result => {
-      clients.push(result.client)
-      tools.push(...result.tools)
-      commands.push(...result.commands)
-
-      completedCount++
-      if (completedCount >= pendingCount) {
-        const commandsMetadataLength = commands.reduce((sum, command) => {
-          const commandMetadataLength =
-            command.name.length +
-            (command.description ?? '').length +
-            (command.argumentHint ?? '').length
-          return sum + commandMetadataLength
-        }, 0)
-        logEvent('tengu_mcp_tools_commands_loaded', {
-          tools_count: tools.length,
-          commands_count: commands.length,
-          commands_metadata_length: commandsMetadataLength,
-        })
-
-        void resolve({
-          clients,
-          tools,
-          commands,
-        })
-      }
-    }, mcpConfigs).catch(error => {
-      logMCPError(
-        'prefetchAllMcpResources',
-        `Failed to get MCP resources: ${errorMessage(error)}`,
-      )
-      // Still resolve with empty results
-      void resolve({
-        clients: [],
-        tools: [],
-        commands: [],
-      })
-    })
+    },
+    formatError: errorMessage,
+    logError: message =>
+      logMCPError('prefetchAllMcpResources', message),
   })
 }
 

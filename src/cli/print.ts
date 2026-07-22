@@ -25,6 +25,7 @@ import { uniq } from 'src/utils/array.js'
 import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.js'
 import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
 import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/application/mcp/reconcileMcpServers.js'
+import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/application/mcp/handleMcpSetServers.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -5327,91 +5328,30 @@ export async function handleMcpSetServers(
   dynamicState: DynamicMcpState,
   setAppState: (f: (prev: AppState) => AppState) => void,
 ): Promise<McpSetServersResult> {
-  // Enforce enterprise MCP policy on process-based servers (stdio/http/sse).
-  // Mirrors the --mcp-config filter in main.tsx — both user-controlled injection
-  // paths must have the same gate. type:'sdk' servers are exempt (SDK-managed,
-  // CLI never spawns/connects for them — see filterMcpServersByPolicy jsdoc).
-  // Blocked servers go into response.errors so the SDK caller sees why.
-  const { allowed: allowedServers, blocked } = filterMcpServersByPolicy(servers)
-  const policyErrors: Record<string, string> = {}
-  for (const name of blocked) {
-    policyErrors[name] =
-      'Blocked by enterprise policy (allowedMcpServers/deniedMcpServers)'
-  }
-
-  // Separate SDK servers from process-based servers
-  const sdkServers: Record<string, McpSdkServerConfig> = {}
-  const processServers: Record<string, McpServerConfigForProcessTransport> = {}
-
-  for (const [name, config] of Object.entries(allowedServers)) {
-    if (config.type === 'sdk') {
-      sdkServers[name] = config
-    } else {
-      processServers[name] = config
-    }
-  }
-
-  // Handle SDK servers
-  const currentSdkNames = new Set(Object.keys(sdkState.configs))
-  const newSdkNames = new Set(Object.keys(sdkServers))
-  const sdkAdded: string[] = []
-  const sdkRemoved: string[] = []
-
-  const newSdkConfigs = { ...sdkState.configs }
-  let newSdkClients = [...sdkState.clients]
-  let newSdkTools = [...sdkState.tools]
-
-  // Remove SDK servers no longer in desired state
-  for (const name of currentSdkNames) {
-    if (!newSdkNames.has(name)) {
-      const client = newSdkClients.find(c => c.name === name)
-      if (client && client.type === 'connected') {
-        await client.cleanup()
-      }
-      newSdkClients = newSdkClients.filter(c => c.name !== name)
-      const prefix = `mcp__${name}__`
-      newSdkTools = newSdkTools.filter(t => !t.name.startsWith(prefix))
-      delete newSdkConfigs[name]
-      sdkRemoved.push(name)
-    }
-  }
-
-  // Add new SDK servers as pending - they'll be upgraded to connected
-  // when updateSdkMcp() runs on the next query
-  for (const [name, config] of Object.entries(sdkServers)) {
-    if (!currentSdkNames.has(name)) {
-      newSdkConfigs[name] = config
-      const pendingClient: MCPServerConnection = {
+  return handleMcpSetServersUseCase({
+    servers,
+    sdkState,
+    dynamicState,
+    filterServers: filterMcpServersByPolicy,
+    isSdkConfig: (config): config is McpSdkServerConfig =>
+      config.type === 'sdk',
+    createPendingClient: (name, config) =>
+      ({
         type: 'pending',
         name,
         config: { ...config, scope: 'dynamic' as const },
+      }) as MCPServerConnection,
+    getClientName: client => client.name,
+    isConnectedClient: client => client.type === 'connected',
+    cleanupClient: async client => {
+      if (client.type === 'connected') {
+        await client.cleanup()
       }
-      newSdkClients = [...newSdkClients, pendingClient]
-      sdkAdded.push(name)
-    }
-  }
-
-  // Handle process-based servers
-  const processResult = await reconcileMcpServers(
-    processServers,
-    dynamicState,
-    setAppState,
-  )
-
-  return {
-    response: {
-      added: [...sdkAdded, ...processResult.response.added],
-      removed: [...sdkRemoved, ...processResult.response.removed],
-      errors: { ...policyErrors, ...processResult.response.errors },
     },
-    newSdkState: {
-      configs: newSdkConfigs,
-      clients: newSdkClients,
-      tools: newSdkTools,
-    },
-    newDynamicState: processResult.newState,
-    sdkServersChanged: sdkAdded.length > 0 || sdkRemoved.length > 0,
-  }
+    getToolName: tool => tool.name,
+    reconcileProcessServers: (processServers, currentDynamicState) =>
+      reconcileMcpServers(processServers, currentDynamicState, setAppState),
+  })
 }
 
 /**

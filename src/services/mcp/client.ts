@@ -5,7 +5,6 @@ import {
   SSEClientTransport,
   type SSEClientTransportOptions,
 } from '@modelcontextprotocol/sdk/client/sse.js'
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import {
   StreamableHTTPClientTransport,
   type StreamableHTTPClientTransportOptions,
@@ -63,7 +62,6 @@ import {
   getWebSocketProxyUrl,
 } from '../../utils/proxy.js'
 import { getSessionIngressAuthToken } from '../../utils/sessionIngressAuth.js'
-import { subprocessEnv } from '../../utils/subprocessEnv.js'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -97,6 +95,10 @@ import {
   createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
 } from '../../infrastructure/mcp/connectionAdapters.js'
+import {
+  createMcpStdioTransport,
+  type McpStdioTransport,
+} from '../../infrastructure/mcp/stdioTransport.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -616,19 +618,10 @@ export const connectToServer = memoize(
         transport = clientTransport
         logMCPDebug(name, `In-process Computer Use MCP server started`)
       } else if (serverRef.type === 'stdio' || !serverRef.type) {
-        const finalCommand =
-          process.env.CLAUDE_CODE_SHELL_PREFIX || serverRef.command
-        const finalArgs = process.env.CLAUDE_CODE_SHELL_PREFIX
-          ? [[serverRef.command, ...serverRef.args].join(' ')]
-          : serverRef.args
-        transport = new StdioClientTransport({
-          command: finalCommand,
-          args: finalArgs,
-          env: {
-            ...subprocessEnv(),
-            ...serverRef.env,
-          } as Record<string, string>,
-          stderr: 'pipe', // prevents error output from the MCP server from printing to the UI
+        transport = createMcpStdioTransport({
+          command: serverRef.command,
+          args: serverRef.args,
+          env: serverRef.env,
         })
       } else {
         throw new Error(`Unsupported server type: ${serverRef.type}`)
@@ -640,7 +633,7 @@ export const connectToServer = memoize(
       let stderrHandler: ((data: Buffer) => void) | undefined
       let stderrOutput = ''
       if (serverRef.type === 'stdio' || !serverRef.type) {
-        const stdioTransport = transport as StdioClientTransport
+        const stdioTransport = transport as McpStdioTransport
         if (stdioTransport.stderr) {
           stderrHandler = (data: Buffer) => {
             // Cap stderr accumulation to prevent unbounded memory growth
@@ -1093,7 +1086,7 @@ export const connectToServer = memoize(
 
         // Remove stderr event listener to prevent memory leaks
         if (stderrHandler && (serverRef.type === 'stdio' || !serverRef.type)) {
-          const stdioTransport = transport as StdioClientTransport
+          const stdioTransport = transport as McpStdioTransport
           stdioTransport.stderr?.off('data', stderrHandler)
         }
 
@@ -1102,7 +1095,7 @@ export const connectToServer = memoize(
         // (especially Docker containers) need explicit SIGINT/SIGTERM signals to trigger graceful shutdown
         if (serverRef.type === 'stdio') {
           try {
-            const stdioTransport = transport as StdioClientTransport
+            const stdioTransport = transport as McpStdioTransport
             const childPid = stdioTransport.pid
 
             if (childPid) {

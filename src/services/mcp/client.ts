@@ -54,6 +54,7 @@ import {
 import { cleanupMcpConnection } from '../../application/mcp/connectionCleanup.js'
 import { registerMcpConnectionEventHandlers } from '../../application/mcp/connectionEventHandlers.js'
 import { clearMcpServerCache } from '../../application/mcp/clearServerCache.js'
+import { cleanupFailedMcpConnection } from '../../application/mcp/failedConnectionCleanup.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -740,10 +741,16 @@ export const connectToServer = memoize(
             name,
             `Connection timeout triggered after ${elapsed}ms (limit: ${getMcpConnectionTimeoutMs()}ms)`,
           )
-          if (inProcessServer) {
-            inProcessServer.close().catch(() => {})
-          }
-          transport.close().catch(() => {})
+          cleanupFailedMcpConnection({
+            closeInProcessServer: inProcessServer
+              ? () => {
+                  inProcessServer.close().catch(() => {})
+                }
+              : undefined,
+            closeTransport: () => {
+              transport.close().catch(() => {})
+            },
+          })
           return new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
             `MCP server "${name}" connection timed out after ${getMcpConnectionTimeoutMs()}ms`,
             'MCP connection timeout',
@@ -820,14 +827,18 @@ export const connectToServer = memoize(
             connectionDurationMs: elapsed,
           })
         }
-        if (inProcessServer) {
-          inProcessServer.close().catch(() => {})
-        }
-        transport.close().catch(() => {})
-        const stderrOutput = stderrCapture?.getOutput()
-        if (stderrOutput) {
-          logMCPError(name, `Server stderr: ${stderrOutput}`)
-        }
+        cleanupFailedMcpConnection({
+          closeInProcessServer: inProcessServer
+            ? () => {
+                inProcessServer.close().catch(() => {})
+              }
+            : undefined,
+          closeTransport: () => {
+            transport.close().catch(() => {})
+          },
+          getStderrOutput: stderrCapture?.getOutput,
+          logStderr: message => logMCPError(name, message),
+        })
         throw error
       }
 

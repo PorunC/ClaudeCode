@@ -28,6 +28,7 @@ import { getAutoModeUnavailableReason, isAutoModeGateEnabled, transitionPermissi
 import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBridge.js';
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
+import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -157,362 +158,364 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
       const initialMessageCount = messages.length;
       void (async () => {
         try {
-          // Wait for any in-progress teardown to complete before registering
-          // a new environment. Without this, the deregister HTTP call from
-          // the previous teardown races with the new register call, and the
-          // server may tear down the freshly-created environment.
-          if (teardownPromiseRef.current) {
-            logForDebugging('[bridge:repl] Hook: waiting for previous teardown to complete before re-init');
-            await teardownPromiseRef.current;
-            teardownPromiseRef.current = undefined;
-            logForDebugging('[bridge:repl] Hook: previous teardown complete, proceeding with re-init');
-          }
-          if (cancelled) return;
-
-          // Dynamic import so the module is tree-shaken in external builds
-          const {
-            initReplBridge
-          } = await import('../bridge/initReplBridge.js');
-          const {
-            shouldShowAppUpgradeMessage
-          } = await import('../bridge/envLessBridgeConfig.js');
-
-          // Assistant mode: perpetual bridge session — claude.ai shows one
-          // continuous conversation across CLI restarts instead of a new
-          // session per invocation. initBridgeCore reads bridge-pointer.json
-          // (the same crash-recovery file #20735 added) and reuses its
-          // {environmentId, sessionId} via reuseEnvironmentId +
-          // api.reconnectSession(). Teardown skips archive/deregister/
-          // pointer-clear so the session survives clean exits, not just
-          // crashes. Non-assistant bridges clear the pointer on teardown
-          // (crash-recovery only).
+          let shouldShowAppUpgradeMessage!: () => Promise<boolean>;
           let perpetual = false;
-          if (feature('KAIROS')) {
-            const {
-              isAssistantMode
-            } = await import('../assistant/index.js');
-            perpetual = isAssistantMode();
-          }
-
-          // When a user message arrives from claude.ai, inject it into the REPL.
-          // Preserves the original UUID so that when the message is forwarded
-          // back to CCR, it matches the original — avoiding duplicate messages.
-          //
-          // Async because file_attachments (if present) need a network fetch +
-          // disk write before we enqueue with the @path prefix. Caller doesn't
-          // await — messages with attachments just land in the queue slightly
-          // later, which is fine (web messages aren't rapid-fire).
-          async function handleInboundMessage(msg: SDKMessage): Promise<void> {
-            try {
-              const fields = extractInboundMessageFields(msg);
-              if (!fields) return;
+          const initialization = await runRemoteControlInitialization({
+            getPendingTeardown: () => teardownPromiseRef.current,
+            clearPendingTeardown: () => {
+              teardownPromiseRef.current = undefined;
+            },
+            isCancelled: () => cancelled,
+            async initialize() {
+              // Dynamic import so the module is tree-shaken in external builds
               const {
-                uuid
-              } = fields;
+                initReplBridge
+              } = await import('../bridge/initReplBridge.js');
+              ({
+                shouldShowAppUpgradeMessage
+              } = await import('../bridge/envLessBridgeConfig.js'));
 
-              // Dynamic import keeps the bridge code out of non-BRIDGE_MODE builds.
-              const {
-                resolveAndPrepend
-              } = await import('../bridge/inboundAttachments.js');
-              let sanitized = fields.content;
-              if (feature('KAIROS_GITHUB_WEBHOOKS')) {
-                /* eslint-disable @typescript-eslint/no-require-imports */
+              // Assistant mode: perpetual bridge session — claude.ai shows one
+              // continuous conversation across CLI restarts instead of a new
+              // session per invocation. initBridgeCore reads bridge-pointer.json
+              // (the same crash-recovery file #20735 added) and reuses its
+              // {environmentId, sessionId} via reuseEnvironmentId +
+              // api.reconnectSession(). Teardown skips archive/deregister/
+              // pointer-clear so the session survives clean exits, not just
+              // crashes. Non-assistant bridges clear the pointer on teardown
+              // (crash-recovery only).
+              if (feature('KAIROS')) {
                 const {
-                  sanitizeInboundWebhookContent
-                } = require('../bridge/webhookSanitizer.js') as typeof import('../bridge/webhookSanitizer.js');
-                /* eslint-enable @typescript-eslint/no-require-imports */
-                sanitized = sanitizeInboundWebhookContent(fields.content);
+                  isAssistantMode
+                } = await import('../assistant/index.js');
+                perpetual = isAssistantMode();
               }
-              const content = await resolveAndPrepend(msg, sanitized);
-              const preview = typeof content === 'string' ? content.slice(0, 80) : `[${content.length} content blocks]`;
-              logForDebugging(`[bridge:repl] Injecting inbound user message: ${preview}${uuid ? ` uuid=${uuid}` : ''}`);
-              enqueue({
-                value: content,
-                mode: 'prompt' as const,
-                uuid,
-                // skipSlashCommands stays true as defense-in-depth —
-                // processUserInputBase overrides it internally when bridgeOrigin
-                // is set AND the resolved command passes isBridgeSafeCommand.
-                // This keeps exit-word suppression and immediate-command blocks
-                // intact for any code path that checks skipSlashCommands directly.
-                skipSlashCommands: true,
-                bridgeOrigin: true
-              });
-            } catch (e) {
-              logForDebugging(`[bridge:repl] handleInboundMessage failed: ${e}`, {
-                level: 'error'
-              });
-            }
-          }
 
-          // State change callback — maps bridge lifecycle events to AppState.
-          function handleStateChange(state: BridgeState, detail_0?: string): void {
-            if (cancelled) return;
-            if (outboundOnly) {
-              logForDebugging(`[bridge:repl] Mirror state=${state}${detail_0 ? ` detail=${detail_0}` : ''}`);
-              // Sync replBridgeConnected so the forwarding effect starts/stops
-              // writing as the transport comes up or dies.
-              if (state === 'failed') {
-                setAppState(prev_3 => {
-                  if (!prev_3.replBridgeConnected) return prev_3;
-                  return {
-                    ...prev_3,
-                    replBridgeConnected: false
-                  };
-                });
-              } else if (state === 'ready' || state === 'connected') {
-                setAppState(prev_4 => {
-                  if (prev_4.replBridgeConnected) return prev_4;
-                  return {
-                    ...prev_4,
-                    replBridgeConnected: true
-                  };
-                });
-              }
-              return;
-            }
-            const handle = handleRef.current;
-            switch (state) {
-              case 'ready':
-                setAppState(prev_9 => {
-                  const connectUrl = handle && handle.environmentId !== '' ? buildBridgeConnectUrl(handle.environmentId, handle.sessionIngressUrl) : prev_9.replBridgeConnectUrl;
-                  const sessionUrl = handle ? getRemoteSessionUrl(handle.bridgeSessionId, handle.sessionIngressUrl) : prev_9.replBridgeSessionUrl;
-                  const envId = handle?.environmentId;
-                  const sessionId = handle?.bridgeSessionId;
-                  if (prev_9.replBridgeConnected && !prev_9.replBridgeSessionActive && !prev_9.replBridgeReconnecting && prev_9.replBridgeConnectUrl === connectUrl && prev_9.replBridgeSessionUrl === sessionUrl && prev_9.replBridgeEnvironmentId === envId && prev_9.replBridgeSessionId === sessionId) {
-                    return prev_9;
+              // When a user message arrives from claude.ai, inject it into the REPL.
+              // Preserves the original UUID so that when the message is forwarded
+              // back to CCR, it matches the original — avoiding duplicate messages.
+              //
+              // Async because file_attachments (if present) need a network fetch +
+              // disk write before we enqueue with the @path prefix. Caller doesn't
+              // await — messages with attachments just land in the queue slightly
+              // later, which is fine (web messages aren't rapid-fire).
+              async function handleInboundMessage(msg: SDKMessage): Promise<void> {
+                try {
+                  const fields = extractInboundMessageFields(msg);
+                  if (!fields) return;
+                  const {
+                    uuid
+                  } = fields;
+
+                  // Dynamic import keeps the bridge code out of non-BRIDGE_MODE builds.
+                  const {
+                    resolveAndPrepend
+                  } = await import('../bridge/inboundAttachments.js');
+                  let sanitized = fields.content;
+                  if (feature('KAIROS_GITHUB_WEBHOOKS')) {
+                    /* eslint-disable @typescript-eslint/no-require-imports */
+                    const {
+                      sanitizeInboundWebhookContent
+                    } = require('../bridge/webhookSanitizer.js') as typeof import('../bridge/webhookSanitizer.js');
+                    /* eslint-enable @typescript-eslint/no-require-imports */
+                    sanitized = sanitizeInboundWebhookContent(fields.content);
                   }
-                  return {
-                    ...prev_9,
-                    replBridgeConnected: true,
-                    replBridgeSessionActive: false,
-                    replBridgeReconnecting: false,
-                    replBridgeConnectUrl: connectUrl,
-                    replBridgeSessionUrl: sessionUrl,
-                    replBridgeEnvironmentId: envId,
-                    replBridgeSessionId: sessionId,
-                    replBridgeError: undefined
-                  };
-                });
-                break;
-              case 'connected':
-                {
-                  setAppState(prev_8 => {
-                    if (prev_8.replBridgeSessionActive) return prev_8;
-                    return {
-                      ...prev_8,
-                      replBridgeConnected: true,
-                      replBridgeSessionActive: true,
-                      replBridgeReconnecting: false,
-                      replBridgeError: undefined
-                    };
+                  const content = await resolveAndPrepend(msg, sanitized);
+                  const preview = typeof content === 'string' ? content.slice(0, 80) : `[${content.length} content blocks]`;
+                  logForDebugging(`[bridge:repl] Injecting inbound user message: ${preview}${uuid ? ` uuid=${uuid}` : ''}`);
+                  enqueue({
+                    value: content,
+                    mode: 'prompt' as const,
+                    uuid,
+                    // skipSlashCommands stays true as defense-in-depth —
+                    // processUserInputBase overrides it internally when bridgeOrigin
+                    // is set AND the resolved command passes isBridgeSafeCommand.
+                    // This keeps exit-word suppression and immediate-command blocks
+                    // intact for any code path that checks skipSlashCommands directly.
+                    skipSlashCommands: true,
+                    bridgeOrigin: true
                   });
-                  // Send system/init so remote clients (web/iOS/Android) get
-                  // session metadata. REPL uses query() directly — never hits
-                  // QueryEngine's SDKMessage layer — so this is the only path
-                  // to put system/init on the REPL-bridge wire. Skills load is
-                  // async (memoized, cheap after REPL startup); fire-and-forget
-                  // so the connected-state transition isn't blocked.
-                  if (getFeatureValue_CACHED_MAY_BE_STALE('tengu_bridge_system_init', false)) {
-                    void (async () => {
-                      try {
-                        const skills = await getSlashCommandToolSkills(getCwd());
-                        if (cancelled) return;
-                        const state_0 = store.getState();
-                        handleRef.current?.writeSdkMessages([buildSystemInitMessage({
-                          // tools/mcpClients/plugins redacted for REPL-bridge:
-                          // MCP-prefixed tool names and server names leak which
-                          // integrations the user has wired up; plugin paths leak
-                          // raw filesystem paths (username, project structure).
-                          // CCR v2 persists SDK messages to Spanner — users who
-                          // tap "Connect from phone" may not expect these on
-                          // Anthropic's servers. QueryEngine (SDK) still emits
-                          // full lists — SDK consumers expect full telemetry.
-                          tools: [],
-                          mcpClients: [],
-                          model: mainLoopModelRef.current,
-                          permissionMode: state_0.toolPermissionContext.mode as PermissionMode,
-                          // TODO: avoid the cast
-                          // Remote clients can only invoke bridge-safe commands —
-                          // advertising unsafe ones (local-jsx, unallowed local)
-                          // would let mobile/web attempt them and hit errors.
-                          commands: commandsRef.current.filter(isBridgeSafeCommand),
-                          agents: state_0.agentDefinitions.activeAgents,
-                          skills,
-                          plugins: [],
-                          fastMode: state_0.fastMode
-                        })]);
-                      } catch (err_0) {
-                        logForDebugging(`[bridge:repl] Failed to send system/init: ${errorMessage(err_0)}`, {
-                          level: 'error'
-                        });
+                } catch (e) {
+                  logForDebugging(`[bridge:repl] handleInboundMessage failed: ${e}`, {
+                    level: 'error'
+                  });
+                }
+              }
+
+              // State change callback — maps bridge lifecycle events to AppState.
+              function handleStateChange(state: BridgeState, detail_0?: string): void {
+                if (cancelled) return;
+                if (outboundOnly) {
+                  logForDebugging(`[bridge:repl] Mirror state=${state}${detail_0 ? ` detail=${detail_0}` : ''}`);
+                  // Sync replBridgeConnected so the forwarding effect starts/stops
+                  // writing as the transport comes up or dies.
+                  if (state === 'failed') {
+                    setAppState(prev_3 => {
+                      if (!prev_3.replBridgeConnected) return prev_3;
+                      return {
+                        ...prev_3,
+                        replBridgeConnected: false
+                      };
+                    });
+                  } else if (state === 'ready' || state === 'connected') {
+                    setAppState(prev_4 => {
+                      if (prev_4.replBridgeConnected) return prev_4;
+                      return {
+                        ...prev_4,
+                        replBridgeConnected: true
+                      };
+                    });
+                  }
+                  return;
+                }
+                const handle = handleRef.current;
+                switch (state) {
+                  case 'ready':
+                    setAppState(prev_9 => {
+                      const connectUrl = handle && handle.environmentId !== '' ? buildBridgeConnectUrl(handle.environmentId, handle.sessionIngressUrl) : prev_9.replBridgeConnectUrl;
+                      const sessionUrl = handle ? getRemoteSessionUrl(handle.bridgeSessionId, handle.sessionIngressUrl) : prev_9.replBridgeSessionUrl;
+                      const envId = handle?.environmentId;
+                      const sessionId = handle?.bridgeSessionId;
+                      if (prev_9.replBridgeConnected && !prev_9.replBridgeSessionActive && !prev_9.replBridgeReconnecting && prev_9.replBridgeConnectUrl === connectUrl && prev_9.replBridgeSessionUrl === sessionUrl && prev_9.replBridgeEnvironmentId === envId && prev_9.replBridgeSessionId === sessionId) {
+                        return prev_9;
                       }
-                    })();
-                  }
-                  break;
+                      return {
+                        ...prev_9,
+                        replBridgeConnected: true,
+                        replBridgeSessionActive: false,
+                        replBridgeReconnecting: false,
+                        replBridgeConnectUrl: connectUrl,
+                        replBridgeSessionUrl: sessionUrl,
+                        replBridgeEnvironmentId: envId,
+                        replBridgeSessionId: sessionId,
+                        replBridgeError: undefined
+                      };
+                    });
+                    break;
+                  case 'connected':
+                    {
+                      setAppState(prev_8 => {
+                        if (prev_8.replBridgeSessionActive) return prev_8;
+                        return {
+                          ...prev_8,
+                          replBridgeConnected: true,
+                          replBridgeSessionActive: true,
+                          replBridgeReconnecting: false,
+                          replBridgeError: undefined
+                        };
+                      });
+                      // Send system/init so remote clients (web/iOS/Android) get
+                      // session metadata. REPL uses query() directly — never hits
+                      // QueryEngine's SDKMessage layer — so this is the only path
+                      // to put system/init on the REPL-bridge wire. Skills load is
+                      // async (memoized, cheap after REPL startup); fire-and-forget
+                      // so the connected-state transition isn't blocked.
+                      if (getFeatureValue_CACHED_MAY_BE_STALE('tengu_bridge_system_init', false)) {
+                        void (async () => {
+                          try {
+                            const skills = await getSlashCommandToolSkills(getCwd());
+                            if (cancelled) return;
+                            const state_0 = store.getState();
+                            handleRef.current?.writeSdkMessages([buildSystemInitMessage({
+                              // tools/mcpClients/plugins redacted for REPL-bridge:
+                              // MCP-prefixed tool names and server names leak which
+                              // integrations the user has wired up; plugin paths leak
+                              // raw filesystem paths (username, project structure).
+                              // CCR v2 persists SDK messages to Spanner — users who
+                              // tap "Connect from phone" may not expect these on
+                              // Anthropic's servers. QueryEngine (SDK) still emits
+                              // full lists — SDK consumers expect full telemetry.
+                              tools: [],
+                              mcpClients: [],
+                              model: mainLoopModelRef.current,
+                              permissionMode: state_0.toolPermissionContext.mode as PermissionMode,
+                              // TODO: avoid the cast
+                              // Remote clients can only invoke bridge-safe commands —
+                              // advertising unsafe ones (local-jsx, unallowed local)
+                              // would let mobile/web attempt them and hit errors.
+                              commands: commandsRef.current.filter(isBridgeSafeCommand),
+                              agents: state_0.agentDefinitions.activeAgents,
+                              skills,
+                              plugins: [],
+                              fastMode: state_0.fastMode
+                            })]);
+                          } catch (err_0) {
+                            logForDebugging(`[bridge:repl] Failed to send system/init: ${errorMessage(err_0)}`, {
+                              level: 'error'
+                            });
+                          }
+                        })();
+                      }
+                      break;
+                    }
+                  case 'reconnecting':
+                    setAppState(prev_7 => {
+                      if (prev_7.replBridgeReconnecting) return prev_7;
+                      return {
+                        ...prev_7,
+                        replBridgeReconnecting: true,
+                        replBridgeSessionActive: false
+                      };
+                    });
+                    break;
+                  case 'failed':
+                    // Clear any previous failure dismiss timer
+                    failureSupervisor?.clearDismiss();
+                    notifyBridgeFailed(detail_0);
+                    setAppState(prev_5 => ({
+                      ...prev_5,
+                      replBridgeError: detail_0,
+                      replBridgeReconnecting: false,
+                      replBridgeSessionActive: false,
+                      replBridgeConnected: false
+                    }));
+                    // Auto-disable after timeout so the hook stops retrying.
+                    failureSupervisor?.scheduleDismiss(() => {
+                      if (cancelled) return;
+                      setAppState(prev_6 => {
+                        if (!prev_6.replBridgeError) return prev_6;
+                        return {
+                          ...prev_6,
+                          replBridgeEnabled: false,
+                          replBridgeError: undefined
+                        };
+                      });
+                    });
+                    break;
                 }
-              case 'reconnecting':
-                setAppState(prev_7 => {
-                  if (prev_7.replBridgeReconnecting) return prev_7;
-                  return {
-                    ...prev_7,
-                    replBridgeReconnecting: true,
-                    replBridgeSessionActive: false
-                  };
-                });
-                break;
-              case 'failed':
-                // Clear any previous failure dismiss timer
-                failureSupervisor?.clearDismiss();
-                notifyBridgeFailed(detail_0);
-                setAppState(prev_5 => ({
-                  ...prev_5,
-                  replBridgeError: detail_0,
-                  replBridgeReconnecting: false,
-                  replBridgeSessionActive: false,
-                  replBridgeConnected: false
-                }));
-                // Auto-disable after timeout so the hook stops retrying.
-                failureSupervisor?.scheduleDismiss(() => {
-                  if (cancelled) return;
-                  setAppState(prev_6 => {
-                    if (!prev_6.replBridgeError) return prev_6;
+              }
+
+              // Map of pending bridge permission response handlers, keyed by request_id.
+              // Each entry is an onResponse handler waiting for CCR to reply.
+              const pendingPermissionHandlers = new Map<string, (response: BridgePermissionResponse) => void>();
+
+              // Dispatch incoming control_response messages to registered handlers
+              function handlePermissionResponse(msg_0: SDKControlResponse): void {
+                const requestId = msg_0.response?.request_id;
+                if (!requestId) return;
+                const handler = pendingPermissionHandlers.get(requestId);
+                if (!handler) {
+                  logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
+                  return;
+                }
+                pendingPermissionHandlers.delete(requestId);
+                // Extract the permission decision from the control_response payload
+                const inner = msg_0.response;
+                if (inner.subtype === 'success' && inner.response && isBridgePermissionResponse(inner.response)) {
+                  handler(inner.response);
+                }
+              }
+              return initReplBridge({
+                outboundOnly,
+                tags: outboundOnly ? ['ccr-mirror'] : undefined,
+                onInboundMessage: handleInboundMessage,
+                onPermissionResponse: handlePermissionResponse,
+                onInterrupt() {
+                  abortControllerRef.current?.abort();
+                },
+                onSetModel(model) {
+                  const resolved = model === 'default' ? null : model ?? null;
+                  setMainLoopModelOverride(resolved);
+                  setAppState(prev_10 => {
+                    if (prev_10.mainLoopModelForSession === resolved) return prev_10;
                     return {
-                      ...prev_6,
-                      replBridgeEnabled: false,
-                      replBridgeError: undefined
+                      ...prev_10,
+                      mainLoopModelForSession: resolved
                     };
                   });
-                });
-                break;
-            }
-          }
-
-          // Map of pending bridge permission response handlers, keyed by request_id.
-          // Each entry is an onResponse handler waiting for CCR to reply.
-          const pendingPermissionHandlers = new Map<string, (response: BridgePermissionResponse) => void>();
-
-          // Dispatch incoming control_response messages to registered handlers
-          function handlePermissionResponse(msg_0: SDKControlResponse): void {
-            const requestId = msg_0.response?.request_id;
-            if (!requestId) return;
-            const handler = pendingPermissionHandlers.get(requestId);
-            if (!handler) {
-              logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
-              return;
-            }
-            pendingPermissionHandlers.delete(requestId);
-            // Extract the permission decision from the control_response payload
-            const inner = msg_0.response;
-            if (inner.subtype === 'success' && inner.response && isBridgePermissionResponse(inner.response)) {
-              handler(inner.response);
-            }
-          }
-          const handle_0 = await initReplBridge({
-            outboundOnly,
-            tags: outboundOnly ? ['ccr-mirror'] : undefined,
-            onInboundMessage: handleInboundMessage,
-            onPermissionResponse: handlePermissionResponse,
-            onInterrupt() {
-              abortControllerRef.current?.abort();
-            },
-            onSetModel(model) {
-              const resolved = model === 'default' ? null : model ?? null;
-              setMainLoopModelOverride(resolved);
-              setAppState(prev_10 => {
-                if (prev_10.mainLoopModelForSession === resolved) return prev_10;
-                return {
-                  ...prev_10,
-                  mainLoopModelForSession: resolved
-                };
-              });
-            },
-            onSetMaxThinkingTokens(maxTokens) {
-              const enabled = maxTokens !== null;
-              setAppState(prev_11 => {
-                if (prev_11.thinkingEnabled === enabled) return prev_11;
-                return {
-                  ...prev_11,
-                  thinkingEnabled: enabled
-                };
-              });
-            },
-            onSetPermissionMode(mode) {
-              // Policy guards MUST fire before transitionPermissionMode —
-              // its internal auto-gate check is a defensive throw (with a
-              // setAutoModeActive(true) side-effect BEFORE the throw) rather
-              // than a graceful reject. Letting that throw escape would:
-              // (1) leave STATE.autoModeActive=true while the mode is
-              //     unchanged (3-way invariant violation per src/CLAUDE.md)
-              // (2) fail to send a control_response → server kills WS
-              // These mirror print.ts handleSetPermissionMode; the bridge
-              // can't import the checks directly (bootstrap-isolation), so
-              // it relies on this verdict to emit the error response.
-              if (mode === 'bypassPermissions') {
-                if (isBypassPermissionsModeDisabled()) {
-                  return {
-                    ok: false,
-                    error: 'Cannot set permission mode to bypassPermissions because it is disabled by settings or configuration'
-                  };
-                }
-                if (!store.getState().toolPermissionContext.isBypassPermissionsModeAvailable) {
-                  return {
-                    ok: false,
-                    error: 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions'
-                  };
-                }
-              }
-              if (feature('TRANSCRIPT_CLASSIFIER') && mode === 'auto' && !isAutoModeGateEnabled()) {
-                const reason = getAutoModeUnavailableReason();
-                return {
-                  ok: false,
-                  error: reason ? `Cannot set permission mode to auto: ${getAutoModeUnavailableNotification(reason)}` : 'Cannot set permission mode to auto'
-                };
-              }
-              // Guards passed — apply via the centralized transition so
-              // prePlanMode stashing and auto-mode state sync all fire.
-              setAppState(prev_12 => {
-                const current = prev_12.toolPermissionContext.mode;
-                if (current === mode) return prev_12;
-                const next = transitionPermissionMode(current, mode, prev_12.toolPermissionContext);
-                return {
-                  ...prev_12,
-                  toolPermissionContext: {
-                    ...next,
-                    mode
-                  }
-                };
-              });
-              // Recheck queued permission prompts now that mode changed.
-              setImmediate(() => {
-                getLeaderToolUseConfirmQueue()?.(currentQueue => {
-                  currentQueue.forEach(item => {
-                    void item.recheckPermission();
+                },
+                onSetMaxThinkingTokens(maxTokens) {
+                  const enabled = maxTokens !== null;
+                  setAppState(prev_11 => {
+                    if (prev_11.thinkingEnabled === enabled) return prev_11;
+                    return {
+                      ...prev_11,
+                      thinkingEnabled: enabled
+                    };
                   });
-                  return currentQueue;
-                });
+                },
+                onSetPermissionMode(mode) {
+                  // Policy guards MUST fire before transitionPermissionMode —
+                  // its internal auto-gate check is a defensive throw (with a
+                  // setAutoModeActive(true) side-effect BEFORE the throw) rather
+                  // than a graceful reject. Letting that throw escape would:
+                  // (1) leave STATE.autoModeActive=true while the mode is
+                  //     unchanged (3-way invariant violation per src/CLAUDE.md)
+                  // (2) fail to send a control_response → server kills WS
+                  // These mirror print.ts handleSetPermissionMode; the bridge
+                  // can't import the checks directly (bootstrap-isolation), so
+                  // it relies on this verdict to emit the error response.
+                  if (mode === 'bypassPermissions') {
+                    if (isBypassPermissionsModeDisabled()) {
+                      return {
+                        ok: false,
+                        error: 'Cannot set permission mode to bypassPermissions because it is disabled by settings or configuration'
+                      };
+                    }
+                    if (!store.getState().toolPermissionContext.isBypassPermissionsModeAvailable) {
+                      return {
+                        ok: false,
+                        error: 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions'
+                      };
+                    }
+                  }
+                  if (feature('TRANSCRIPT_CLASSIFIER') && mode === 'auto' && !isAutoModeGateEnabled()) {
+                    const reason = getAutoModeUnavailableReason();
+                    return {
+                      ok: false,
+                      error: reason ? `Cannot set permission mode to auto: ${getAutoModeUnavailableNotification(reason)}` : 'Cannot set permission mode to auto'
+                    };
+                  }
+                  // Guards passed — apply via the centralized transition so
+                  // prePlanMode stashing and auto-mode state sync all fire.
+                  setAppState(prev_12 => {
+                    const current = prev_12.toolPermissionContext.mode;
+                    if (current === mode) return prev_12;
+                    const next = transitionPermissionMode(current, mode, prev_12.toolPermissionContext);
+                    return {
+                      ...prev_12,
+                      toolPermissionContext: {
+                        ...next,
+                        mode
+                      }
+                    };
+                  });
+                  // Recheck queued permission prompts now that mode changed.
+                  setImmediate(() => {
+                    getLeaderToolUseConfirmQueue()?.(currentQueue => {
+                      currentQueue.forEach(item => {
+                        void item.recheckPermission();
+                      });
+                      return currentQueue;
+                    });
+                  });
+                  return {
+                    ok: true
+                  };
+                },
+                onStateChange: handleStateChange,
+                initialMessages: messages.length > 0 ? messages : undefined,
+                getMessages: () => messagesRef.current,
+                previouslyFlushedUUIDs: flushedUUIDsRef.current,
+                initialName: replBridgeInitialName,
+                perpetual
               });
-              return {
-                ok: true
-              };
             },
-            onStateChange: handleStateChange,
-            initialMessages: messages.length > 0 ? messages : undefined,
-            getMessages: () => messagesRef.current,
-            previouslyFlushedUUIDs: flushedUUIDsRef.current,
-            initialName: replBridgeInitialName,
-            perpetual
-          });
-          if (cancelled) {
-            // Effect was cancelled while initReplBridge was in flight.
-            // Tear down the handle to avoid leaking resources (poll loop,
-            // WebSocket, registered environment, cleanup callback).
-            logForDebugging(`[bridge:repl] Hook: init cancelled during flight, tearing down${handle_0 ? ` env=${handle_0.environmentId}` : ''}`);
-            if (handle_0) {
-              void handle_0.teardown();
+            disposeCancelledHandle(handle) {
+              void handle.teardown();
+            },
+            onWaitingForTeardown() {
+              logForDebugging('[bridge:repl] Hook: waiting for previous teardown to complete before re-init');
+            },
+            onPendingTeardownComplete() {
+              logForDebugging('[bridge:repl] Hook: previous teardown complete, proceeding with re-init');
+            },
+            onInitializationCancelled(handle) {
+              logForDebugging(`[bridge:repl] Hook: init cancelled during flight, tearing down${handle ? ` env=${handle.environmentId}` : ''}`);
             }
-            return;
-          }
+          });
+          if (initialization.type === 'cancelled') return;
+          const handle_0 = initialization.type === 'connected' ? initialization.handle : null;
           if (!handle_0) {
             // initReplBridge returned null — a precondition failed. For most
             // cases (no_oauth, policy_denied, etc.) onStateChange('failed')

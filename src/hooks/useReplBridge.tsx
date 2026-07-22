@@ -1,11 +1,8 @@
 import { feature } from 'bun:bundle';
 import React, { useCallback, useEffect, useRef } from 'react';
 import type { BridgePermissionCallbacks } from '../bridge/bridgePermissionCallbacks.js';
-import { buildBridgeConnectUrl } from '../bridge/bridgeStatusUtil.js';
 import type { ReplBridgeHandle } from '../bridge/replBridge.js';
-import { setReplBridgeHandle } from '../bridge/replBridgeHandle.js';
 import type { Command } from '../commands.js';
-import { getRemoteSessionUrl } from '../constants/product.js';
 import { useNotifications } from '../context/notifications.js';
 import { Text } from '../ink.js';
 import { useAppState, useAppStateStore, useSetAppState } from '../state/appStateHooks.js';
@@ -13,7 +10,6 @@ import type { AppState } from '../state/AppStateStore.js';
 import type { Message } from '../types/message.js';
 import type { PermissionMode } from '../types/permissions.js';
 import { logForDebugging } from '../utils/debug.js';
-import { createBridgeStatusMessage } from '../infrastructure/messages/createSystemMessage.js';
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import type { RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
@@ -25,6 +21,7 @@ import type { InteractiveRemoteControlModelHandler as RemoteControlModelHandler 
 import type { InteractiveRemoteControlThinkingHandler as RemoteControlThinkingHandler } from '../application/thinking/setMaxThinkingTokens.js';
 import type { RemoteControlStateChangeHandler } from '../application/bridge/handleRemoteControlStateChange.js';
 import type { RemoteControlFailureRuntime } from '../application/bridge/remoteControlFailureHandling.js';
+import type { RemoteControlSessionRuntime } from '../application/bridge/remoteControlSessionLifecycle.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export { REMOTE_CONTROL_FAILURE_DISMISS_MS as BRIDGE_FAILURE_DISMISS_MS } from '../application/bridge/remoteControlFailureHandling.js';
@@ -48,7 +45,8 @@ export type InteractiveRemoteControlModelHandler = RemoteControlModelHandler<App
 export type InteractiveRemoteControlThinkingHandler = RemoteControlThinkingHandler<AppState>;
 export type InteractiveRemoteControlStateChangeHandler = RemoteControlStateChangeHandler<AppState, ReplBridgeHandle>;
 export type InteractiveRemoteControlFailureRuntime = RemoteControlFailureRuntime<AppState, Message>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler, handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler, handleRemoteControlStateChange: InteractiveRemoteControlStateChangeHandler, remoteControlFailureRuntime: InteractiveRemoteControlFailureRuntime): {
+export type InteractiveRemoteControlSessionRuntime = RemoteControlSessionRuntime<AppState, Message, ReplBridgeHandle, BridgePermissionCallbacks, PermissionMode>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler, handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler, handleRemoteControlStateChange: InteractiveRemoteControlStateChangeHandler, remoteControlFailureRuntime: InteractiveRemoteControlFailureRuntime, remoteControlSessionRuntime: InteractiveRemoteControlSessionRuntime): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -107,9 +105,8 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
   // Passes current messages as initialMessages so the remote session
   // starts with the existing conversation context (e.g. from /bridge).
   useEffect(() => {
-    // feature() check must use positive pattern for dead code elimination —
-    // negative pattern (if (!feature(...)) return) does NOT eliminate
-    // dynamic imports below.
+    // Keep the positive feature() pattern in sync with the Bootstrap initializer
+    // so external builds eliminate both this effect and its dynamic imports.
     if (feature('BRIDGE_MODE')) {
       if (!replBridgeEnabled) return;
       const outboundOnly = replBridgeOutboundOnly;
@@ -137,8 +134,6 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
       const initialMessageCount = messages.length;
       void (async () => {
         try {
-          let shouldShowAppUpgradeMessage!: () => Promise<boolean>;
-          let perpetual = false;
           let permissionRuntime!: InteractiveRemoteControlPermissionRuntime;
           const initialization = await runRemoteControlInitialization({
             getPendingTeardown: () => teardownPromiseRef.current,
@@ -146,120 +141,91 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
               teardownPromiseRef.current = undefined;
             },
             isCancelled: () => cancelled,
-            async initialize() {
-              // Dynamic import so the module is tree-shaken in external builds
-              const {
-                initReplBridge
-              } = await import('../bridge/initReplBridge.js');
-              ({
-                shouldShowAppUpgradeMessage
-              } = await import('../bridge/envLessBridgeConfig.js'));
-
-              // Assistant mode: perpetual bridge session — claude.ai shows one
-              // continuous conversation across CLI restarts instead of a new
-              // session per invocation. initBridgeCore reads bridge-pointer.json
-              // (the same crash-recovery file #20735 added) and reuses its
-              // {environmentId, sessionId} via reuseEnvironmentId +
-              // api.reconnectSession(). Teardown skips archive/deregister/
-              // pointer-clear so the session survives clean exits, not just
-              // crashes. Non-assistant bridges clear the pointer on teardown
-              // (crash-recovery only).
-              if (feature('KAIROS')) {
-                const {
-                  isAssistantMode
-                } = await import('../assistant/index.js');
-                perpetual = isAssistantMode();
-              }
-
-              permissionRuntime = createRemoteControlPermissionRuntime();
-              return initReplBridge({
-                outboundOnly,
-                tags: outboundOnly ? ['ccr-mirror'] : undefined,
-                onInboundMessage: handleRemoteControlInboundMessage,
-                onPermissionResponse: permissionRuntime.handleResponse,
-                onInterrupt() {
-                  abortControllerRef.current?.abort();
-                },
-                onSetModel(model) {
-                  handleRemoteControlModel({
-                    model,
-                    updateState: setAppState
-                  });
-                },
-                onSetMaxThinkingTokens(maxTokens) {
-                  handleRemoteControlThinking({
-                    maxTokens,
-                    updateState: setAppState
-                  });
-                },
-                onSetPermissionMode(mode) {
-                  return handleRemoteControlPermissionMode({
-                    mode,
-                    getState: store.getState,
-                    updateState: setAppState
-                  });
-                },
-                onStateChange(state, detail_0) {
-                  handleRemoteControlStateChange({
-                    mode: outboundOnly ? 'outbound-only' : 'interactive',
-                    lifecycle: state,
-                    detail: detail_0,
-                    isCancelled: () => cancelled,
-                    getTarget: () => handleRef.current,
-                    updateState: setAppState,
-                    onOutboundState(lifecycle, detail) {
-                      logForDebugging(`[bridge:repl] Mirror state=${lifecycle}${detail ? ` detail=${detail}` : ''}`);
+            initialize() {
+              return remoteControlSessionRuntime.initializeBridge({
+                createOptions() {
+                  permissionRuntime = createRemoteControlPermissionRuntime();
+                  return {
+                    outboundOnly,
+                    tags: outboundOnly ? ['ccr-mirror'] : undefined,
+                    onInboundMessage: handleRemoteControlInboundMessage,
+                    onPermissionResponse: permissionRuntime.handleResponse,
+                    onInterrupt() {
+                      abortControllerRef.current?.abort();
                     },
-                    publishConnected() {
-                      publishRemoteControlSystemInit({
-                        isCancelled: () => cancelled,
-                        readSnapshot() {
-                          const state_0 = store.getState();
-                          return {
-                            model: mainLoopModelRef.current,
-                            permissionMode: state_0.toolPermissionContext.mode,
-                            commands: commandsRef.current,
-                            agents: state_0.agentDefinitions.activeAgents,
-                            fastMode: state_0.fastMode
-                          };
-                        },
-                        getTarget: () => handleRef.current
-                      });
-                    },
-                    clearFailureDismiss: () => remoteControlFailureRuntime.clearDismiss(failureSupervisor),
-                    notifyFailure: notifyBridgeFailed,
-                    scheduleFailureDismiss() {
-                      remoteControlFailureRuntime.scheduleDismiss({
-                        supervisor: failureSupervisor,
-                        isCancelled: () => cancelled,
+                    onSetModel(model) {
+                      handleRemoteControlModel({
+                        model,
                         updateState: setAppState
                       });
-                    }
-                  });
-                },
-                initialMessages: messages.length > 0 ? messages : undefined,
-                getMessages: () => messagesRef.current,
-                previouslyFlushedUUIDs: flushedUUIDsRef.current,
-                initialName: replBridgeInitialName,
-                perpetual
+                    },
+                    onSetMaxThinkingTokens(maxTokens) {
+                      handleRemoteControlThinking({
+                        maxTokens,
+                        updateState: setAppState
+                      });
+                    },
+                    onSetPermissionMode(mode) {
+                      return handleRemoteControlPermissionMode({
+                        mode,
+                        getState: store.getState,
+                        updateState: setAppState
+                      });
+                    },
+                    onStateChange(state, detail_0) {
+                      handleRemoteControlStateChange({
+                        mode: outboundOnly ? 'outbound-only' : 'interactive',
+                        lifecycle: state,
+                        detail: detail_0,
+                        isCancelled: () => cancelled,
+                        getTarget: () => handleRef.current,
+                        updateState: setAppState,
+                        onOutboundState(lifecycle, detail) {
+                          logForDebugging(`[bridge:repl] Mirror state=${lifecycle}${detail ? ` detail=${detail}` : ''}`);
+                        },
+                        publishConnected() {
+                          publishRemoteControlSystemInit({
+                            isCancelled: () => cancelled,
+                            readSnapshot() {
+                              const state_0 = store.getState();
+                              return {
+                                model: mainLoopModelRef.current,
+                                permissionMode: state_0.toolPermissionContext.mode,
+                                commands: commandsRef.current,
+                                agents: state_0.agentDefinitions.activeAgents,
+                                fastMode: state_0.fastMode
+                              };
+                            },
+                            getTarget: () => handleRef.current
+                          });
+                        },
+                        clearFailureDismiss: () => remoteControlFailureRuntime.clearDismiss(failureSupervisor),
+                        notifyFailure: notifyBridgeFailed,
+                        scheduleFailureDismiss() {
+                          remoteControlFailureRuntime.scheduleDismiss({
+                            supervisor: failureSupervisor,
+                            isCancelled: () => cancelled,
+                            updateState: setAppState
+                          });
+                        }
+                      });
+                    },
+                    initialMessages: messages.length > 0 ? messages : undefined,
+                    getMessages: () => messagesRef.current,
+                    previouslyFlushedUUIDs: flushedUUIDsRef.current,
+                    initialName: replBridgeInitialName
+                  };
+                }
               });
             },
-            disposeCancelledHandle(handle) {
-              void handle.teardown();
-            },
-            onWaitingForTeardown() {
-              logForDebugging('[bridge:repl] Hook: waiting for previous teardown to complete before re-init');
-            },
-            onPendingTeardownComplete() {
-              logForDebugging('[bridge:repl] Hook: previous teardown complete, proceeding with re-init');
-            },
-            onInitializationCancelled(handle) {
-              logForDebugging(`[bridge:repl] Hook: init cancelled during flight, tearing down${handle ? ` env=${handle.environmentId}` : ''}`);
-            }
+            disposeCancelledHandle: session => remoteControlSessionRuntime.disposeCancelledHandle(session.handle),
+            onWaitingForTeardown: remoteControlSessionRuntime.onWaitingForTeardown,
+            onPendingTeardownComplete: remoteControlSessionRuntime.onPendingTeardownComplete,
+            onInitializationCancelled: session => remoteControlSessionRuntime.onInitializationCancelled(session?.handle ?? null)
           });
           if (initialization.type === 'cancelled') return;
-          const handle_0 = initialization.type === 'connected' ? initialization.handle : null;
-          if (!handle_0) {
+          const session = initialization.type === 'connected' ? initialization.handle : null;
+          if (!session) {
             // initReplBridge returned null — a precondition failed. For most
             // cases (no_oauth, policy_denied, etc.) onStateChange('failed')
             // already fired with a specific hint. The GrowthBook-gate-off case
@@ -271,61 +237,20 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
             });
             return;
           }
-          handleRef.current = handle_0;
-          setReplBridgeHandle(handle_0);
-          remoteControlFailureRuntime.recordSuccess(failureSupervisor);
-          // Skip initial messages in the forwarding effect — they were
-          // already loaded as session events during creation.
-          messageForwarder?.markCurrentMessagesForwarded(initialMessageCount);
-          if (outboundOnly) {
-            setAppState(prev_15 => {
-              if (prev_15.replBridgeConnected && prev_15.replBridgeSessionId === handle_0.bridgeSessionId) return prev_15;
-              return {
-                ...prev_15,
-                replBridgeConnected: true,
-                replBridgeSessionId: handle_0.bridgeSessionId,
-                replBridgeSessionUrl: undefined,
-                replBridgeConnectUrl: undefined,
-                replBridgeError: undefined
-              };
-            });
-            logForDebugging(`[bridge:repl] Mirror initialized, session=${handle_0.bridgeSessionId}`);
-          } else {
-            // Infrastructure adapts permission callbacks to SDK wire messages.
-            const permissionCallbacks: BridgePermissionCallbacks = permissionRuntime.createCallbacks(handle_0);
-            setAppState(prev_16 => ({
-              ...prev_16,
-              replBridgePermissionCallbacks: permissionCallbacks
-            }));
-            const url = getRemoteSessionUrl(handle_0.bridgeSessionId, handle_0.sessionIngressUrl);
-            // environmentId === '' signals the v2 env-less path. buildBridgeConnectUrl
-            // builds an env-specific connect URL, which doesn't exist without an env.
-            const hasEnv = handle_0.environmentId !== '';
-            const connectUrl_0 = hasEnv ? buildBridgeConnectUrl(handle_0.environmentId, handle_0.sessionIngressUrl) : undefined;
-            setAppState(prev_17 => {
-              if (prev_17.replBridgeConnected && prev_17.replBridgeSessionUrl === url) {
-                return prev_17;
-              }
-              return {
-                ...prev_17,
-                replBridgeConnected: true,
-                replBridgeSessionUrl: url,
-                replBridgeConnectUrl: connectUrl_0 ?? prev_17.replBridgeConnectUrl,
-                replBridgeEnvironmentId: handle_0.environmentId,
-                replBridgeSessionId: handle_0.bridgeSessionId,
-                replBridgeError: undefined
-              };
-            });
-
-            // Show bridge status with URL in the transcript. perpetual (KAIROS
-            // assistant mode) falls back to v1 at initReplBridge.ts — skip the
-            // v2-only upgrade nudge for them. Own try/catch so a cosmetic
-            // GrowthBook hiccup doesn't hit the outer init-failure handler.
-            const upgradeNudge = !perpetual ? await shouldShowAppUpgradeMessage().catch(() => false) : false;
-            if (cancelled) return;
-            setMessages(prev_18 => [...prev_18, createBridgeStatusMessage(url, upgradeNudge ? 'Please upgrade to the latest version of the Claude mobile app to see your Remote Control sessions.' : undefined)]);
-            logForDebugging(`[bridge:repl] Hook initialized, session=${handle_0.bridgeSessionId}`);
-          }
+          await remoteControlSessionRuntime.activate({
+            session,
+            outboundOnly,
+            initialMessageCount,
+            isCancelled: () => cancelled,
+            setCurrentHandle: handle => {
+              handleRef.current = handle;
+            },
+            recordSuccess: () => remoteControlFailureRuntime.recordSuccess(failureSupervisor),
+            markMessagesForwarded: count => messageForwarder?.markCurrentMessagesForwarded(count),
+            createPermissionCallbacks: handle => permissionRuntime.createCallbacks(handle),
+            updateState: setAppState,
+            updateMessages: setMessages
+          });
         } catch (err) {
           // Never crash the REPL — surface the error in the UI.
           // Check cancelled first (symmetry with the !handle path at line ~386):
@@ -346,31 +271,18 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
       })();
       return () => {
         cancelled = true;
-        remoteControlFailureRuntime.clearDismiss(failureSupervisor);
-        if (handleRef.current) {
-          logForDebugging(`[bridge:repl] Hook cleanup: starting teardown for env=${handleRef.current.environmentId} session=${handleRef.current.bridgeSessionId}`);
-          teardownPromiseRef.current = handleRef.current.teardown();
-          handleRef.current = null;
-          setReplBridgeHandle(null);
-        }
-        setAppState(prev_19 => {
-          if (!prev_19.replBridgeConnected && !prev_19.replBridgeSessionActive && !prev_19.replBridgeError) {
-            return prev_19;
-          }
-          return {
-            ...prev_19,
-            replBridgeConnected: false,
-            replBridgeSessionActive: false,
-            replBridgeReconnecting: false,
-            replBridgeConnectUrl: undefined,
-            replBridgeSessionUrl: undefined,
-            replBridgeEnvironmentId: undefined,
-            replBridgeSessionId: undefined,
-            replBridgeError: undefined,
-            replBridgePermissionCallbacks: undefined
-          };
+        remoteControlSessionRuntime.cleanup({
+          getCurrentHandle: () => handleRef.current,
+          setCurrentHandle: handle => {
+            handleRef.current = handle;
+          },
+          setPendingTeardown: teardown => {
+            teardownPromiseRef.current = teardown;
+          },
+          clearFailureDismiss: () => remoteControlFailureRuntime.clearDismiss(failureSupervisor),
+          updateState: setAppState,
+          resetMessageForwarder: () => messageForwarder?.reset()
         });
-        messageForwarder?.reset();
       };
     }
   }, [replBridgeEnabled, replBridgeOutboundOnly, setAppState, setMessages, addNotification]);

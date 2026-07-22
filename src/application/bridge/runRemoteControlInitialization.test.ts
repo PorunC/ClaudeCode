@@ -246,20 +246,29 @@ describe('remote control initialization Application flow', () => {
     expect(source).not.toContain('process.')
   })
 
-  test('owns teardown waiting and in-flight cancellation outside the hook', async () => {
-    const hookSource = (
-      await Bun.file(
+  test('keeps teardown coordination in Application and gated loading in Bootstrap', async () => {
+    const [hookSource, bootstrapSource] = await Promise.all([
+      Bun.file(
         new URL('../../hooks/useReplBridge.tsx', import.meta.url),
-      ).text()
-    ).split('//# sourceMappingURL=')[0]!
+      ).text(),
+      Bun.file(
+        new URL('../../bootstrap/remoteControlSession.ts', import.meta.url),
+      ).text(),
+    ]).then(sources =>
+      sources.map(source => source.split('//# sourceMappingURL=')[0]!),
+    )
 
     expect(hookSource).toContain('runRemoteControlInitialization({')
     expect(hookSource).toContain("if (feature('BRIDGE_MODE')) {")
-    expect(hookSource).toContain(
+    expect(bootstrapSource).toContain("if (feature('BRIDGE_MODE')) {")
+    expect(bootstrapSource).toContain(
+      "await import('../bridge/initReplBridge.js')",
+    )
+    expect(hookSource).not.toContain(
       "await import('../bridge/initReplBridge.js')",
     )
     expect(hookSource).not.toContain('await teardownPromiseRef.current')
-    expect(hookSource).not.toContain('void handle_0.teardown()')
+    expect(hookSource).not.toContain('.teardown()')
     expect(hookSource).not.toContain(
       'const handle_0 = await initReplBridge(',
     )

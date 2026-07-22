@@ -47,6 +47,30 @@ export type RemoteControlFailureTransition =
   | Readonly<{ type: 'error'; error: string }>
   | Readonly<{ type: 'dismiss' }>
 
+export type RemoteControlSessionState<PermissionCallbacks> =
+  RemoteControlConnectionState &
+    Readonly<{
+      replBridgePermissionCallbacks?: PermissionCallbacks
+    }>
+
+export type RemoteControlSessionTransition<PermissionCallbacks> =
+  | Readonly<{
+      type: 'activate-outbound'
+      sessionId: string
+    }>
+  | Readonly<{
+      type: 'set-permission-callbacks'
+      callbacks: PermissionCallbacks
+    }>
+  | Readonly<{
+      type: 'activate-interactive'
+      sessionUrl: string
+      connectUrl: string | undefined
+      environmentId: string
+      sessionId: string
+    }>
+  | Readonly<{ type: 'cleanup' }>
+
 /** Project bridge lifecycle events without owning transport or UI effects. */
 export function projectRemoteControlState<
   State extends RemoteControlConnectionState,
@@ -155,6 +179,75 @@ export function projectRemoteControlFailureState<
         ...state,
         replBridgeEnabled: false,
         replBridgeError: undefined,
+      }
+  }
+}
+
+/** Project successful activation and cleanup without owning bridge effects. */
+export function projectRemoteControlSessionState<
+  PermissionCallbacks,
+  State extends RemoteControlSessionState<PermissionCallbacks>,
+>(
+  state: State,
+  transition: RemoteControlSessionTransition<PermissionCallbacks>,
+): State {
+  switch (transition.type) {
+    case 'activate-outbound':
+      if (
+        state.replBridgeConnected &&
+        state.replBridgeSessionId === transition.sessionId
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        replBridgeConnected: true,
+        replBridgeSessionId: transition.sessionId,
+        replBridgeSessionUrl: undefined,
+        replBridgeConnectUrl: undefined,
+        replBridgeError: undefined,
+      }
+    case 'set-permission-callbacks':
+      return {
+        ...state,
+        replBridgePermissionCallbacks: transition.callbacks,
+      }
+    case 'activate-interactive':
+      if (
+        state.replBridgeConnected &&
+        state.replBridgeSessionUrl === transition.sessionUrl
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        replBridgeConnected: true,
+        replBridgeSessionUrl: transition.sessionUrl,
+        replBridgeConnectUrl:
+          transition.connectUrl ?? state.replBridgeConnectUrl,
+        replBridgeEnvironmentId: transition.environmentId,
+        replBridgeSessionId: transition.sessionId,
+        replBridgeError: undefined,
+      }
+    case 'cleanup':
+      if (
+        !state.replBridgeConnected &&
+        !state.replBridgeSessionActive &&
+        !state.replBridgeError
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        replBridgeConnected: false,
+        replBridgeSessionActive: false,
+        replBridgeReconnecting: false,
+        replBridgeConnectUrl: undefined,
+        replBridgeSessionUrl: undefined,
+        replBridgeEnvironmentId: undefined,
+        replBridgeSessionId: undefined,
+        replBridgeError: undefined,
+        replBridgePermissionCallbacks: undefined,
       }
   }
 }

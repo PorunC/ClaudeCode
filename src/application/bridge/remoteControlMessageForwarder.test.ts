@@ -287,15 +287,23 @@ describe('remote control message forwarder Application flow', () => {
   })
 
   test('supports the interactive hook without retaining a second cursor', async () => {
-    const hookSource = (
-      await Bun.file(
+    const [hookSource, sessionSource] = await Promise.all([
+      Bun.file(
         new URL('../../hooks/useReplBridge.tsx', import.meta.url),
-      ).text()
-    ).split('//# sourceMappingURL=')[0]!
+      ).text(),
+      Bun.file(
+        new URL('./remoteControlSessionLifecycle.ts', import.meta.url),
+      ).text(),
+    ]).then(sources =>
+      sources.map(source => source.split('//# sourceMappingURL=')[0]!),
+    )
 
     expect(hookSource).toContain('createRemoteControlMessageForwarder')
     expect(hookSource).toContain(
-      'messageForwarder?.markCurrentMessagesForwarded(initialMessageCount)',
+      'markMessagesForwarded: count => messageForwarder?.markCurrentMessagesForwarded(count)',
+    )
+    expect(sessionSource).toContain(
+      'request.markMessagesForwarded(request.initialMessageCount)',
     )
     expect(hookSource).toContain('messageForwarder?.forwardMessages()')
     expect(hookSource).toContain('messageForwarder?.sendResult()')

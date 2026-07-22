@@ -48,7 +48,7 @@ describe('interactive remote control permission Bootstrap composition', () => {
       'createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime}',
     )
     expect(replSource).toContain(
-      'useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage, publishRemoteControlSystemInit, handleRemoteControlPermissionMode, handleRemoteControlModel, handleRemoteControlThinking, handleRemoteControlStateChange, remoteControlFailureRuntime)',
+      'useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime, handleRemoteControlInboundMessage, publishRemoteControlSystemInit, handleRemoteControlPermissionMode, handleRemoteControlModel, handleRemoteControlThinking, handleRemoteControlStateChange, remoteControlFailureRuntime, remoteControlSessionRuntime)',
     )
   })
 

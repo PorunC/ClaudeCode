@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   projectRemoteControlFailureState,
+  projectRemoteControlSessionState,
   projectRemoteControlState,
   type RemoteControlConnectionState,
 } from './remoteControlState.js'
@@ -312,5 +313,141 @@ describe('remote control Domain failure projection', () => {
       replBridgeEnabled: false,
       replBridgeError: undefined,
     })
+  })
+})
+
+describe('remote control Domain session projection', () => {
+  test('activates an outbound session and preserves a matching reference', () => {
+    const initial = {
+      ...state({
+        replBridgeConnectUrl: 'old connect',
+        replBridgeSessionUrl: 'old session',
+        replBridgeError: 'old error',
+      }),
+      replBridgePermissionCallbacks: { id: 'retained callbacks' },
+    }
+
+    const projected = projectRemoteControlSessionState(initial, {
+      type: 'activate-outbound',
+      sessionId: 'session-id',
+    })
+
+    expect(projected).toEqual({
+      ...initial,
+      replBridgeConnected: true,
+      replBridgeSessionId: 'session-id',
+      replBridgeSessionUrl: undefined,
+      replBridgeConnectUrl: undefined,
+      replBridgeError: undefined,
+    })
+    expect(projected.retained).toBe('value')
+    expect(
+      projectRemoteControlSessionState(projected, {
+        type: 'activate-outbound',
+        sessionId: 'session-id',
+      }),
+    ).toBe(projected)
+  })
+
+  test('projects permission callbacks without changing other session state', () => {
+    const initial = {
+      ...state({ replBridgeConnected: true }),
+      replBridgePermissionCallbacks: { id: 'old callbacks' },
+    }
+    const callbacks = { id: 'new callbacks' }
+
+    const projected = projectRemoteControlSessionState(initial, {
+      type: 'set-permission-callbacks',
+      callbacks,
+    })
+
+    expect(projected).toEqual({
+      ...initial,
+      replBridgePermissionCallbacks: callbacks,
+    })
+    expect(projected.replBridgePermissionCallbacks).toBe(callbacks)
+  })
+
+  test('activates an env-less interactive session with the historical URL fallback', () => {
+    const initial = {
+      ...state({
+        replBridgeConnectUrl: 'retained connect',
+        replBridgeError: 'old error',
+      }),
+      replBridgePermissionCallbacks: { id: 'callbacks' },
+    }
+
+    const projected = projectRemoteControlSessionState(initial, {
+      type: 'activate-interactive',
+      sessionUrl: 'session-url',
+      connectUrl: undefined,
+      environmentId: '',
+      sessionId: 'session-id',
+    })
+
+    expect(projected).toEqual({
+      ...initial,
+      replBridgeConnected: true,
+      replBridgeSessionUrl: 'session-url',
+      replBridgeConnectUrl: 'retained connect',
+      replBridgeEnvironmentId: '',
+      replBridgeSessionId: 'session-id',
+      replBridgeError: undefined,
+    })
+    expect(
+      projectRemoteControlSessionState(projected, {
+        type: 'activate-interactive',
+        sessionUrl: 'session-url',
+        connectUrl: 'ignored connect',
+        environmentId: 'ignored environment',
+        sessionId: 'ignored session',
+      }),
+    ).toBe(projected)
+  })
+
+  test('cleans active session fields while preserving unrelated state', () => {
+    const initial = {
+      ...state({
+        replBridgeConnected: true,
+        replBridgeSessionActive: true,
+        replBridgeReconnecting: true,
+        replBridgeConnectUrl: 'connect-url',
+        replBridgeSessionUrl: 'session-url',
+        replBridgeEnvironmentId: 'environment-id',
+        replBridgeSessionId: 'session-id',
+        replBridgeError: 'old error',
+      }),
+      replBridgePermissionCallbacks: { id: 'callbacks' },
+    }
+
+    expect(
+      projectRemoteControlSessionState(initial, { type: 'cleanup' }),
+    ).toEqual({
+      ...initial,
+      replBridgeConnected: false,
+      replBridgeSessionActive: false,
+      replBridgeReconnecting: false,
+      replBridgeConnectUrl: undefined,
+      replBridgeSessionUrl: undefined,
+      replBridgeEnvironmentId: undefined,
+      replBridgeSessionId: undefined,
+      replBridgeError: undefined,
+      replBridgePermissionCallbacks: undefined,
+    })
+  })
+
+  test('preserves the historical cleanup no-op condition', () => {
+    const inactive = {
+      ...state({
+        replBridgeReconnecting: true,
+        replBridgeConnectUrl: 'stale connect',
+        replBridgeSessionUrl: 'stale session',
+      }),
+      replBridgePermissionCallbacks: { id: 'stale callbacks' },
+    }
+
+    expect(
+      projectRemoteControlSessionState(inactive, { type: 'cleanup' }),
+    ).toBe(inactive)
   })
 })

@@ -22,8 +22,6 @@ import {
   ErrorCode,
   type JSONRPCMessage,
   ListRootsRequestSchema,
-  type ListToolsResult,
-  ListToolsResultSchema,
   McpError,
 } from '@modelcontextprotocol/sdk/types.js'
 import mapValues from 'lodash-es/mapValues.js'
@@ -58,14 +56,12 @@ import { getMCPUserAgent } from '../../utils/http.js'
 import { logMCPDebug, logMCPError } from '../../utils/log.js'
 import type { MCPToolResult } from '../../utils/mcpValidation.js'
 import { WebSocketTransport } from '../../utils/mcpWebSocketTransport.js'
-import { memoizeWithLRU } from '../../utils/memoize.js'
 import { getWebSocketTLSOptions } from '../../utils/mtls.js'
 import {
   getProxyFetchOptions,
   getWebSocketProxyAgent,
   getWebSocketProxyUrl,
 } from '../../utils/proxy.js'
-import { recursivelySanitizeUnicode } from '../../utils/sanitization.js'
 import { getSessionIngressAuthToken } from '../../utils/sessionIngressAuth.js'
 import { subprocessEnv } from '../../utils/subprocessEnv.js'
 import {
@@ -96,6 +92,7 @@ import {
 } from '../../infrastructure/mcp/configIdentity.js'
 import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
+import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -1429,31 +1426,17 @@ export async function ensureConnectedClient(
 // reconnects), bounded to prevent unbounded growth with many MCP servers.
 const MCP_FETCH_CACHE_SIZE = 20
 
-export const fetchToolsForClient = memoizeWithLRU(
-  async (client: MCPServerConnection): Promise<Tool[]> => {
-    if (client.type !== 'connected') return []
+export const fetchToolsForClient = createMcpToolFetcher({
+  maxCacheSize: MCP_FETCH_CACHE_SIZE,
+  projectTools: (client, toolsToProcess) => {
+    // Check if we should skip the mcp__ prefix for SDK MCP servers
+    const skipPrefix =
+      client.config.type === 'sdk' &&
+      isEnvTruthy(process.env.CLAUDE_AGENT_SDK_MCP_NO_PREFIX)
 
-    try {
-      if (!client.capabilities?.tools) {
-        return []
-      }
-
-      const result = (await client.client.request(
-        { method: 'tools/list' },
-        ListToolsResultSchema,
-      )) as ListToolsResult
-
-      // Sanitize tool data from MCP server
-      const toolsToProcess = recursivelySanitizeUnicode(result.tools)
-
-      // Check if we should skip the mcp__ prefix for SDK MCP servers
-      const skipPrefix =
-        client.config.type === 'sdk' &&
-        isEnvTruthy(process.env.CLAUDE_AGENT_SDK_MCP_NO_PREFIX)
-
-      // Convert MCP tools to our Tool format
-      return toolsToProcess
-        .map((tool): Tool => {
+    // Convert MCP tools to our Tool format
+    return toolsToProcess
+      .map((tool): Tool => {
           const fullyQualifiedName = buildMcpToolName(client.name, tool.name)
           return {
             ...MCPTool,
@@ -1676,15 +1659,9 @@ export const fetchToolsForClient = memoizeWithLRU(
               : {}),
           }
         })
-        .filter(tool => isIncludedMcpToolName(tool.name))
-    } catch (error) {
-      logMCPError(client.name, `Failed to fetch tools: ${errorMessage(error)}`)
-      return []
-    }
+      .filter(tool => isIncludedMcpToolName(tool.name))
   },
-  (client: MCPServerConnection) => client.name,
-  MCP_FETCH_CACHE_SIZE,
-)
+})
 
 export const fetchResourcesForClient = createMcpResourceFetcher(
   MCP_FETCH_CACHE_SIZE,

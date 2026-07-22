@@ -28,6 +28,7 @@ import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/applicati
 import { handleMcpSetServers as handleMcpSetServersUseCase } from 'src/application/mcp/handleMcpSetServers.js'
 import { runMcpReconnectControlFlow } from 'src/application/mcp/runReconnectControlFlow.js'
 import { clearMcpServerAuth } from 'src/application/mcp/clearServerAuth.js'
+import { runMcpAuthenticateControlFlow } from 'src/application/mcp/runAuthenticateControlFlow.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -88,7 +89,9 @@ import {
 } from 'src/utils/conversationRecovery.js'
 import type {
   MCPServerConnection,
+  McpHTTPServerConfig,
   McpSdkServerConfig,
+  McpSSEServerConfig,
   ScopedMcpServerConfig,
 } from 'src/services/mcp/types.js'
 import {
@@ -438,6 +441,12 @@ function trackReceivedMessageUuid(uuid: UUID): boolean {
 }
 
 type PromptValue = string | ContentBlockParam[]
+
+type OAuthMcpControlConfig = (
+  | McpSSEServerConfig
+  | McpHTTPServerConfig
+) &
+  Pick<ScopedMcpServerConfig, 'scope' | 'pluginSource'>
 
 function toBlocks(v: PromptValue): ContentBlockParam[] {
   return typeof v === 'string' ? [{ type: 'text', text: v }] : v
@@ -2761,6 +2770,66 @@ function runHeadlessStreaming(
   // extension via handleAuthDone → mcp_reconnect.
   const oauthAuthPromises = new Map<string, Promise<void>>()
 
+  const mcpOAuthControlSession = {
+    getActiveFlow: (serverName: string) => activeOAuthFlows.get(serverName),
+    setActiveFlow: (serverName: string, controller: AbortController) => {
+      activeOAuthFlows.set(serverName, controller)
+    },
+    setCallbackSubmitter: (
+      serverName: string,
+      submit: (callbackUrl: string) => void,
+    ) => {
+      oauthCallbackSubmitters.set(serverName, submit)
+    },
+    setAuthPromise: (serverName: string, promise: Promise<void>) => {
+      oauthAuthPromises.set(serverName, promise)
+    },
+    wasManualCallbackUsed: (serverName: string) =>
+      oauthManualCallbackUsed.has(serverName),
+    clearIfActive: (serverName: string, controller: AbortController) => {
+      if (activeOAuthFlows.get(serverName) !== controller) return
+      activeOAuthFlows.delete(serverName)
+      oauthCallbackSubmitters.delete(serverName)
+      oauthManualCallbackUsed.delete(serverName)
+      oauthAuthPromises.delete(serverName)
+    },
+  }
+
+  const authenticateControlMcpServer = (
+    message: SDKControlRequest,
+    serverName: string,
+    config: OAuthMcpControlConfig,
+  ) =>
+    runMcpAuthenticateControlFlow({
+      serverName,
+      config,
+      session: mcpOAuthControlSession,
+      createAbortController: () => new AbortController(),
+      startOAuth: input =>
+        performMCPOAuthFlow(
+          input.serverName,
+          input.config,
+          input.onAuthorizationUrl,
+          input.signal,
+          {
+            skipBrowserOpen: true,
+            onWaitingForCallback: input.onWaitingForCallback,
+          },
+        ),
+      sendResponse: response => sendControlResponseSuccess(message, response),
+      isServerDisabled: isMcpServerDisabled,
+      reconnect: async (name, reconnectConfig) => {
+        await reconnectControlMcpServer(name, reconnectConfig, {
+          syncDynamicState: true,
+        })
+      },
+      logFailure: error => {
+        logForDebugging(`MCP OAuth failed for ${serverName}: ${error}`, {
+          level: 'error',
+        })
+      },
+    })
+
   // In-flight Anthropic OAuth flow (claude_authenticate). Single-slot: a
   // second authenticate request cleans up the first. The service holds the
   // PKCE verifier + localhost listener; the promise settles after
@@ -3190,92 +3259,7 @@ function runHeadlessStreaming(
             )
           } else {
             try {
-              // Abort any previous in-flight OAuth flow for this server
-              activeOAuthFlows.get(serverName)?.abort()
-              const controller = new AbortController()
-              activeOAuthFlows.set(serverName, controller)
-
-              // Capture the auth URL from the callback
-              let resolveAuthUrl: (url: string) => void
-              const authUrlPromise = new Promise<string>(resolve => {
-                resolveAuthUrl = resolve
-              })
-
-              // Start the OAuth flow in the background
-              const oauthPromise = performMCPOAuthFlow(
-                serverName,
-                config,
-                url => resolveAuthUrl!(url),
-                controller.signal,
-                {
-                  skipBrowserOpen: true,
-                  onWaitingForCallback: submit => {
-                    oauthCallbackSubmitters.set(serverName, submit)
-                  },
-                },
-              )
-
-              // Wait for the auth URL (or the flow to complete without needing redirect)
-              const authUrl = await Promise.race([
-                authUrlPromise,
-                oauthPromise.then(() => null as string | null),
-              ])
-
-              if (authUrl) {
-                sendControlResponseSuccess(message, {
-                  authUrl,
-                  requiresUserAction: true,
-                })
-              } else {
-                sendControlResponseSuccess(message, {
-                  requiresUserAction: false,
-                })
-              }
-
-              // Store auth-only promise for mcp_oauth_callback_url handler.
-              // Don't swallow errors — the callback handler needs to detect
-              // auth failures and report them to the caller.
-              oauthAuthPromises.set(serverName, oauthPromise)
-
-              // Handle background completion — reconnect after auth.
-              // When manual callback is used, skip the reconnect here;
-              // the extension's handleAuthDone → mcp_reconnect handles it
-              // (which also updates dynamicMcpState for tool registration).
-              const fullFlowPromise = oauthPromise
-                .then(async () => {
-                  // Don't reconnect if the server was disabled during the OAuth flow
-                  if (isMcpServerDisabled(serverName)) {
-                    return
-                  }
-                  // Skip reconnect if the manual callback path was used —
-                  // handleAuthDone will do it via mcp_reconnect (which
-                  // updates dynamicMcpState for tool registration).
-                  if (oauthManualCallbackUsed.has(serverName)) {
-                    return
-                  }
-                  // Reconnect the server after successful auth
-                  await reconnectControlMcpServer(
-                    serverName,
-                    config,
-                    { syncDynamicState: true },
-                  )
-                })
-                .catch(error => {
-                  logForDebugging(
-                    `MCP OAuth failed for ${serverName}: ${error}`,
-                    { level: 'error' },
-                  )
-                })
-                .finally(() => {
-                  // Clean up only if this is still the active flow
-                  if (activeOAuthFlows.get(serverName) === controller) {
-                    activeOAuthFlows.delete(serverName)
-                    oauthCallbackSubmitters.delete(serverName)
-                    oauthManualCallbackUsed.delete(serverName)
-                    oauthAuthPromises.delete(serverName)
-                  }
-                })
-              void fullFlowPromise
+              await authenticateControlMcpServer(message, serverName, config)
             } catch (error) {
               sendControlResponseError(message, errorMessage(error))
             }

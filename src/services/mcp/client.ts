@@ -91,6 +91,10 @@ import {
   MCP_REQUEST_TIMEOUT_MS,
   wrapFetchWithTimeout,
 } from '../../infrastructure/mcp/fetchAdapters.js'
+import {
+  areMcpConfigsEqual,
+  getServerCacheKey,
+} from '../../infrastructure/mcp/configIdentity.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -100,6 +104,10 @@ export {
   createClaudeAiProxyFetch,
   wrapFetchWithTimeout,
 } from '../../infrastructure/mcp/fetchAdapters.js'
+export {
+  areMcpConfigsEqual,
+  getServerCacheKey,
+} from '../../infrastructure/mcp/configIdentity.js'
 export type {
   MCPResultType,
   TransformedMCPResult,
@@ -304,19 +312,6 @@ function isIncludedMcpTool(tool: Tool): boolean {
   return (
     !tool.name.startsWith('mcp__ide__') || ALLOWED_IDE_TOOLS.includes(tool.name)
   )
-}
-
-/**
- * Generates the cache key for a server connection
- * @param name Server name
- * @param serverRef Server configuration
- * @returns Cache key string
- */
-export function getServerCacheKey(
-  name: string,
-  serverRef: ScopedMcpServerConfig,
-): string {
-  return `${name}-${jsonStringify(serverRef)}`
 }
 
 /**
@@ -1435,24 +1430,6 @@ export async function ensureConnectedClient(
     )
   }
   return connectedClient
-}
-
-/**
- * Compares two MCP server configurations to determine if they are equivalent.
- * Used to detect when a server needs to be reconnected due to config changes.
- */
-export function areMcpConfigsEqual(
-  a: ScopedMcpServerConfig,
-  b: ScopedMcpServerConfig,
-): boolean {
-  // Quick type check first
-  if (a.type !== b.type) return false
-
-  // Compare by serializing - this handles all config variations
-  // We exclude 'scope' from comparison since it's metadata, not connection config
-  const { scope: _scopeA, ...configA } = a
-  const { scope: _scopeB, ...configB } = b
-  return jsonStringify(configA) === jsonStringify(configB)
 }
 
 // Max cache size for fetch* caches. Keyed by server name (stable across

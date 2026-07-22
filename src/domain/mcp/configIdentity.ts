@@ -7,6 +7,14 @@ export type McpServerIdentityConfig = {
 
 export type SerializeMcpCommand = (command: readonly unknown[]) => string
 
+export type McpConnectionConfig = {
+  readonly type?: unknown
+  readonly scope?: unknown
+  readonly [key: string]: unknown
+}
+
+export type SerializeMcpConfig = (config: unknown) => string
+
 const CCR_PROXY_PATH_MARKERS = [
   '/v2/session_ingress/shttp/mcp/',
   '/v2/ccr-sessions/',
@@ -58,4 +66,29 @@ export function getMcpServerSignature(
     return `url:${unwrapCcrProxyUrl(url)}`
   }
   return null
+}
+
+/** Build the memoization identity for one named server connection. */
+export function getMcpConnectionCacheKey(
+  name: string,
+  config: unknown,
+  serializeConfig: SerializeMcpConfig,
+): string {
+  return `${name}-${serializeConfig(config)}`
+}
+
+/**
+ * Compare connection-relevant configuration while ignoring its source scope.
+ * Other metadata remains part of the comparison to preserve reconnect behavior.
+ */
+export function areMcpConnectionConfigsEqual(
+  left: McpConnectionConfig,
+  right: McpConnectionConfig,
+  serializeConfig: SerializeMcpConfig,
+): boolean {
+  if (left.type !== right.type) return false
+
+  const { scope: _leftScope, ...leftConfig } = left
+  const { scope: _rightScope, ...rightConfig } = right
+  return serializeConfig(leftConfig) === serializeConfig(rightConfig)
 }

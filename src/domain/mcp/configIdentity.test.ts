@@ -1,11 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  areMcpConnectionConfigsEqual,
   commandArraysMatch,
+  getMcpConnectionCacheKey,
   getMcpServerSignature,
   unwrapCcrProxyUrl,
 } from './configIdentity.js'
 
 const serializeCommand = (value: readonly unknown[]) => JSON.stringify(value)
+const serializeConfig = (value: unknown) => JSON.stringify(value)
 
 describe('MCP config identity policy', () => {
   test('matches command arrays by exact order and length', () => {
@@ -78,5 +81,49 @@ describe('MCP config identity policy', () => {
     expect(
       unwrapCcrProxyUrl('https://claude.ai/v2/ccr-sessions/id'),
     ).toBe('https://claude.ai/v2/ccr-sessions/id')
+  })
+
+  test('builds connection cache keys from the complete serialized config', () => {
+    expect(
+      getMcpConnectionCacheKey(
+        'search',
+        { type: 'http', scope: 'project', url: 'https://mcp.example' },
+        serializeConfig,
+      ),
+    ).toBe(
+      'search-{"type":"http","scope":"project","url":"https://mcp.example"}',
+    )
+  })
+
+  test('compares connection configs while ignoring only scope metadata', () => {
+    const projectConfig = {
+      type: 'http',
+      url: 'https://mcp.example',
+      headers: { Authorization: 'Bearer token' },
+      scope: 'project',
+    }
+    const userConfig = { ...projectConfig, scope: 'user' }
+
+    expect(
+      areMcpConnectionConfigsEqual(
+        projectConfig,
+        userConfig,
+        serializeConfig,
+      ),
+    ).toBe(true)
+    expect(
+      areMcpConnectionConfigsEqual(
+        projectConfig,
+        { ...userConfig, headers: { Authorization: 'Bearer other' } },
+        serializeConfig,
+      ),
+    ).toBe(false)
+    expect(
+      areMcpConnectionConfigsEqual(
+        projectConfig,
+        { ...userConfig, type: 'sse' },
+        serializeConfig,
+      ),
+    ).toBe(false)
   })
 })

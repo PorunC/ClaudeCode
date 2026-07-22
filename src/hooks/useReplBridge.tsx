@@ -10,20 +10,19 @@ import { getRemoteSessionUrl } from '../constants/product.js';
 import { useNotifications } from '../context/notifications.js';
 import { Text } from '../ink.js';
 import { useAppState, useAppStateStore, useSetAppState } from '../state/appStateHooks.js';
+import type { AppState } from '../state/AppStateStore.js';
 import type { Message } from '../types/message.js';
-import { getAutoModeUnavailableNotification } from '../bootstrap/autoModeGateNotification.js';
+import type { PermissionMode } from '../types/permissions.js';
 import { logForDebugging } from '../utils/debug.js';
 import { errorMessage } from '../utils/errors.js';
 import { createBridgeStatusMessage, createSystemMessage } from '../infrastructure/messages/createSystemMessage.js';
-import { isBypassPermissionsModeDisabled } from '../utils/permissions/permissionSetup.js';
-import { getAutoModeUnavailableReason, isAutoModeGateEnabled, transitionPermissionMode } from '../bootstrap/permissionModeTransitions.js';
-import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBridge.js';
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
 import type { RemoteControlPermissionRuntime, RemoteControlPermissionRuntimeFactory } from '../application/ports/remoteControlPermissions.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import type { RemoteControlSystemInitAgent, RemoteControlSystemInitPublisher } from '../application/bridge/publishRemoteControlSystemInit.js';
+import type { RemoteControlPermissionModeHandler } from '../application/bridge/handleRemoteControlPermissionMode.js';
 import { projectRemoteControlState } from '../domain/session/remoteControlState.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
@@ -54,7 +53,8 @@ const MAX_CONSECUTIVE_INIT_FAILURES = 3;
 export type InteractiveRemoteControlPermissionRuntime = RemoteControlPermissionRuntime<ReplBridgeHandle, BridgePermissionCallbacks>;
 export type InteractiveRemoteControlPermissionRuntimeFactory = RemoteControlPermissionRuntimeFactory<ReplBridgeHandle, BridgePermissionCallbacks>;
 export type InteractiveRemoteControlSystemInitPublisher = RemoteControlSystemInitPublisher<Command, RemoteControlSystemInitAgent, ReplBridgeHandle>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher): {
+export type InteractiveRemoteControlPermissionModeHandler = RemoteControlPermissionModeHandler<PermissionMode, AppState>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -315,63 +315,11 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   });
                 },
                 onSetPermissionMode(mode) {
-                  // Policy guards MUST fire before transitionPermissionMode —
-                  // its internal auto-gate check is a defensive throw (with a
-                  // setAutoModeActive(true) side-effect BEFORE the throw) rather
-                  // than a graceful reject. Letting that throw escape would:
-                  // (1) leave STATE.autoModeActive=true while the mode is
-                  //     unchanged (3-way invariant violation per src/CLAUDE.md)
-                  // (2) fail to send a control_response → server kills WS
-                  // These mirror print.ts handleSetPermissionMode; the bridge
-                  // can't import the checks directly (bootstrap-isolation), so
-                  // it relies on this verdict to emit the error response.
-                  if (mode === 'bypassPermissions') {
-                    if (isBypassPermissionsModeDisabled()) {
-                      return {
-                        ok: false,
-                        error: 'Cannot set permission mode to bypassPermissions because it is disabled by settings or configuration'
-                      };
-                    }
-                    if (!store.getState().toolPermissionContext.isBypassPermissionsModeAvailable) {
-                      return {
-                        ok: false,
-                        error: 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions'
-                      };
-                    }
-                  }
-                  if (feature('TRANSCRIPT_CLASSIFIER') && mode === 'auto' && !isAutoModeGateEnabled()) {
-                    const reason = getAutoModeUnavailableReason();
-                    return {
-                      ok: false,
-                      error: reason ? `Cannot set permission mode to auto: ${getAutoModeUnavailableNotification(reason)}` : 'Cannot set permission mode to auto'
-                    };
-                  }
-                  // Guards passed — apply via the centralized transition so
-                  // prePlanMode stashing and auto-mode state sync all fire.
-                  setAppState(prev_12 => {
-                    const current = prev_12.toolPermissionContext.mode;
-                    if (current === mode) return prev_12;
-                    const next = transitionPermissionMode(current, mode, prev_12.toolPermissionContext);
-                    return {
-                      ...prev_12,
-                      toolPermissionContext: {
-                        ...next,
-                        mode
-                      }
-                    };
+                  return handleRemoteControlPermissionMode({
+                    mode,
+                    getState: store.getState,
+                    updateState: setAppState
                   });
-                  // Recheck queued permission prompts now that mode changed.
-                  setImmediate(() => {
-                    getLeaderToolUseConfirmQueue()?.(currentQueue => {
-                      currentQueue.forEach(item => {
-                        void item.recheckPermission();
-                      });
-                      return currentQueue;
-                    });
-                  });
-                  return {
-                    ok: true
-                  };
                 },
                 onStateChange: handleStateChange,
                 initialMessages: messages.length > 0 ? messages : undefined,

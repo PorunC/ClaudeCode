@@ -6,8 +6,7 @@ import { sendNotification } from '../bootstrap/notification.js';
 import { snapshotOutputTokensForTurn, getCurrentTurnTokenBudget, getTurnOutputTokens, getBudgetContinuationCount, getTotalInputTokens } from '../bootstrap/state.js';
 import { parseTokenBudget } from '../utils/tokenBudget.js';
 import { count } from '../utils/array.js';
-import { dirname, join } from 'path';
-import { tmpdir } from 'os';
+import { dirname } from 'path';
 import figures from 'figures';
 // eslint-disable-next-line custom-rules/prefer-use-keybindings -- / n N Esc [ v are bare letters in transcript modal context, same class as g/G/j/k in ScrollKeybindingHandler
 import { useInput } from '../ink.js';
@@ -15,9 +14,6 @@ import { useSearchInput } from '../hooks/useSearchInput.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { useSearchHighlight } from '../ink/hooks/use-search-highlight.js';
 import type { JumpHandle } from '../components/VirtualMessageList.js';
-import { renderMessagesToPlainText } from '../utils/exportRenderer.js';
-import { openFileInExternalEditor } from '../utils/editor.js';
-import { writeFile } from 'fs/promises';
 import { Box, Text, useStdin, useTheme, useTerminalFocus, useTerminalTitle, useTabStatus } from '../ink.js';
 import type { TabStatusKind } from '../ink/hooks/use-tab-status.js';
 import { CostThresholdDialog } from '../components/CostThresholdDialog.js';
@@ -123,7 +119,7 @@ const getCoordinatorUserContext: (mcpClients: ReadonlyArray<{
 } = feature('COORDINATOR_MODE') ? require('../coordinator/coordinatorMode.js').getCoordinatorUserContext : () => ({});
 /* eslint-enable custom-rules/no-process-env-top-level, @typescript-eslint/no-require-imports */
 import useCanUseTool from '../hooks/useCanUseTool.js';
-import type { ToolPermissionContext, Tool } from '../Tool.js';
+import type { ToolPermissionContext, Tool, Tools } from '../Tool.js';
 import { applyPermissionUpdate, applyPermissionUpdates, persistPermissionUpdate } from '../utils/permissions/PermissionUpdate.js';
 import { buildPermissionUpdates } from '../bootstrap/planPermissionUpdates.js';
 import { stripDangerousPermissionsForAutoMode } from '../bootstrap/dangerousPermissions.js';
@@ -164,6 +160,7 @@ import type { QueryDeps } from '../application/ports/queryDeps.js';
 import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestion.js';
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
+import type { OpenTranscriptInExternalEditor } from '../application/session/openTranscriptInExternalEditor.js';
 import { mergeClients, useMergedClients } from '../hooks/useMergedClients.js';
 import { getQuerySourceForREPL } from '../utils/promptCategory.js';
 import { useMergedTools } from '../hooks/useMergedTools.js';
@@ -633,7 +630,9 @@ export type Props = {
   handleRemoteControlStateChange: InteractiveRemoteControlStateChangeHandler;
   remoteControlFailureRuntime: InteractiveRemoteControlFailureRuntime;
   remoteControlSessionRuntime: InteractiveRemoteControlSessionRuntime;
+  openTranscriptInExternalEditor: InteractiveTranscriptExternalEditor;
 };
+export type InteractiveTranscriptExternalEditor = OpenTranscriptInExternalEditor<MessageType[], Tools>;
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
   commands: initialCommands,
@@ -672,7 +671,8 @@ export function REPL({
   handleRemoteControlThinking,
   handleRemoteControlStateChange,
   remoteControlFailureRuntime,
-  remoteControlSessionRuntime
+  remoteControlSessionRuntime,
+  openTranscriptInExternalEditor
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -4367,10 +4367,9 @@ export function REPL({
       setShowAllInTranscript(true);
       event.stopImmediatePropagation();
     } else if (input === 'v') {
-      // less-style: v opens the file in $VISUAL/$EDITOR. Render the full
-      // transcript (same path /export uses), write to tmp, hand off.
-      // openFileInExternalEditor handles alt-screen suspend/resume for
-      // terminal editors; GUI editors spawn detached.
+      // less-style: v opens the file in $VISUAL/$EDITOR. The composed opener
+      // renders the full transcript, writes it to tmp, and handles alt-screen
+      // suspend/resume for terminal editors; GUI editors spawn detached.
       event.stopImmediatePropagation();
       // Drop double-taps: the render is async and a second press before it
       // completes would run a second parallel render (double memory, two
@@ -4390,18 +4389,11 @@ export function REPL({
       setStatus(`rendering ${deferredMessages.length} messages…`);
       void (async () => {
         try {
-          // Width = terminal minus vim's line-number gutter (4 digits +
-          // space + slack). Floor at 80. PassThrough has no .columns so
-          // without this Ink defaults to 80. Trailing-space strip: right-
-          // aligned timestamps still leave a flexbox spacer run at EOL.
-          // eslint-disable-next-line custom-rules/prefer-use-terminal-size -- one-shot at keypress time, not a reactive render dep
-          const w = Math.max(80, (process.stdout.columns ?? 80) - 6);
-          const raw = await renderMessagesToPlainText(deferredMessages, tools, w);
-          const text = raw.replace(/[ \t]+$/gm, '');
-          const path = join(tmpdir(), `cc-transcript-${Date.now()}.txt`);
-          await writeFile(path, text);
-          const opened = openFileInExternalEditor(path);
-          setStatus(opened ? `opening ${path}` : `wrote ${path} · no $VISUAL/$EDITOR set`);
+          const {
+            filePath,
+            opened
+          } = await openTranscriptInExternalEditor(deferredMessages, tools);
+          setStatus(opened ? `opening ${filePath}` : `wrote ${filePath} · no $VISUAL/$EDITOR set`);
         } catch (e) {
           setStatus(`render failed: ${e instanceof Error ? e.message : String(e)}`);
         }

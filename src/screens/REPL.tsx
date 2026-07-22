@@ -137,6 +137,10 @@ import { hasConsoleBillingAccess } from '../utils/billing.js';
 import { logEvent, type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS } from 'src/services/analytics/index.js';
 import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js';
 import { getContentText } from '../domain/conversation/messageText.js';
+import {
+  aggregateApiMetrics,
+  type ApiMetricsEntry,
+} from '../application/telemetry/apiMetrics.js';
 import { createAssistantMessage } from '../infrastructure/messages/createAssistantMessage.js';
 import { createUserMessage } from '../infrastructure/messages/createUserMessage.js';
 import { createTurnDurationMessage, createAgentsKilledMessage, createApiMetricsMessage, createSystemMessage, createCommandInputMessage } from '../infrastructure/messages/createSystemMessage.js';
@@ -329,12 +333,6 @@ const RECENT_SCROLL_REPIN_WINDOW_MS = 3000;
 // Use LRU cache to prevent unbounded memory growth
 // 100 files should be sufficient for most coding sessions while preventing
 // memory issues when working across many files in large projects
-
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? Math.round((sorted[mid - 1]! + sorted[mid]!) / 2) : sorted[mid]!;
-}
 
 /**
  * Small component to display transcript mode footer with dynamic keybinding.
@@ -1485,17 +1483,7 @@ export function REPL({
   const responseLengthRef = useRef(0);
   // API performance metrics ref for ant-only spinner display (TTFT/OTPS).
   // Accumulates metrics from all API requests in a turn for P50 aggregation.
-  const apiMetricsRef = useRef<Array<{
-    ttftMs: number;
-    firstTokenTime: number;
-    lastTokenTime: number;
-    responseLengthBaseline: number;
-    // Tracks responseLengthRef at the time of the last content addition.
-    // Updated by both streaming deltas and subagent message content.
-    // lastTokenTime is also updated at the same time, so the OTPS
-    // denominator correctly includes subagent processing time.
-    endResponseLength: number;
-  }>>([]);
+  const apiMetricsRef = useRef<ApiMetricsEntry[]>([]);
   const setResponseLength = useCallback((f: (prev: number) => number) => {
     const prev = responseLengthRef.current;
     responseLengthRef.current = f(prev);
@@ -2889,38 +2877,30 @@ export function REPL({
 
     // Capture ant-only API metrics before resetLoadingState clears the ref.
     // For multi-request turns (tool use loops), compute P50 across all requests.
-    if ("external" === 'ant' && apiMetricsRef.current.length > 0) {
-      const entries = apiMetricsRef.current;
-      const ttfts = entries.map(e => e.ttftMs);
-      // Compute per-request OTPS using only active streaming time and
-      // streaming-only content. endResponseLength tracks content added by
-      // streaming deltas only, excluding subagent/compaction inflation.
-      const otpsValues = entries.map(e => {
-        const delta = Math.round((e.endResponseLength - e.responseLengthBaseline) / 4);
-        const samplingMs = e.lastTokenTime - e.firstTokenTime;
-        return samplingMs > 0 ? Math.round(delta / (samplingMs / 1000)) : 0;
-      });
-      const isMultiRequest = entries.length > 1;
-      const hookMs = getTurnHookDurationMs();
-      const hookCount = getTurnHookCount();
-      const toolMs = getTurnToolDurationMs();
-      const toolCount = getTurnToolCount();
-      const classifierMs = getTurnClassifierDurationMs();
-      const classifierCount = getTurnClassifierCount();
-      const turnMs = Date.now() - loadingStartTimeRef.current;
-      setMessages(prev => [...prev, createApiMetricsMessage({
-        ttftMs: isMultiRequest ? median(ttfts) : ttfts[0]!,
-        otps: isMultiRequest ? median(otpsValues) : otpsValues[0]!,
-        isP50: isMultiRequest,
-        hookDurationMs: hookMs > 0 ? hookMs : undefined,
-        hookCount: hookCount > 0 ? hookCount : undefined,
-        turnDurationMs: turnMs > 0 ? turnMs : undefined,
-        toolDurationMs: toolMs > 0 ? toolMs : undefined,
-        toolCount: toolCount > 0 ? toolCount : undefined,
-        classifierDurationMs: classifierMs > 0 ? classifierMs : undefined,
-        classifierCount: classifierCount > 0 ? classifierCount : undefined,
-        configWriteCount: getGlobalConfigWriteCount()
-      })]);
+    if ("external" === 'ant') {
+      const metrics = aggregateApiMetrics(apiMetricsRef.current);
+      if (metrics) {
+        const hookMs = getTurnHookDurationMs();
+        const hookCount = getTurnHookCount();
+        const toolMs = getTurnToolDurationMs();
+        const toolCount = getTurnToolCount();
+        const classifierMs = getTurnClassifierDurationMs();
+        const classifierCount = getTurnClassifierCount();
+        const turnMs = Date.now() - loadingStartTimeRef.current;
+        setMessages(prev => [...prev, createApiMetricsMessage({
+          ttftMs: metrics.ttftMs,
+          otps: metrics.otps,
+          isP50: metrics.isP50,
+          hookDurationMs: hookMs > 0 ? hookMs : undefined,
+          hookCount: hookCount > 0 ? hookCount : undefined,
+          turnDurationMs: turnMs > 0 ? turnMs : undefined,
+          toolDurationMs: toolMs > 0 ? toolMs : undefined,
+          toolCount: toolCount > 0 ? toolCount : undefined,
+          classifierDurationMs: classifierMs > 0 ? classifierMs : undefined,
+          classifierCount: classifierCount > 0 ? classifierCount : undefined,
+          configWriteCount: getGlobalConfigWriteCount()
+        })]);
+      }
     }
     resetLoadingState();
 

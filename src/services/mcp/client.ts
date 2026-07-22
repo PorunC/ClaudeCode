@@ -128,6 +128,10 @@ import {
   wrapFetchWithStepUpDetection,
 } from './auth.js'
 import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
+import {
+  McpAuthError,
+  McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+} from '../../infrastructure/mcp/errors.js'
 import { notifyIdeConnected } from '../../infrastructure/ide/connectionNotification.js'
 import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { getMcpServerHeaders } from './headersHelper.js'
@@ -148,20 +152,10 @@ export const ReadMcpResourceTool = createReadMcpResourceTool({
   ensureConnectedClient: client => ensureConnectedClient(client),
 })
 
-/**
- * Custom error class to indicate that an MCP tool call failed due to
- * authentication issues (e.g., expired OAuth token returning 401).
- * This error should be caught at the tool execution layer to update
- * the client's status to 'needs-auth'.
- */
-export class McpAuthError extends Error {
-  serverName: string
-  constructor(serverName: string, message: string) {
-    super(message)
-    this.name = 'McpAuthError'
-    this.serverName = serverName
-  }
-}
+export {
+  McpAuthError,
+  McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
+} from '../../infrastructure/mcp/errors.js'
 
 /**
  * Thrown when an MCP session has expired and the connection cache has been cleared.
@@ -171,22 +165,6 @@ class McpSessionExpiredError extends Error {
   constructor(serverName: string) {
     super(`MCP server "${serverName}" session expired`)
     this.name = 'McpSessionExpiredError'
-  }
-}
-
-/**
- * Thrown when an MCP tool returns `isError: true`. Carries the result's `_meta`
- * so SDK consumers can still receive it — per the MCP spec, `_meta` is on the
- * base Result type and is valid on error results.
- */
-export class McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS extends TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS {
-  constructor(
-    message: string,
-    telemetryMessage: string,
-    readonly mcpMeta?: { _meta?: Record<string, unknown> },
-  ) {
-    super(message, telemetryMessage)
-    this.name = 'McpToolCallError'
   }
 }
 

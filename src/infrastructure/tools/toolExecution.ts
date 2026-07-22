@@ -125,7 +125,7 @@ import {
 import {
   McpAuthError,
   McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
-} from '../../services/mcp/client.js'
+} from '../mcp/errors.js'
 import { getMcpServerScopeFromToolName } from '../../services/mcp/utils.js'
 import {
   resolveHookPermissionDecision,

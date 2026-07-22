@@ -5,11 +5,14 @@ export type RemoteControlMessageForwarderDependencies<Handle, Message> =
     isForwardable(message: Message): boolean
     writeMessages(handle: Handle, messages: Message[]): void
     sendResult(handle: Handle): void
+    onCursorClamped?: (lastForwardedIndex: number, messageCount: number) => void
   }>
 
 export type RemoteControlMessageForwarder = Readonly<{
-  markCurrentMessagesForwarded(): void
+  reset(): void
+  markCurrentMessagesForwarded(messageCount?: number): void
   forwardMessages(): void
+  sendResult(): void
   completeTurn(): void
 }>
 
@@ -24,6 +27,9 @@ export function createRemoteControlMessageForwarder<Handle, Message>(
     if (!handle) return
 
     const messages = dependencies.getMessages()
+    if (lastForwardedIndex > messages.length) {
+      dependencies.onCursorClamped?.(lastForwardedIndex, messages.length)
+    }
     const startIndex = Math.min(lastForwardedIndex, messages.length)
     const pendingMessages = messages
       .slice(startIndex)
@@ -35,17 +41,25 @@ export function createRemoteControlMessageForwarder<Handle, Message>(
     }
   }
 
+  function sendResult(): void {
+    const handle = dependencies.getHandle()
+    if (handle) {
+      dependencies.sendResult(handle)
+    }
+  }
+
   return {
-    markCurrentMessagesForwarded() {
-      lastForwardedIndex = dependencies.getMessages().length
+    reset() {
+      lastForwardedIndex = 0
+    },
+    markCurrentMessagesForwarded(messageCount) {
+      lastForwardedIndex = messageCount ?? dependencies.getMessages().length
     },
     forwardMessages,
+    sendResult,
     completeTurn() {
       forwardMessages()
-      const handle = dependencies.getHandle()
-      if (handle) {
-        dependencies.sendResult(handle)
-      }
+      sendResult()
     },
   }
 }

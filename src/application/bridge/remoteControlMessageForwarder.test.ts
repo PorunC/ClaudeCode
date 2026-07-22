@@ -109,7 +109,11 @@ describe('remote control message forwarder Application flow', () => {
   })
 
   test('clamps the cursor after compaction before forwarding later messages', () => {
-    const harness = createHarness()
+    const clamps: string[] = []
+    const harness = createHarness({
+      onCursorClamped: (lastIndex, messageCount) =>
+        clamps.push(`${lastIndex}:${messageCount}`),
+    })
     harness.setHandle({ id: 'bridge' })
     harness.setMessages([
       { id: 'one', forwardable: true },
@@ -129,6 +133,28 @@ describe('remote control message forwarder Application flow', () => {
     expect(harness.writes).toEqual([
       [{ id: 'after-compaction', forwardable: true }],
     ])
+    expect(clamps).toEqual(['3:1'])
+  })
+
+  test('accepts an explicit initial count and can reset before a later connection', () => {
+    const harness = createHarness()
+    harness.setHandle({ id: 'bridge' })
+    harness.setMessages([
+      { id: 'initial', forwardable: true },
+      { id: 'during-init', forwardable: true },
+    ])
+    harness.forwarder.markCurrentMessagesForwarded(1)
+    harness.forwarder.forwardMessages()
+    harness.forwarder.reset()
+    harness.forwarder.forwardMessages()
+
+    expect(harness.writes).toEqual([
+      [{ id: 'during-init', forwardable: true }],
+      [
+        { id: 'initial', forwardable: true },
+        { id: 'during-init', forwardable: true },
+      ],
+    ])
   })
 
   test('forwards pending messages before sending the turn result', () => {
@@ -144,6 +170,18 @@ describe('remote control message forwarder Application flow', () => {
       'handle:bridge',
       'result:bridge',
     ])
+  })
+
+  test('can send a result without forwarding another message batch', () => {
+    const harness = createHarness()
+    harness.setHandle({ id: 'bridge' })
+    harness.setMessages([{ id: 'assistant', forwardable: true }])
+    harness.forwarder.markCurrentMessagesForwarded()
+
+    harness.forwarder.sendResult()
+
+    expect(harness.trace).toEqual(['handle:bridge', 'result:bridge'])
+    expect(harness.writes).toEqual([])
   })
 
   test('re-reads the active handle before sending the turn result', () => {
@@ -246,5 +284,24 @@ describe('remote control message forwarder Application flow', () => {
     expect(printSource).toContain('remoteControlRuntime.completeTurn()')
     expect(printSource).not.toContain('bridgeLastForwardedIndex')
     expect(printSource).not.toContain('function forwardMessagesToBridge')
+  })
+
+  test('supports the interactive hook without retaining a second cursor', async () => {
+    const hookSource = (
+      await Bun.file(
+        new URL('../../hooks/useReplBridge.tsx', import.meta.url),
+      ).text()
+    ).split('//# sourceMappingURL=')[0]!
+
+    expect(hookSource).toContain('createRemoteControlMessageForwarder')
+    expect(hookSource).toContain(
+      'messageForwarder?.markCurrentMessagesForwarded(initialMessageCount)',
+    )
+    expect(hookSource).toContain('messageForwarder?.forwardMessages()')
+    expect(hookSource).toContain('messageForwarder?.sendResult()')
+    expect(hookSource).toContain(
+      "if (feature('BRIDGE_MODE') && !messageForwarderRef.current)",
+    )
+    expect(hookSource).not.toContain('lastWrittenIndexRef')
   })
 })

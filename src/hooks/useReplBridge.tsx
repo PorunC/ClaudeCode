@@ -26,6 +26,7 @@ import { createBridgeStatusMessage, createSystemMessage } from '../infrastructur
 import { isBypassPermissionsModeDisabled } from '../utils/permissions/permissionSetup.js';
 import { getAutoModeUnavailableReason, isAutoModeGateEnabled, transitionPermissionMode } from '../bootstrap/permissionModeTransitions.js';
 import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBridge.js';
+import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -57,7 +58,6 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
   const teardownPromiseRef = useRef<Promise<void> | undefined>(undefined);
-  const lastWrittenIndexRef = useRef(0);
   // Tracks UUIDs already flushed as initial messages. Persists across
   // bridge reconnections so Bridge #2+ only sends new messages — sending
   // duplicate UUIDs causes the server to kill the WebSocket.
@@ -74,6 +74,20 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
   mainLoopModelRef.current = mainLoopModel;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
+  const messageForwarderRef = useRef<RemoteControlMessageForwarder | null>(null);
+  if (feature('BRIDGE_MODE') && !messageForwarderRef.current) {
+    messageForwarderRef.current = createRemoteControlMessageForwarder({
+      getHandle: () => handleRef.current,
+      getMessages: () => messagesRef.current,
+      isForwardable: message => message.type === 'user' || message.type === 'assistant' || message.type === 'system' && message.subtype === 'local_command',
+      writeMessages: (handle, pendingMessages) => handle.writeMessages(pendingMessages),
+      sendResult: handle => handle.sendResult(),
+      onCursorClamped(lastForwardedIndex, messageCount) {
+        logForDebugging(`[bridge:repl] Compaction detected: lastWrittenIndex=${lastForwardedIndex} > messages.length=${messageCount}, clamping`);
+      }
+    });
+  }
+  const messageForwarder = messageForwarderRef.current;
   const store = useAppStateStore();
   const {
     addNotification
@@ -522,7 +536,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
           consecutiveFailuresRef.current = 0;
           // Skip initial messages in the forwarding effect — they were
           // already loaded as session events during creation.
-          lastWrittenIndexRef.current = initialMessageCount;
+          messageForwarder?.markCurrentMessagesForwarded(initialMessageCount);
           if (outboundOnly) {
             setAppState(prev_15 => {
               if (prev_15.replBridgeConnected && prev_15.replBridgeSessionId === handle_0.bridgeSessionId) return prev_15;
@@ -676,7 +690,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
             replBridgePermissionCallbacks: undefined
           };
         });
-        lastWrittenIndexRef.current = 0;
+        messageForwarder?.reset();
       };
     }
   }, [replBridgeEnabled, replBridgeOutboundOnly, setAppState, setMessages, addNotification]);
@@ -688,34 +702,12 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
     // Positive feature() guard — see first useEffect comment
     if (feature('BRIDGE_MODE')) {
       if (!replBridgeConnected) return;
-      const handle_1 = handleRef.current;
-      if (!handle_1) return;
-
-      // Clamp the index in case messages were compacted (array shortened).
-      // After compaction the ref could exceed messages.length, and without
-      // clamping no new messages would be forwarded.
-      if (lastWrittenIndexRef.current > messages.length) {
-        logForDebugging(`[bridge:repl] Compaction detected: lastWrittenIndex=${lastWrittenIndexRef.current} > messages.length=${messages.length}, clamping`);
-      }
-      const startIndex = Math.min(lastWrittenIndexRef.current, messages.length);
-
-      // Collect new messages since last write
-      const newMessages: Message[] = [];
-      for (let i = startIndex; i < messages.length; i++) {
-        const msg_1 = messages[i];
-        if (msg_1 && (msg_1.type === 'user' || msg_1.type === 'assistant' || msg_1.type === 'system' && msg_1.subtype === 'local_command')) {
-          newMessages.push(msg_1);
-        }
-      }
-      lastWrittenIndexRef.current = messages.length;
-      if (newMessages.length > 0) {
-        handle_1.writeMessages(newMessages);
-      }
+      messageForwarder?.forwardMessages();
     }
   }, [messages, replBridgeConnected]);
   const sendBridgeResult = useCallback(() => {
     if (feature('BRIDGE_MODE')) {
-      handleRef.current?.sendResult();
+      messageForwarder?.sendResult();
     }
   }, []);
   return {

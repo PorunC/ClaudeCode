@@ -35,6 +35,12 @@ export type CreateMcpWebSocketClientOptions = {
   createNodeClient?: typeof createMcpNodeWebSocketClient
 }
 
+export type WaitForMcpConnectionWithTimeoutOptions = {
+  connection: Promise<void>
+  timeoutMs: number
+  onTimeout: () => Error
+}
+
 const loadWebSocketModule: WebSocketModuleLoader = async () => {
   const wsModule = await import('ws')
   return {
@@ -87,6 +93,24 @@ export async function createMcpWebSocketClient(
     agent: options.getProxyAgent(options.url),
     ...(options.tlsOptions || {}),
   })
+}
+
+/** Race an MCP connection against a timeout and always clear the timer. */
+export async function waitForMcpConnectionWithTimeout(
+  options: WaitForMcpConnectionWithTimeoutOptions,
+): Promise<void> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(options.onTimeout())
+    }, options.timeoutMs)
+  })
+
+  try {
+    await Promise.race([options.connection, timeoutPromise])
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId)
+  }
 }
 
 /** Resolve the connection-attempt timeout from the established environment gate. */

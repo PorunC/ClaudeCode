@@ -3,6 +3,7 @@ import {
   createMcpNodeWebSocketClient,
   createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
+  waitForMcpConnectionWithTimeout,
 } from './connectionAdapters.js'
 
 describe('MCP connection adapters', () => {
@@ -62,6 +63,55 @@ describe('MCP connection adapters', () => {
     }
   })
 
+  test('resolves a connection before the timeout and does not invoke timeout handling', async () => {
+    let timeoutCalls = 0
+    await waitForMcpConnectionWithTimeout({
+      connection: Promise.resolve(),
+      timeoutMs: 20,
+      onTimeout: () => {
+        timeoutCalls++
+        return new Error('unexpected timeout')
+      },
+    })
+
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(timeoutCalls).toBe(0)
+  })
+
+  test('rejects with the composed timeout error when connection remains pending', async () => {
+    let timeoutCalls = 0
+    const timeoutError = new Error('MCP connection timeout')
+
+    await expect(
+      waitForMcpConnectionWithTimeout({
+        connection: new Promise<void>(() => {}),
+        timeoutMs: 1,
+        onTimeout: () => {
+          timeoutCalls++
+          return timeoutError
+        },
+      }),
+    ).rejects.toBe(timeoutError)
+    expect(timeoutCalls).toBe(1)
+  })
+
+  test('propagates connection failures without invoking timeout handling', async () => {
+    let timeoutCalls = 0
+    const connectionError = new Error('connection failed')
+
+    await expect(
+      waitForMcpConnectionWithTimeout({
+        connection: Promise.reject(connectionError),
+        timeoutMs: 20,
+        onTimeout: () => {
+          timeoutCalls++
+          return new Error('unexpected timeout')
+        },
+      }),
+    ).rejects.toBe(connectionError)
+    expect(timeoutCalls).toBe(0)
+  })
+
   test('selects Bun proxy options without creating a Node proxy agent', async () => {
     let receivedOptions: Record<string, unknown> | undefined
     await createMcpWebSocketClient({
@@ -117,7 +167,9 @@ describe('MCP connection adapters', () => {
     ).text()
 
     expect(source).toContain('createMcpWebSocketClient')
+    expect(source).toContain('waitForMcpConnectionWithTimeout')
     expect(source).toContain('getMcpConnectionTimeoutMs')
+    expect(source).toContain('const connectPromise = client.connect(transport)')
     expect(source).not.toContain('globalThis.WebSocket')
     expect(source).not.toContain('createMcpNodeWebSocketClient')
     expect(source).not.toContain('await import(\'ws\')')

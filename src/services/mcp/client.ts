@@ -83,6 +83,7 @@ import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
 import {
   createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
+  waitForMcpConnectionWithTimeout,
 } from '../../infrastructure/mcp/connectionAdapters.js'
 import {
   captureMcpStdioStderr,
@@ -690,8 +691,10 @@ export const connectToServer = memoize(
       }
 
       const connectPromise = client.connect(transport)
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        const timeoutId = setTimeout(() => {
+      const connectionWithTimeout = waitForMcpConnectionWithTimeout({
+        connection: connectPromise,
+        timeoutMs: getMcpConnectionTimeoutMs(),
+        onTimeout: () => {
           const elapsed = Date.now() - connectStartTime
           logMCPDebug(
             name,
@@ -701,27 +704,15 @@ export const connectToServer = memoize(
             inProcessServer.close().catch(() => {})
           }
           transport.close().catch(() => {})
-          reject(
-            new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-              `MCP server "${name}" connection timed out after ${getMcpConnectionTimeoutMs()}ms`,
-              'MCP connection timeout',
-            ),
+          return new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
+            `MCP server "${name}" connection timed out after ${getMcpConnectionTimeoutMs()}ms`,
+            'MCP connection timeout',
           )
-        }, getMcpConnectionTimeoutMs())
-
-        // Clean up timeout if connect resolves or rejects
-        connectPromise.then(
-          () => {
-            clearTimeout(timeoutId)
-          },
-          _error => {
-            clearTimeout(timeoutId)
-          },
-        )
+        },
       })
 
       try {
-        await Promise.race([connectPromise, timeoutPromise])
+        await connectionWithTimeout
         const stderrOutput = stderrCapture?.getOutput()
         if (stderrOutput) {
           logMCPError(name, `Server stderr: ${stderrOutput}`)

@@ -50,7 +50,7 @@ import { isLocalAgentTask, queuePendingMessage, appendMessageToLocalAgent, type 
 import { registerLeaderToolUseConfirmQueue, unregisterLeaderToolUseConfirmQueue, registerLeaderSetToolPermissionContext, unregisterLeaderSetToolPermissionContext } from '../utils/swarm/leaderPermissionBridge.js';
 import { endInteractionSpan } from '../utils/telemetry/sessionTracing.js';
 import { useLogMessages } from '../hooks/useLogMessages.js';
-import { useReplBridge } from '../hooks/useReplBridge.js';
+import { useReplBridge, type InteractiveRemoteControlPermissionRuntimeFactory } from '../hooks/useReplBridge.js';
 import { type Command, type CommandResultDisplay, type ResumeEntrypoint, getCommandName, getSkillToolCommands, isCommandEnabled } from '../commands.js';
 import type { PromptInputMode, QueuedCommand, VimMode } from '../types/textInputTypes.js';
 import { MessageSelector, selectableUserMessagesFilter, messagesAfterAreOnlySynthetic } from '../components/MessageSelector.js';
@@ -623,6 +623,7 @@ export type Props = {
   loadQueryDeps: () => QueryDeps;
   btwSideQuestionRuntime: BtwSideQuestionRuntime<ToolUseContext>;
   hooksConfigCommandRuntime: HooksConfigCommandRuntime<ToolPermissionContext>;
+  createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory;
 };
 export type Screen = 'prompt' | 'transcript';
 export function REPL({
@@ -653,7 +654,8 @@ export function REPL({
   thinkingConfig,
   loadQueryDeps,
   btwSideQuestionRuntime,
-  hooksConfigCommandRuntime
+  hooksConfigCommandRuntime,
+  createRemoteControlPermissionRuntime
 }: Props): React.ReactNode {
   const isRemoteSession = !!remoteSessionConfig;
 
@@ -3890,7 +3892,7 @@ export function REPL({
   // for remote access via claude.ai. No-op in external builds or when not enabled.
   const {
     sendBridgeResult
-  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel);
+  } = useReplBridge(messages, setMessages, abortControllerRef, commands, mainLoopModel, createRemoteControlPermissionRuntime);
   sendBridgeResultRef.current = sendBridgeResult;
   useAfterFirstRender();
 

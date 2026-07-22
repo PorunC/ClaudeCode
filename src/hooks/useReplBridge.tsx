@@ -28,8 +28,7 @@ import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBri
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
-import { createRemoteControlPermissionResponseRouter } from '../application/bridge/remoteControlPermissionResponseRouter.js';
-import { createRemoteControlPermissionTransport, type RemoteControlPermissionResponse, type RemoteControlPermissionTransport } from '../infrastructure/bridge/remoteControlPermissionTransport.js';
+import type { RemoteControlPermissionRuntime, RemoteControlPermissionRuntimeFactory } from '../application/ports/remoteControlPermissions.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -56,7 +55,9 @@ const MAX_CONSECUTIVE_INIT_FAILURES = 3;
  *
  * Inbound messages from claude.ai are injected into the REPL via queuedCommands.
  */
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string): {
+export type InteractiveRemoteControlPermissionRuntime = RemoteControlPermissionRuntime<ReplBridgeHandle, BridgePermissionCallbacks>;
+export type InteractiveRemoteControlPermissionRuntimeFactory = RemoteControlPermissionRuntimeFactory<ReplBridgeHandle, BridgePermissionCallbacks>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -161,7 +162,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
         try {
           let shouldShowAppUpgradeMessage!: () => Promise<boolean>;
           let perpetual = false;
-          let permissionTransport!: RemoteControlPermissionTransport;
+          let permissionRuntime!: InteractiveRemoteControlPermissionRuntime;
           const initialization = await runRemoteControlInitialization({
             getPendingTeardown: () => teardownPromiseRef.current,
             clearPendingTeardown: () => {
@@ -387,19 +388,12 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 }
               }
 
-              const permissionResponses = createRemoteControlPermissionResponseRouter<RemoteControlPermissionResponse>({
-                onMissingHandler(requestId) {
-                  logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
-                }
-              });
-              permissionTransport = createRemoteControlPermissionTransport({
-                responseRouter: permissionResponses
-              });
+              permissionRuntime = createRemoteControlPermissionRuntime();
               return initReplBridge({
                 outboundOnly,
                 tags: outboundOnly ? ['ccr-mirror'] : undefined,
                 onInboundMessage: handleInboundMessage,
-                onPermissionResponse: permissionTransport.handleResponse,
+                onPermissionResponse: permissionRuntime.handleResponse,
                 onInterrupt() {
                   abortControllerRef.current?.abort();
                 },
@@ -552,7 +546,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
             logForDebugging(`[bridge:repl] Mirror initialized, session=${handle_0.bridgeSessionId}`);
           } else {
             // Infrastructure adapts permission callbacks to SDK wire messages.
-            const permissionCallbacks: BridgePermissionCallbacks = permissionTransport.createCallbacks(handle_0);
+            const permissionCallbacks: BridgePermissionCallbacks = permissionRuntime.createCallbacks(handle_0);
             setAppState(prev_16 => ({
               ...prev_16,
               replBridgePermissionCallbacks: permissionCallbacks

@@ -11,6 +11,7 @@ import type { TeleportRemoteResponse } from './application/teleport/resume.js';
 import type { QueryDeps } from './application/ports/queryDeps.js';
 import { lazyBtwSideQuestionRuntime } from './bootstrap/lazyBtwSideQuestionRuntime.js';
 import { lazyHooksConfigCommandRuntime } from './bootstrap/lazyHooksConfigCommandRuntime.js';
+import { createInteractiveRemoteControlPermissionRuntime } from './bootstrap/remoteControlPermissions.js';
 import type { AssistantSession } from './assistant/sessionDiscovery.js';
 import type { StatsStore } from './context/stats.js';
 import type { Root } from './ink.js';
@@ -127,7 +128,7 @@ export async function launchResumeChooser(root: Root, appProps: {
   getFpsMetrics: () => FpsMetrics | undefined;
   stats: StatsStore;
   initialState: AppState;
-}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime'>): Promise<void> {
+}, worktreePathsPromise: Promise<string[]>, resumeProps: Omit<ResumeConversationProps, 'worktreePaths' | 'loadQueryDeps' | 'btwSideQuestionRuntime' | 'hooksConfigCommandRuntime' | 'createRemoteControlPermissionRuntime'>): Promise<void> {
   const [worktreePaths, {
     ResumeConversation
   }, {
@@ -145,7 +146,7 @@ export async function launchResumeChooser(root: Root, appProps: {
       <HookHelperCommandRuntimeProvider runtime={hookHelperCommandRuntime}>
         <PermissionRequestHookRuntimeProvider runtime={permissionRequestHookRuntime}>
           <KeybindingSetup>
-            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} />
+            <ResumeConversation {...resumeProps} worktreePaths={worktreePaths} loadQueryDeps={loadProductionQueryDeps} btwSideQuestionRuntime={lazyBtwSideQuestionRuntime} hooksConfigCommandRuntime={lazyHooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createInteractiveRemoteControlPermissionRuntime} />
           </KeybindingSetup>
         </PermissionRequestHookRuntimeProvider>
       </HookHelperCommandRuntimeProvider>

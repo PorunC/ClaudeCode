@@ -235,10 +235,13 @@ describe('remote control permission Infrastructure transport', () => {
     ).split('//# sourceMappingURL=')[0]!
 
     expect(hookSource).toContain(
-      'let permissionTransport!: RemoteControlPermissionTransport;',
+      'let permissionRuntime!: InteractiveRemoteControlPermissionRuntime;',
     )
     expect(hookSource).toContain(
-      'permissionTransport = createRemoteControlPermissionTransport({',
+      'permissionRuntime = createRemoteControlPermissionRuntime();',
+    )
+    expect(hookSource).not.toContain(
+      'infrastructure/bridge/remoteControlPermissionTransport',
     )
     expect(hookSource).not.toContain('SDKControlResponse')
     expect(hookSource).not.toContain('isBridgePermissionResponse')

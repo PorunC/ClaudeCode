@@ -1,4 +1,5 @@
 import type { RemoteControlPermissionResponseRouter } from '../../application/bridge/remoteControlPermissionResponseRouter.js'
+import type { RemoteControlPermissionRuntime } from '../../application/ports/remoteControlPermissions.js'
 import type {
   SDKControlRequest,
   SDKControlResponse,
@@ -37,12 +38,11 @@ export type RemoteControlPermissionTransportHandle = Readonly<{
   sendControlCancelRequest(requestId: string): void
 }>
 
-export type RemoteControlPermissionTransport = Readonly<{
-  handleResponse(message: SDKControlResponse): void
-  createCallbacks(
-    handle: RemoteControlPermissionTransportHandle,
-  ): RemoteControlPermissionCallbacks
-}>
+export type RemoteControlPermissionTransport =
+  RemoteControlPermissionRuntime<
+    RemoteControlPermissionTransportHandle,
+    RemoteControlPermissionCallbacks
+  >
 
 export type RemoteControlPermissionTransportDependencies = Readonly<{
   responseRouter: RemoteControlPermissionResponseRouter<RemoteControlPermissionResponse>
@@ -64,11 +64,12 @@ export function createRemoteControlPermissionTransport(
 ): RemoteControlPermissionTransport {
   return {
     handleResponse(message) {
-      const requestId = message.response?.request_id
+      const controlResponse = message as SDKControlResponse
+      const requestId = controlResponse.response?.request_id
       if (!requestId) return
 
       dependencies.responseRouter.dispatch(requestId as string, () => {
-        const inner = message.response
+        const inner = controlResponse.response
         if (
           inner.subtype === 'success' &&
           inner.response &&

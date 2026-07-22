@@ -190,6 +190,7 @@ import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/sess
 import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
 import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
 import { createSetProactiveEnabledUseCase } from 'src/application/proactive/setProactiveEnabled.js'
+import { createRemoteControlConnectionProjector } from 'src/presentation/bridge/remoteControlConnection.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -1609,6 +1610,12 @@ function runHeadlessStreaming(
     resolveAppliedEffort,
     getSettingsWithSources,
   })
+
+  const projectRemoteControlConnection =
+    createRemoteControlConnectionProjector({
+      buildSessionUrl: getRemoteSessionUrl,
+      buildConnectUrl: buildBridgeConnectUrl,
+    })
 
   const generateSessionTitleControl =
     createGenerateSessionTitleControlFlow({
@@ -3476,17 +3483,10 @@ function runHeadlessStreaming(
           if (message.request.enabled) {
             if (bridgeHandle) {
               // Already connected
-              sendControlResponseSuccess(message, {
-                session_url: getRemoteSessionUrl(
-                  bridgeHandle.bridgeSessionId,
-                  bridgeHandle.sessionIngressUrl,
-                ),
-                connect_url: buildBridgeConnectUrl(
-                  bridgeHandle.environmentId,
-                  bridgeHandle.sessionIngressUrl,
-                ),
-                environment_id: bridgeHandle.environmentId,
-              })
+              sendControlResponseSuccess(
+                message,
+                projectRemoteControlConnection(bridgeHandle),
+              )
             } else {
               // initReplBridge surfaces gate-failure reasons via
               // onStateChange('failed', detail) before returning null.
@@ -3563,17 +3563,10 @@ function runHeadlessStreaming(
                   structuredIO.setOnControlRequestResolved(requestId => {
                     handle.sendControlCancelRequest(requestId)
                   })
-                  sendControlResponseSuccess(message, {
-                    session_url: getRemoteSessionUrl(
-                      handle.bridgeSessionId,
-                      handle.sessionIngressUrl,
-                    ),
-                    connect_url: buildBridgeConnectUrl(
-                      handle.environmentId,
-                      handle.sessionIngressUrl,
-                    ),
-                    environment_id: handle.environmentId,
-                  })
+                  sendControlResponseSuccess(
+                    message,
+                    projectRemoteControlConnection(handle),
+                  )
                 }
               } catch (err) {
                 sendControlResponseError(message, errorMessage(err))

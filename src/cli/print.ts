@@ -189,6 +189,7 @@ import { createCombinedAbortSignal } from 'src/utils/combinedAbortSignal.js'
 import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/session/generateAndPersistSessionTitle.js'
 import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
 import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
+import { createSetProactiveEnabledUseCase } from 'src/application/proactive/setProactiveEnabled.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -1914,6 +1915,16 @@ function runHeadlessStreaming(
         }
       : undefined
 
+  const setProactiveEnabled =
+    proactiveModule && scheduleProactiveTick
+      ? createSetProactiveEnabledUseCase({
+          isActive: proactiveModule.isProactiveActive,
+          activate: proactiveModule.activateProactive,
+          deactivate: proactiveModule.deactivateProactive,
+          scheduleTick: scheduleProactiveTick,
+        })
+      : undefined
+
   // Abort the current operation when a 'now' priority message arrives.
   subscribeToCommandQueue(() => {
     if (abortController && getCommandsByMaxPriority('now').length > 0) {
@@ -3452,21 +3463,14 @@ function runHeadlessStreaming(
               sendControlResponseError(message, errorMessage(error)),
           })
         } else if (
-          (feature('PROACTIVE') || feature('KAIROS')) &&
+          setProactiveEnabled &&
           (message.request as { subtype: string }).subtype === 'set_proactive'
         ) {
           const req = message.request as unknown as {
             subtype: string
             enabled: boolean
           }
-          if (req.enabled) {
-            if (!proactiveModule!.isProactiveActive()) {
-              proactiveModule!.activateProactive('command')
-              scheduleProactiveTick!()
-            }
-          } else {
-            proactiveModule!.deactivateProactive()
-          }
+          setProactiveEnabled(req.enabled)
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'remote_control') {
           if (message.request.enabled) {

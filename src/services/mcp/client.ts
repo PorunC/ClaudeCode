@@ -51,6 +51,7 @@ import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
 } from '../analytics/index.js'
+import { cleanupMcpConnection } from '../../application/mcp/connectionCleanup.js'
 import { registerMcpConnectionEventHandlers } from '../../application/mcp/connectionEventHandlers.js'
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
@@ -863,43 +864,20 @@ export const connectToServer = memoize(
       })
 
       const cleanup = async () => {
-        // In-process servers (e.g. Chrome MCP) don't have child processes or stderr
-        if (inProcessServer) {
-          try {
-            await inProcessServer.close()
-          } catch (error) {
-            logMCPDebug(name, `Error closing in-process server: ${error}`)
-          }
-          try {
-            await client.close()
-          } catch (error) {
-            logMCPDebug(name, `Error closing client: ${error}`)
-          }
-          return
-        }
-
-        stderrCapture?.detach()
-
-        // StdioClientTransport.close() only aborts the child; preserve the
-        // explicit signal escalation used by MCP servers that need a process signal.
-        if (serverRef.type === 'stdio') {
-          try {
-            const shouldContinueCleanup = await terminateMcpStdioProcess(
-              transport as McpStdioTransport,
-              { log: message => logMCPDebug(name, message) },
-            )
-            if (!shouldContinueCleanup) return
-          } catch (processError) {
-            logMCPDebug(name, `Error terminating process: ${processError}`)
-          }
-        }
-
-        // Close the client connection (which also closes the transport)
-        try {
-          await client.close()
-        } catch (error) {
-          logMCPDebug(name, `Error closing client: ${error}`)
-        }
+        await cleanupMcpConnection({
+          client,
+          inProcessServer,
+          detachStderr: stderrCapture?.detach,
+          terminateStdioProcess:
+            serverRef.type === 'stdio'
+              ? () =>
+                  terminateMcpStdioProcess(
+                    transport as McpStdioTransport,
+                    { log: message => logMCPDebug(name, message) },
+                  )
+              : undefined,
+          log: message => logMCPDebug(name, message),
+        })
       }
 
       // Register cleanup for all transport types - even network transports might need cleanup

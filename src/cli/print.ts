@@ -24,7 +24,7 @@ import uniqBy from 'lodash-es/uniqBy.js'
 import { uniq } from 'src/utils/array.js'
 import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.js'
 import { createMcpServerChangeCoordinator } from 'src/application/mcp/mcpServerChangeCoordinator.js'
-import { planMcpServerReconciliation } from 'src/domain/mcp/serverReconciliation.js'
+import { reconcileMcpServers as reconcileMcpServersUseCase } from 'src/application/mcp/reconcileMcpServers.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -5426,132 +5426,51 @@ export async function reconcileMcpServers(
   response: SDKControlMcpSetServersResponse
   newState: DynamicMcpState
 }> {
-  const desiredNames = new Set(Object.keys(desiredConfigs))
-  const { toRemove, toAdd, toReplace } = planMcpServerReconciliation(
-    currentState.configs,
+  return reconcileMcpServersUseCase({
     desiredConfigs,
-    (currentConfig, desiredConfig) =>
-      areMcpConfigsEqual(currentConfig, toScopedConfig(desiredConfig)),
-  )
-
-  const removed: string[] = []
-  const added: string[] = []
-  const errors: Record<string, string> = {}
-
-  let newClients = [...currentState.clients]
-  let newTools = [...currentState.tools]
-
-  // Remove old servers (including ones being replaced)
-  for (const name of [...toRemove, ...toReplace]) {
-    const client = newClients.find(c => c.name === name)
-    const config = currentState.configs[name]
-    if (client && config) {
+    currentState,
+    toScopedConfig,
+    areConfigsEqual: areMcpConfigsEqual,
+    isSdkConfig: config => config.type === 'sdk',
+    getClientName: client => client.name,
+    isConnectedClient: client => client.type === 'connected',
+    isFailedClient: client => client.type === 'failed',
+    getClientError: client =>
+      client.type === 'failed' ? client.error : undefined,
+    cleanupClient: async client => {
       if (client.type === 'connected') {
-        try {
-          await client.cleanup()
-        } catch (e) {
-          logError(e)
+        await client.cleanup()
+      }
+    },
+    clearServerCache,
+    connectToServer,
+    fetchTools: client => fetchToolsForClient(client),
+    getToolName: tool => tool.name,
+    toError,
+    logError,
+    publishState: (newState, allDynamicServerNames) => {
+      setAppState(prev => {
+        const nonDynamicTools = prev.mcp.tools.filter(tool => {
+          for (const serverName of allDynamicServerNames) {
+            if (tool.name.startsWith(`mcp__${serverName}__`)) {
+              return false
+            }
+          }
+          return true
+        })
+        const nonDynamicClients = prev.mcp.clients.filter(
+          client => !allDynamicServerNames.has(client.name),
+        )
+
+        return {
+          ...prev,
+          mcp: {
+            ...prev.mcp,
+            tools: [...nonDynamicTools, ...newState.tools],
+            clients: [...nonDynamicClients, ...newState.clients],
+          },
         }
-      }
-      // Clear the memoization cache
-      await clearServerCache(name, config)
-    }
-
-    // Remove tools from this server
-    const prefix = `mcp__${name}__`
-    newTools = newTools.filter(t => !t.name.startsWith(prefix))
-
-    // Remove from clients list
-    newClients = newClients.filter(c => c.name !== name)
-
-    // Track removal (only for actually removed, not replaced)
-    if (toRemove.includes(name)) {
-      removed.push(name)
-    }
-  }
-
-  // Add new servers (including replacements)
-  for (const name of [...toAdd, ...toReplace]) {
-    const config = desiredConfigs[name]
-    if (!config) continue
-    const scopedConfig = toScopedConfig(config)
-
-    // SDK servers are managed by the SDK process, not the CLI.
-    // Just track them without trying to connect.
-    if (config.type === 'sdk') {
-      added.push(name)
-      continue
-    }
-
-    try {
-      const client = await connectToServer(name, scopedConfig)
-      newClients.push(client)
-
-      if (client.type === 'connected') {
-        const serverTools = await fetchToolsForClient(client)
-        newTools.push(...serverTools)
-      } else if (client.type === 'failed') {
-        errors[name] = client.error || 'Connection failed'
-      }
-
-      added.push(name)
-    } catch (e) {
-      const err = toError(e)
-      errors[name] = err.message
-      logError(err)
-    }
-  }
-
-  // Build new configs
-  const newConfigs: Record<string, ScopedMcpServerConfig> = {}
-  for (const name of desiredNames) {
-    const config = desiredConfigs[name]
-    if (config) {
-      newConfigs[name] = toScopedConfig(config)
-    }
-  }
-
-  const newState: DynamicMcpState = {
-    clients: newClients,
-    tools: newTools,
-    configs: newConfigs,
-  }
-
-  // Update AppState with the new tools
-  setAppState(prev => {
-    // Get all dynamic server names (current + new)
-    const allDynamicServerNames = new Set([
-      ...Object.keys(currentState.configs),
-      ...Object.keys(newConfigs),
-    ])
-
-    // Remove old dynamic tools
-    const nonDynamicTools = prev.mcp.tools.filter(t => {
-      for (const serverName of allDynamicServerNames) {
-        if (t.name.startsWith(`mcp__${serverName}__`)) {
-          return false
-        }
-      }
-      return true
-    })
-
-    // Remove old dynamic clients
-    const nonDynamicClients = prev.mcp.clients.filter(c => {
-      return !allDynamicServerNames.has(c.name)
-    })
-
-    return {
-      ...prev,
-      mcp: {
-        ...prev.mcp,
-        tools: [...nonDynamicTools, ...newTools],
-        clients: [...nonDynamicClients, ...newClients],
-      },
-    }
+      })
+    },
   })
-
-  return {
-    response: { added, removed, errors },
-    newState,
-  }
 }

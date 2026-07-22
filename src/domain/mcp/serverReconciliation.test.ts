@@ -100,8 +100,14 @@ describe('MCP server reconciliation domain policy', () => {
   })
 
   test('has no SDK, runtime, Application, or service dependencies', async () => {
-    const [source, cliSource] = await Promise.all([
+    const [source, applicationSource, cliSource] = await Promise.all([
       Bun.file(new URL('./serverReconciliation.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL(
+          '../../application/mcp/reconcileMcpServers.ts',
+          import.meta.url,
+        ),
+      ).text(),
       Bun.file(new URL('../../cli/print.ts', import.meta.url)).text(),
     ])
 
@@ -110,7 +116,9 @@ describe('MCP server reconciliation domain policy', () => {
     expect(source).not.toContain('services/')
     expect(source).not.toContain('process.')
     expect(source).not.toContain('Bun.')
-    expect(cliSource).toContain('planMcpServerReconciliation')
+    expect(applicationSource).toContain('planMcpServerReconciliation')
+    expect(cliSource).not.toContain('planMcpServerReconciliation')
+    expect(cliSource).toContain('reconcileMcpServersUseCase')
     expect(cliSource).not.toContain('const toCheck =')
   })
 })

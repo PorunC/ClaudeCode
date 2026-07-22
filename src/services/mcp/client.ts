@@ -161,6 +161,7 @@ import {
   wrapFetchWithStepUpDetection,
 } from './auth.js'
 import { markClaudeAiMcpConnected } from '../../infrastructure/mcp/claudeAiConnectionHistory.js'
+import { SdkControlClientTransport } from '../../infrastructure/mcp/sdkControlTransport.js'
 import {
   McpAuthError,
   McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
@@ -169,7 +170,6 @@ import {
 import { notifyIdeConnected } from '../../infrastructure/ide/connectionNotification.js'
 import { getAllMcpConfigs } from '../../bootstrap/claudeCodeMcpConfigs.js'
 import { getMcpServerHeaders } from './headersHelper.js'
-import { SdkControlClientTransport } from './SdkControlTransport.js'
 import type {
   ConnectedMCPServer,
   MCPServerConnection,

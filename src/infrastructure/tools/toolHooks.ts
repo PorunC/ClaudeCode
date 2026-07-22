@@ -27,6 +27,7 @@ import { checkRuleBasedPermissions } from '../../utils/permissions/permissionRun
 import { formatError } from '../../utils/toolErrors.js'
 import { isMcpTool } from '../../shared/mcp/filters.js'
 import type { MessageUpdateLazy } from '../../application/ports/toolExecutionMessages.js'
+import type { PreToolUseResult } from '../../application/ports/preToolUseResults.js'
 import type { McpServerType } from '../mcp/toolServerMetadata.js'
 
 export type ToolExecutionHookRuntime = ToolLifecycleHookRuntime<
@@ -447,22 +448,7 @@ export async function* runPreToolUseHooks(
   mcpServerBaseUrl: string | undefined,
   hookRuntime: ToolExecutionHookRuntime,
 ): AsyncGenerator<
-  | {
-      type: 'message'
-      message: MessageUpdateLazy<
-        AttachmentMessage | ProgressMessage<HookProgress>
-      >
-    }
-  | { type: 'hookPermissionResult'; hookPermissionResult: PermissionResult }
-  | { type: 'hookUpdatedInput'; updatedInput: Record<string, unknown> }
-  | { type: 'preventContinuation'; shouldPreventContinuation: boolean }
-  | { type: 'stopReason'; stopReason: string }
-  | {
-      type: 'additionalContext'
-      message: MessageUpdateLazy<AttachmentMessage>
-    }
-  // stop execution
-  | { type: 'stop' }
+  PreToolUseResult
 > {
   const hookStartTime = Date.now()
   try {

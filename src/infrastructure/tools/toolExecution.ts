@@ -20,6 +20,10 @@ import { buildSchemaNotSentHint as buildSchemaNotSentHintPolicy } from '../../ap
 import { resolveToolCallInput } from '../../application/tools/resolveToolCallInput.js'
 import { extractHookTimingInfo } from '../../application/hooks/hookTiming.js'
 import {
+  reducePreToolUseResult,
+  type PreToolUseState,
+} from '../../application/hooks/preToolUseState.js'
+import {
   getMcpServerBaseUrlFromToolName,
   getMcpServerType,
   type McpServerType,
@@ -87,7 +91,6 @@ import {
 import { withMemoryCorrectionHint } from '../messages/memoryCorrectionHint.js'
 import type {
   PermissionDecisionReason,
-  PermissionResult,
 } from '../../utils/permissions/PermissionResult.js'
 import {
   startSessionActivity,
@@ -604,9 +607,12 @@ async function checkPermissionsAndCallTool(
     processedInput = backfilledClone
   }
 
-  let shouldPreventContinuation = false
-  let stopReason: string | undefined
-  let hookPermissionResult: PermissionResult | undefined
+  let preToolUseState: PreToolUseState = {
+    processedInput,
+    hookPermissionResult: undefined,
+    shouldPreventContinuation: false,
+    stopReason: undefined,
+  }
   const preToolHookInfos: StopHookInfo[] = []
   const preToolHookStart = Date.now()
   for await (const result of runPreToolUseHooks(
@@ -620,6 +626,25 @@ async function checkPermissionsAndCallTool(
     mcpServerBaseUrl,
     hookRuntime,
   )) {
+    const transition = reducePreToolUseResult(preToolUseState, result)
+    preToolUseState = transition.state
+    processedInput = preToolUseState.processedInput
+
+    if (transition.stopped) {
+      toolUseContext.toolExecutionMetrics?.observe(
+        'pre_tool_hook_duration_ms',
+        Date.now() - preToolHookStart,
+      )
+      resultingMessages.push({
+        message: createUserMessage({
+          content: [createToolResultStopMessage(toolUseID)],
+          toolUseResult: `Error: ${preToolUseState.stopReason}`,
+          sourceToolAssistantUUID: assistantMessage.uuid,
+        }),
+      })
+      return resultingMessages
+    }
+
     switch (result.type) {
       case 'message':
         if (result.message.message.type === 'progress') {
@@ -631,37 +656,20 @@ async function checkPermissionsAndCallTool(
         }
         break
       case 'hookPermissionResult':
-        hookPermissionResult = result.hookPermissionResult
-        break
       case 'hookUpdatedInput':
-        // Hook provided updatedInput without making a permission decision (passthrough)
-        // Update processedInput so it's used in the normal permission flow
-        processedInput = result.updatedInput
-        break
       case 'preventContinuation':
-        shouldPreventContinuation = result.shouldPreventContinuation
-        break
       case 'stopReason':
-        stopReason = result.stopReason
         break
       case 'additionalContext':
         resultingMessages.push(result.message)
         break
-      case 'stop':
-        toolUseContext.toolExecutionMetrics?.observe(
-          'pre_tool_hook_duration_ms',
-          Date.now() - preToolHookStart,
-        )
-        resultingMessages.push({
-          message: createUserMessage({
-            content: [createToolResultStopMessage(toolUseID)],
-            toolUseResult: `Error: ${stopReason}`,
-            sourceToolAssistantUUID: assistantMessage.uuid,
-          }),
-        })
-        return resultingMessages
     }
   }
+  const {
+    hookPermissionResult,
+    shouldPreventContinuation,
+    stopReason,
+  } = preToolUseState
   const preToolHookDurationMs = Date.now() - preToolHookStart
   toolUseContext.toolExecutionMetrics?.observe(
     'pre_tool_hook_duration_ms',

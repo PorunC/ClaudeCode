@@ -36,7 +36,7 @@ import { REPL } from './REPL.js';
 import type { QueryDeps } from '../application/ports/queryDeps.js';
 import type { BtwSideQuestionRuntime } from '../application/ports/btwSideQuestion.js';
 import type { HooksConfigCommandRuntime } from '../application/ports/hooksConfigCommand.js';
-import type { InteractiveRemoteControlModelHandler, InteractiveRemoteControlPermissionModeHandler, InteractiveRemoteControlPermissionRuntimeFactory, InteractiveRemoteControlSystemInitPublisher } from '../hooks/useReplBridge.js';
+import type { InteractiveRemoteControlModelHandler, InteractiveRemoteControlPermissionModeHandler, InteractiveRemoteControlPermissionRuntimeFactory, InteractiveRemoteControlSystemInitPublisher, InteractiveRemoteControlThinkingHandler } from '../hooks/useReplBridge.js';
 import type { RemoteControlInboundMessageHandler } from '../application/bridge/handleRemoteControlInboundMessage.js';
 import type { ToolUseContext } from '../Tool.js';
 import type { ToolPermissionContext } from '../Tool.js';
@@ -78,6 +78,7 @@ type Props = {
   publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher;
   handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler;
   handleRemoteControlModel: InteractiveRemoteControlModelHandler;
+  handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler;
 };
 export function ResumeConversation({
   commands,
@@ -105,7 +106,8 @@ export function ResumeConversation({
   handleRemoteControlInboundMessage,
   publishRemoteControlSystemInit,
   handleRemoteControlPermissionMode,
-  handleRemoteControlModel
+  handleRemoteControlModel,
+  handleRemoteControlThinking
 }: Props): React.ReactNode {
   const {
     rows
@@ -317,7 +319,7 @@ export function ResumeConversation({
     return <CrossProjectMessage command={crossProjectCommand} />;
   }
   if (resumeData) {
-    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} publishRemoteControlSystemInit={publishRemoteControlSystemInit} handleRemoteControlPermissionMode={handleRemoteControlPermissionMode} handleRemoteControlModel={handleRemoteControlModel} />;
+    return <REPL debug={debug} commands={commands} initialTools={initialTools} initialMessages={resumeData.messages} initialFileHistorySnapshots={resumeData.fileHistorySnapshots} initialContentReplacements={resumeData.contentReplacements} initialAgentName={resumeData.agentName} initialAgentColor={resumeData.agentColor} mcpClients={mcpClients} dynamicMcpConfig={dynamicMcpConfig} strictMcpConfig={strictMcpConfig} systemPrompt={systemPrompt} appendSystemPrompt={appendSystemPrompt} mainThreadAgentDefinition={resumeData.mainThreadAgentDefinition} autoConnectIdeFlag={autoConnectIdeFlag} disableSlashCommands={disableSlashCommands} taskListId={taskListId} thinkingConfig={thinkingConfig} onTurnComplete={onTurnComplete} loadQueryDeps={loadQueryDeps} btwSideQuestionRuntime={btwSideQuestionRuntime} hooksConfigCommandRuntime={hooksConfigCommandRuntime} createRemoteControlPermissionRuntime={createRemoteControlPermissionRuntime} handleRemoteControlInboundMessage={handleRemoteControlInboundMessage} publishRemoteControlSystemInit={publishRemoteControlSystemInit} handleRemoteControlPermissionMode={handleRemoteControlPermissionMode} handleRemoteControlModel={handleRemoteControlModel} handleRemoteControlThinking={handleRemoteControlThinking} />;
   }
   if (loading) {
     return <Box>

@@ -10,3 +10,10 @@ export function resolveMaxThinkingTokensConfig(
   if (maxTokens === 0) return { type: 'disabled' }
   return { type: 'enabled', budgetTokens: maxTokens }
 }
+
+/** Project the interactive bridge value into its historical boolean state. */
+export function isInteractiveRemoteControlThinkingEnabled(
+  maxTokens: number | null,
+): boolean {
+  return maxTokens !== null
+}

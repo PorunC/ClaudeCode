@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { resolveMaxThinkingTokensConfig } from './maxThinkingTokens.js'
+import {
+  isInteractiveRemoteControlThinkingEnabled,
+  resolveMaxThinkingTokensConfig,
+} from './maxThinkingTokens.js'
 
 describe('maximum thinking tokens domain transition', () => {
   test('clears the explicit config for null', () => {
@@ -20,6 +23,14 @@ describe('maximum thinking tokens domain transition', () => {
       type: 'enabled',
       budgetTokens: -1,
     })
+  })
+
+  test('disables only null for the interactive remote-control state', () => {
+    expect(isInteractiveRemoteControlThinkingEnabled(null)).toBeFalse()
+    expect(isInteractiveRemoteControlThinkingEnabled(0)).toBeTrue()
+    expect(isInteractiveRemoteControlThinkingEnabled(-0)).toBeTrue()
+    expect(isInteractiveRemoteControlThinkingEnabled(4_000)).toBeTrue()
+    expect(isInteractiveRemoteControlThinkingEnabled(-1)).toBeTrue()
   })
 
   test('has no runtime, SDK, or side-effect dependencies', async () => {

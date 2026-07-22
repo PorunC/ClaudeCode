@@ -23,6 +23,7 @@ import type { RemoteControlInboundMessageHandler } from '../application/bridge/h
 import type { RemoteControlSystemInitAgent, RemoteControlSystemInitPublisher } from '../application/bridge/publishRemoteControlSystemInit.js';
 import type { RemoteControlPermissionModeHandler } from '../application/bridge/handleRemoteControlPermissionMode.js';
 import type { InteractiveRemoteControlModelHandler as RemoteControlModelHandler } from '../application/model/setControlModel.js';
+import type { InteractiveRemoteControlThinkingHandler as RemoteControlThinkingHandler } from '../application/thinking/setMaxThinkingTokens.js';
 import { projectRemoteControlState } from '../domain/session/remoteControlState.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
@@ -55,7 +56,8 @@ export type InteractiveRemoteControlPermissionRuntimeFactory = RemoteControlPerm
 export type InteractiveRemoteControlSystemInitPublisher = RemoteControlSystemInitPublisher<Command, RemoteControlSystemInitAgent, ReplBridgeHandle>;
 export type InteractiveRemoteControlPermissionModeHandler = RemoteControlPermissionModeHandler<PermissionMode, AppState>;
 export type InteractiveRemoteControlModelHandler = RemoteControlModelHandler<AppState>;
-export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler): {
+export type InteractiveRemoteControlThinkingHandler = RemoteControlThinkingHandler<AppState>;
+export function useReplBridge(messages: Message[], setMessages: (action: React.SetStateAction<Message[]>) => void, abortControllerRef: React.RefObject<AbortController | null>, commands: readonly Command[], mainLoopModel: string, createRemoteControlPermissionRuntime: InteractiveRemoteControlPermissionRuntimeFactory, handleRemoteControlInboundMessage: RemoteControlInboundMessageHandler, publishRemoteControlSystemInit: InteractiveRemoteControlSystemInitPublisher, handleRemoteControlPermissionMode: InteractiveRemoteControlPermissionModeHandler, handleRemoteControlModel: InteractiveRemoteControlModelHandler, handleRemoteControlThinking: InteractiveRemoteControlThinkingHandler): {
   sendBridgeResult: () => void;
 } {
   const handleRef = useRef<ReplBridgeHandle | null>(null);
@@ -301,13 +303,9 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                   });
                 },
                 onSetMaxThinkingTokens(maxTokens) {
-                  const enabled = maxTokens !== null;
-                  setAppState(prev_11 => {
-                    if (prev_11.thinkingEnabled === enabled) return prev_11;
-                    return {
-                      ...prev_11,
-                      thinkingEnabled: enabled
-                    };
+                  handleRemoteControlThinking({
+                    maxTokens,
+                    updateState: setAppState
                   });
                 },
                 onSetPermissionMode(mode) {

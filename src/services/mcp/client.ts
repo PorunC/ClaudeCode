@@ -53,6 +53,7 @@ import {
 } from '../analytics/index.js'
 import { cleanupMcpConnection } from '../../application/mcp/connectionCleanup.js'
 import { registerMcpConnectionEventHandlers } from '../../application/mcp/connectionEventHandlers.js'
+import { clearMcpServerCache } from '../../application/mcp/clearServerCache.js'
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import { getLoggingSafeMcpBaseUrl } from './utils.js'
@@ -962,25 +963,18 @@ export async function clearServerCache(
 ): Promise<void> {
   const key = getServerCacheKey(name, serverRef)
 
-  try {
-    const wrappedClient = await connectToServer(name, serverRef)
-
-    if (wrappedClient.type === 'connected') {
-      await wrappedClient.cleanup()
-    }
-  } catch {
-    // Ignore errors - server might have failed to connect
-  }
-
-  // Clear from cache (both connection and fetch caches so reconnect
-  // fetches fresh tools/resources/commands instead of stale ones)
-  connectToServer.cache.delete(key)
-  fetchToolsForClient.cache.delete(name)
-  fetchResourcesForClient.cache.delete(name)
-  fetchCommandsForClient.cache.delete(name)
-  if (feature('MCP_SKILLS')) {
-    fetchMcpSkillsForClient!.cache.delete(name)
-  }
+  await clearMcpServerCache({
+    connect: () => connectToServer(name, serverRef),
+    clearConnectionCache: () => connectToServer.cache.delete(key),
+    clearToolsCache: () => fetchToolsForClient.cache.delete(name),
+    clearResourcesCache: () => fetchResourcesForClient.cache.delete(name),
+    clearCommandsCache: () => fetchCommandsForClient.cache.delete(name),
+    clearSkillsCache: () => {
+      if (feature('MCP_SKILLS')) {
+        fetchMcpSkillsForClient!.cache.delete(name)
+      }
+    },
+  })
 }
 
 /**

@@ -37,6 +37,7 @@ import {
 } from 'src/application/auth/runClaudeAuthenticateControlFlow.js'
 import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaudeOAuthCompletion.js'
 import { seedReadState } from 'src/application/context/seedReadState.js'
+import { createGetContextUsageUseCase } from 'src/application/context/getContextUsage.js'
 import { applyFlagSettings } from 'src/application/settings/applyFlagSettings.js'
 import { runReloadPluginsControlFlow } from 'src/application/plugins/runReloadPluginsControlFlow.js'
 import { createSetMaxThinkingTokensUseCase } from 'src/application/thinking/setMaxThinkingTokens.js'
@@ -1587,6 +1588,15 @@ function runHeadlessStreaming(
     return allTools
   }
 
+  const getContextUsage = createGetContextUsageUseCase({
+    getAppState,
+    getMainLoopModel,
+    buildTools: buildAllTools,
+    getAgentDefinitions: appState => appState.agentDefinitions,
+    collectContextData: input =>
+      collectContextData(input, { getSkillToolCommands }),
+  })
+
   // Bridge handle for remote-control (SDK control message).
   // Mirrors the REPL's useReplBridge hook: the handle is created when
   // `remote_control` is enabled and torn down when disabled.
@@ -3027,21 +3037,11 @@ function runHeadlessStreaming(
           })
         } else if (message.request.subtype === 'get_context_usage') {
           try {
-            const appState = getAppState()
-            const data = await collectContextData(
-              {
-                messages: mutableMessages,
-                getAppState,
-                options: {
-                  mainLoopModel: getMainLoopModel(),
-                  tools: buildAllTools(appState),
-                  agentDefinitions: appState.agentDefinitions,
-                  customSystemPrompt: options.systemPrompt,
-                  appendSystemPrompt: options.appendSystemPrompt,
-                },
-              },
-              { getSkillToolCommands },
-            )
+            const data = await getContextUsage({
+              messages: mutableMessages,
+              customSystemPrompt: options.systemPrompt,
+              appendSystemPrompt: options.appendSystemPrompt,
+            })
             sendControlResponseSuccess(message, { ...data })
           } catch (error) {
             sendControlResponseError(message, errorMessage(error))

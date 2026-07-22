@@ -2,10 +2,6 @@ import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import {
-  SSEClientTransport,
-  type SSEClientTransportOptions,
-} from '@modelcontextprotocol/sdk/client/sse.js'
-import {
   StreamableHTTPClientTransport,
   type StreamableHTTPClientTransportOptions,
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
@@ -99,6 +95,10 @@ import {
   createMcpStdioTransport,
   type McpStdioTransport,
 } from '../../infrastructure/mcp/stdioTransport.js'
+import {
+  createMcpSseTransport,
+  type McpSseTransportOptions,
+} from '../../infrastructure/mcp/sseTransport.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -319,8 +319,8 @@ export const connectToServer = memoize(
         // Get combined headers (static + dynamic)
         const combinedHeaders = await getMcpServerHeaders(name, serverRef)
 
-        // Use the auth provider with SSEClientTransport
-        const transportOptions: SSEClientTransportOptions = {
+        // Use the auth provider with the SSE transport
+        const transportOptions: McpSseTransportOptions = {
           authProvider,
           // Use fresh timeout per request to avoid stale AbortSignal bug.
           // Step-up detection wraps innermost so the 403 is seen before the
@@ -366,7 +366,7 @@ export const connectToServer = memoize(
           },
         }
 
-        transport = new SSEClientTransport(
+        transport = createMcpSseTransport(
           new URL(serverRef.url),
           transportOptions,
         )
@@ -376,7 +376,7 @@ export const connectToServer = memoize(
         // IDE servers don't need authentication
         // TODO: Use the auth token provided in the lockfile
         const proxyOptions = getProxyFetchOptions()
-        const transportOptions: SSEClientTransportOptions =
+        const transportOptions: McpSseTransportOptions =
           proxyOptions.dispatcher
             ? {
                 eventSourceInit: {
@@ -395,7 +395,7 @@ export const connectToServer = memoize(
               }
             : {}
 
-        transport = new SSEClientTransport(
+        transport = createMcpSseTransport(
           new URL(serverRef.url),
           Object.keys(transportOptions).length > 0
             ? transportOptions

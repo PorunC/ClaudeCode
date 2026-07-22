@@ -22,6 +22,7 @@ import type { ThinkingConfig } from 'src/utils/thinking.js'
 import { assembleToolPool, filterToolsByDenyRules } from 'src/tools.js'
 import uniqBy from 'lodash-es/uniqBy.js'
 import { uniq } from 'src/utils/array.js'
+import { refreshMcpSdkClients } from 'src/application/mcp/refreshMcpSdkClients.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -1404,75 +1405,45 @@ function runHeadlessStreaming(
   }
 
   async function updateSdkMcp() {
-    // Check if SDK MCP servers need to be updated (new servers added or removed)
-    const currentServerNames = new Set(Object.keys(sdkMcpConfigs))
-    const connectedServerNames = new Set(sdkClients.map(c => c.name))
-
-    // Check if there are any differences (additions or removals)
-    const hasNewServers = Array.from(currentServerNames).some(
-      name => !connectedServerNames.has(name),
-    )
-    const hasRemovedServers = Array.from(connectedServerNames).some(
-      name => !currentServerNames.has(name),
-    )
-    // Check if any SDK clients are pending and need to be upgraded
-    const hasPendingSdkClients = sdkClients.some(c => c.type === 'pending')
-    // Check if any SDK clients failed their handshake and need to be retried.
-    // Without this, a client that lands in 'failed' (e.g. handshake timeout on
-    // a WS reconnect race) stays failed forever — its name satisfies the
-    // connectedServerNames diff but it contributes zero tools.
-    const hasFailedSdkClients = sdkClients.some(c => c.type === 'failed')
-
-    const haveServersChanged =
-      hasNewServers ||
-      hasRemovedServers ||
-      hasPendingSdkClients ||
-      hasFailedSdkClients
-
-    if (haveServersChanged) {
-      // Clean up removed servers
-      for (const client of sdkClients) {
-        if (!currentServerNames.has(client.name)) {
-          if (client.type === 'connected') {
-            await client.cleanup()
-          }
+    await refreshMcpSdkClients({
+      configs: sdkMcpConfigs,
+      clients: sdkClients,
+      getClientName: client => client.name,
+      getClientStatus: client => client.type,
+      cleanupClient: async client => {
+        if (client.type === 'connected') {
+          await client.cleanup()
         }
-      }
-
-      // Re-initialize all SDK MCP servers with current config
-      const sdkSetup = await setupSdkMcpClients(
-        sdkMcpConfigs,
-        (serverName, message) =>
-          structuredIO.sendMcpMessage(serverName, message),
-      )
-      sdkClients = sdkSetup.clients
-      sdkTools = sdkSetup.tools
-
-      // Store SDK MCP tools in appState so subagents can access them via
-      // assembleToolPool. Only tools are stored here — SDK clients are already
-      // merged separately in the query loop (allMcpClients) and mcp_status handler.
-      // Use both old (connectedServerNames) and new (currentServerNames) to remove
-      // stale SDK tools when servers are added or removed.
-      const allSdkNames = uniq([...connectedServerNames, ...currentServerNames])
-      setAppState(prev => ({
-        ...prev,
-        mcp: {
-          ...prev.mcp,
-          tools: [
-            ...prev.mcp.tools.filter(
-              t =>
-                !allSdkNames.some(name =>
-                  t.name.startsWith(getMcpPrefix(name)),
-                ),
-            ),
-            ...sdkTools,
-          ],
-        },
-      }))
-
-      // Set up the special internal VSCode MCP server if necessary.
-      setupVscodeSdkMcp(sdkClients)
-    }
+      },
+      setupClients: () =>
+        setupSdkMcpClients(
+          sdkMcpConfigs,
+          (serverName, message) =>
+            structuredIO.sendMcpMessage(serverName, message),
+        ),
+      updateRuntimeState: sdkSetup => {
+        sdkClients = sdkSetup.clients
+        sdkTools = sdkSetup.tools
+      },
+      replacePublishedTools: (serverNames, tools) => {
+        setAppState(prev => ({
+          ...prev,
+          mcp: {
+            ...prev.mcp,
+            tools: [
+              ...prev.mcp.tools.filter(
+                t =>
+                  !serverNames.some(name =>
+                    t.name.startsWith(getMcpPrefix(name)),
+                  ),
+              ),
+              ...tools,
+            ],
+          },
+        }))
+      },
+      setupSpecialServer: setupVscodeSdkMcp,
+    })
   }
 
   void updateSdkMcp()

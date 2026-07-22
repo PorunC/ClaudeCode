@@ -21,8 +21,6 @@ import {
   type ElicitResult,
   ErrorCode,
   type JSONRPCMessage,
-  type ListPromptsResult,
-  ListPromptsResultSchema,
   ListRootsRequestSchema,
   type ListToolsResult,
   ListToolsResultSchema,
@@ -30,7 +28,6 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import mapValues from 'lodash-es/mapValues.js'
 import memoize from 'lodash-es/memoize.js'
-import zipObject from 'lodash-es/zipObject.js'
 import pMap from 'p-map'
 import { getOriginalCwd, getSessionId } from '../../bootstrap/state.js'
 import type { Command } from '../../commands.js'
@@ -87,11 +84,7 @@ import {
   normalizeMcpToolSearchHint,
 } from '../../domain/mcp/toolProjection.js'
 export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
-import {
-  processMCPResult,
-  transformMCPResult,
-  transformResultContent,
-} from '../../infrastructure/mcp/resultProcessing.js'
+import { processMCPResult } from '../../infrastructure/mcp/resultProcessing.js'
 import {
   createClaudeAiProxyFetch,
   MCP_REQUEST_TIMEOUT_MS,
@@ -102,6 +95,7 @@ import {
   getServerCacheKey,
 } from '../../infrastructure/mcp/configIdentity.js'
 import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
+import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -1696,81 +1690,11 @@ export const fetchResourcesForClient = createMcpResourceFetcher(
   MCP_FETCH_CACHE_SIZE,
 )
 
-export const fetchCommandsForClient = memoizeWithLRU(
-  async (client: MCPServerConnection): Promise<Command[]> => {
-    if (client.type !== 'connected') return []
-
-    try {
-      if (!client.capabilities?.prompts) {
-        return []
-      }
-
-      // Request prompts list from client
-      const result = (await client.client.request(
-        { method: 'prompts/list' },
-        ListPromptsResultSchema,
-      )) as ListPromptsResult
-
-      if (!result.prompts) return []
-
-      // Sanitize prompt data from MCP server
-      const promptsToProcess = recursivelySanitizeUnicode(result.prompts)
-
-      // Convert MCP prompts to our Command format
-      return promptsToProcess.map(prompt => {
-        const argNames = Object.values(prompt.arguments ?? {}).map(k => k.name)
-        return {
-          type: 'prompt' as const,
-          name: 'mcp__' + normalizeNameForMCP(client.name) + '__' + prompt.name,
-          description: prompt.description ?? '',
-          hasUserSpecifiedDescription: !!prompt.description,
-          contentLength: 0, // Dynamic MCP content
-          isEnabled: () => true,
-          isHidden: false,
-          isMcp: true,
-          progressMessage: 'running',
-          userFacingName() {
-            // Use prompt.name (programmatic identifier) not prompt.title (display name)
-            // to avoid spaces breaking slash command parsing
-            return `${client.name}:${prompt.name} (MCP)`
-          },
-          argNames,
-          source: 'mcp',
-          async getPromptForCommand(args: string) {
-            const argsArray = args.split(' ')
-            try {
-              const connectedClient = await ensureConnectedClient(client)
-              const result = await connectedClient.client.getPrompt({
-                name: prompt.name,
-                arguments: zipObject(argNames, argsArray),
-              })
-              const transformed = await Promise.all(
-                result.messages.map(message =>
-                  transformResultContent(message.content, connectedClient.name),
-                ),
-              )
-              return transformed.flat()
-            } catch (error) {
-              logMCPError(
-                client.name,
-                `Error running command '${prompt.name}': ${errorMessage(error)}`,
-              )
-              throw error
-            }
-          },
-        }
-      })
-    } catch (error) {
-      logMCPError(
-        client.name,
-        `Failed to fetch commands: ${errorMessage(error)}`,
-      )
-      return []
-    }
-  },
-  (client: MCPServerConnection) => client.name,
-  MCP_FETCH_CACHE_SIZE,
-)
+export const fetchCommandsForClient = createMcpCommandFetcher({
+  maxCacheSize: MCP_FETCH_CACHE_SIZE,
+  ensureConnectedClient,
+  normalizeServerName: normalizeNameForMCP,
+})
 
 /**
  * Call an IDE tool directly as an RPC

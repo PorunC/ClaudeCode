@@ -106,6 +106,8 @@ import {
 import { buildMcpToolName } from './mcpStringUtils.js'
 import { normalizeNameForMCP } from './normalization.js'
 import { getLoggingSafeMcpBaseUrl } from './utils.js'
+import { inferCompactSchema } from '../../domain/mcp/compactSchema.js'
+export { inferCompactSchema } from '../../domain/mcp/compactSchema.js'
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const fetchMcpSkillsForClient = feature('MCP_SKILLS')
@@ -2572,28 +2574,6 @@ export type TransformedMCPResult = {
   content: MCPToolResult
   type: MCPResultType
   schema?: string
-}
-
-/**
- * Generates a compact, jq-friendly type signature for a value.
- * e.g. "{title: string, items: [{id: number, name: string}]}"
- */
-export function inferCompactSchema(value: unknown, depth = 2): string {
-  if (value === null) return 'null'
-  if (Array.isArray(value)) {
-    if (value.length === 0) return '[]'
-    return `[${inferCompactSchema(value[0], depth - 1)}]`
-  }
-  if (typeof value === 'object') {
-    if (depth <= 0) return '{...}'
-    const entries = Object.entries(value).slice(0, 10)
-    const props = entries.map(
-      ([k, v]) => `${k}: ${inferCompactSchema(v, depth - 1)}`,
-    )
-    const suffix = Object.keys(value).length > 10 ? ', ...' : ''
-    return `{${props.join(', ')}${suffix}}`
-  }
-  return typeof value
 }
 
 export async function transformMCPResult(

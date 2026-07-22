@@ -29,6 +29,7 @@ import { getLeaderToolUseConfirmQueue } from '../utils/swarm/leaderPermissionBri
 import { createRemoteControlMessageForwarder, type RemoteControlMessageForwarder } from '../application/bridge/remoteControlMessageForwarder.js';
 import { createRemoteControlFailureSupervisor, type RemoteControlFailureSupervisor } from '../application/bridge/remoteControlFailureSupervisor.js';
 import { runRemoteControlInitialization } from '../application/bridge/runRemoteControlInitialization.js';
+import { createRemoteControlPermissionResponseRouter, type RemoteControlPermissionResponseRouter } from '../application/bridge/remoteControlPermissionResponseRouter.js';
 
 /** How long after a failure before replBridgeEnabled is auto-cleared (stops retries). */
 export const BRIDGE_FAILURE_DISMISS_MS = 10_000;
@@ -160,6 +161,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
         try {
           let shouldShowAppUpgradeMessage!: () => Promise<boolean>;
           let perpetual = false;
+          let permissionResponses!: RemoteControlPermissionResponseRouter<BridgePermissionResponse>;
           const initialization = await runRemoteControlInitialization({
             getPendingTeardown: () => teardownPromiseRef.current,
             clearPendingTeardown: () => {
@@ -385,25 +387,24 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 }
               }
 
-              // Map of pending bridge permission response handlers, keyed by request_id.
-              // Each entry is an onResponse handler waiting for CCR to reply.
-              const pendingPermissionHandlers = new Map<string, (response: BridgePermissionResponse) => void>();
+              permissionResponses = createRemoteControlPermissionResponseRouter<BridgePermissionResponse>({
+                onMissingHandler(requestId) {
+                  logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
+                }
+              });
 
               // Dispatch incoming control_response messages to registered handlers
               function handlePermissionResponse(msg_0: SDKControlResponse): void {
                 const requestId = msg_0.response?.request_id;
                 if (!requestId) return;
-                const handler = pendingPermissionHandlers.get(requestId);
-                if (!handler) {
-                  logForDebugging(`[bridge:repl] No handler for control_response request_id=${requestId}`);
-                  return;
-                }
-                pendingPermissionHandlers.delete(requestId);
-                // Extract the permission decision from the control_response payload
-                const inner = msg_0.response;
-                if (inner.subtype === 'success' && inner.response && isBridgePermissionResponse(inner.response)) {
-                  handler(inner.response);
-                }
+                permissionResponses.dispatch(requestId, () => {
+                  // Extract the permission decision from the control_response payload
+                  const inner = msg_0.response;
+                  if (inner.subtype === 'success' && inner.response && isBridgePermissionResponse(inner.response)) {
+                    return inner.response;
+                  }
+                  return undefined;
+                });
               }
               return initReplBridge({
                 outboundOnly,
@@ -600,10 +601,7 @@ export function useReplBridge(messages: Message[], setMessages: (action: React.S
                 handle_0.sendControlCancelRequest(requestId_2);
               },
               onResponse(requestId_3, handler_0) {
-                pendingPermissionHandlers.set(requestId_3, handler_0);
-                return () => {
-                  pendingPermissionHandlers.delete(requestId_3);
-                };
+                return permissionResponses.register(requestId_3, handler_0);
               }
             };
             setAppState(prev_16 => ({

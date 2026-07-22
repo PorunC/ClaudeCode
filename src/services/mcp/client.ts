@@ -2,10 +2,6 @@ import { feature } from 'bun:bundle'
 import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import {
-  StreamableHTTPClientTransport,
-  type StreamableHTTPClientTransportOptions,
-} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import {
   createFetchWithInit,
   type Transport,
 } from '@modelcontextprotocol/sdk/shared/transport.js'
@@ -99,6 +95,10 @@ import {
   createMcpSseTransport,
   type McpSseTransportOptions,
 } from '../../infrastructure/mcp/sseTransport.js'
+import {
+  createMcpStreamableHttpTransport,
+  type McpStreamableHttpTransportOptions,
+} from '../../infrastructure/mcp/streamableHttpTransport.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -487,14 +487,14 @@ export const connectToServer = memoize(
         // get the ingress token. See PR #24454 discussion.
         const hasOAuthTokens = !!(await authProvider.tokens())
 
-        // Use the auth provider with StreamableHTTPClientTransport
+        // Use the auth provider with the Streamable HTTP transport
         const proxyOptions = getProxyFetchOptions()
         logMCPDebug(
           name,
           `Proxy options: ${proxyOptions.dispatcher ? 'custom dispatcher' : 'default'}`,
         )
 
-        const transportOptions: StreamableHTTPClientTransportOptions = {
+        const transportOptions: McpStreamableHttpTransportOptions = {
           authProvider,
           // Use fresh timeout per request to avoid stale AbortSignal bug.
           // Step-up detection wraps innermost so the 403 is seen before the
@@ -534,7 +534,7 @@ export const connectToServer = memoize(
           })}`,
         )
 
-        transport = new StreamableHTTPClientTransport(
+        transport = createMcpStreamableHttpTransport(
           new URL(serverRef.url),
           transportOptions,
         )
@@ -561,7 +561,7 @@ export const connectToServer = memoize(
         const fetchWithAuth = createClaudeAiProxyFetch(globalThis.fetch)
 
         const proxyOptions = getProxyFetchOptions()
-        const transportOptions: StreamableHTTPClientTransportOptions = {
+        const transportOptions: McpStreamableHttpTransportOptions = {
           // Wrap fetchWithAuth with fresh timeout per request
           fetch: wrapFetchWithTimeout(fetchWithAuth),
           requestInit: {
@@ -573,7 +573,7 @@ export const connectToServer = memoize(
           },
         }
 
-        transport = new StreamableHTTPClientTransport(
+        transport = createMcpStreamableHttpTransport(
           new URL(proxyUrl),
           transportOptions,
         )

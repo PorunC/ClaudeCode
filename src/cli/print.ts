@@ -37,6 +37,7 @@ import {
 import { observeClaudeOAuthCompletion } from 'src/application/auth/observeClaudeOAuthCompletion.js'
 import { seedReadState } from 'src/application/context/seedReadState.js'
 import { applyFlagSettings } from 'src/application/settings/applyFlagSettings.js'
+import { runReloadPluginsControlFlow } from 'src/application/plugins/runReloadPluginsControlFlow.js'
 import {
   readReadStateSeedContent,
   readReadStateSeedMtime,
@@ -50,6 +51,7 @@ import { selectMcpRuntimeConfigByName } from 'src/domain/mcp/runtimeConfigLookup
 import { projectMcpReconnectControlOutcome } from 'src/presentation/mcp/reconnectControlOutcome.js'
 import { projectMcpServerStatuses } from 'src/presentation/mcp/serverStatusProjection.js'
 import { formatMcpOAuthCallbackError } from 'src/presentation/mcp/oauthCallbackOutcome.js'
+import { projectReloadPluginsControlResponse } from 'src/presentation/plugins/reloadControlResponse.js'
 import { mergeAndFilterTools } from 'src/utils/toolPool.js'
 import {
   logEvent,
@@ -157,7 +159,6 @@ import type {
   SDKControlRequest,
   SDKControlResponse,
   SDKControlMcpSetServersResponse,
-  SDKControlReloadPluginsResponse,
 } from 'src/entrypoints/sdk/controlTypes.js'
 import type { PermissionMode } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionMode as InternalPermissionMode } from 'src/types/permissions.js'
@@ -3105,57 +3106,31 @@ function runHeadlessStreaming(
           }
         } else if (message.request.subtype === 'reload_plugins') {
           try {
-            const r = await reloadPluginsUseCase(setAppState)
+            const result = await runReloadPluginsControlFlow({
+              reloadPlugins: () => reloadPluginsUseCase(setAppState),
+              getCurrentAgents: () => currentAgents,
+              setCurrentAgents: agents => {
+                currentAgents = agents
+              },
+              isSdkAgent: agent => agent.source === 'flagSettings',
+              loadCommands: () => getCommands(cwd()),
+              getCurrentCommands: () => currentCommands,
+              setCurrentCommands: commands => {
+                currentCommands = commands
+              },
+              applyPluginMcpDiff,
+              loadPlugins: loadAllPluginsCacheOnly,
+              logFailure: logError,
+            })
 
-            const sdkAgents = currentAgents.filter(
-              a => a.source === 'flagSettings',
+            sendControlResponseSuccess(
+              message,
+              projectReloadPluginsControlResponse(result, {
+                getCommandName,
+                formatDescriptionWithSource,
+                mcpServers: buildMcpServerStatuses(),
+              }),
             )
-            currentAgents = [...r.agentDefinitions.allAgents, ...sdkAgents]
-
-            // Reload succeeded — gather response data best-effort so a
-            // read failure doesn't mask the successful state change.
-            // allSettled so one failure doesn't discard the others.
-            let plugins: SDKControlReloadPluginsResponse['plugins'] = []
-            const [cmdsR, mcpR, pluginsR] = await Promise.allSettled([
-              getCommands(cwd()),
-              applyPluginMcpDiff(),
-              loadAllPluginsCacheOnly(),
-            ])
-            if (cmdsR.status === 'fulfilled') {
-              currentCommands = cmdsR.value
-            } else {
-              logError(cmdsR.reason)
-            }
-            if (mcpR.status === 'rejected') {
-              logError(mcpR.reason)
-            }
-            if (pluginsR.status === 'fulfilled') {
-              plugins = pluginsR.value.enabled.map(p => ({
-                name: p.name,
-                path: p.path,
-                source: p.source,
-              }))
-            } else {
-              logError(pluginsR.reason)
-            }
-
-            sendControlResponseSuccess(message, {
-              commands: currentCommands
-                .filter(cmd => cmd.userInvocable !== false)
-                .map(cmd => ({
-                  name: getCommandName(cmd),
-                  description: formatDescriptionWithSource(cmd),
-                  argumentHint: cmd.argumentHint || '',
-                })),
-              agents: currentAgents.map(a => ({
-                name: a.agentType,
-                description: a.whenToUse,
-                model: a.model === 'inherit' ? undefined : a.model,
-              })),
-              plugins,
-              mcpServers: buildMcpServerStatuses(),
-              error_count: r.error_count,
-            } satisfies SDKControlReloadPluginsResponse)
           } catch (error) {
             sendControlResponseError(message, errorMessage(error))
           }

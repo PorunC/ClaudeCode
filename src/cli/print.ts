@@ -40,6 +40,7 @@ import { seedReadState } from 'src/application/context/seedReadState.js'
 import { applyFlagSettings } from 'src/application/settings/applyFlagSettings.js'
 import { runReloadPluginsControlFlow } from 'src/application/plugins/runReloadPluginsControlFlow.js'
 import { createSetMaxThinkingTokensUseCase } from 'src/application/thinking/setMaxThinkingTokens.js'
+import { createSetControlModelUseCases } from 'src/application/model/setControlModel.js'
 import {
   readReadStateSeedContent,
   readReadStateSeedMtime,
@@ -1297,6 +1298,18 @@ function runHeadlessStreaming(
       }
     }
   }
+
+  const { setSdkControlModel, setBridgeModel } =
+    createSetControlModelUseCases({
+      getDefaultModel: getDefaultMainLoopModel,
+      setActiveUserSpecifiedModel: model => {
+        activeUserSpecifiedModel = model
+      },
+      setModelOverride: setMainLoopModelOverride,
+      notifySessionModelChanged: model =>
+        notifySessionMetadataChanged({ model }),
+      injectModelSwitchBreadcrumbs,
+    })
 
   // Cache SDK MCP clients to avoid reconnecting on each run
   let sdkClients: MCPServerConnection[] = []
@@ -3000,15 +3013,7 @@ function runHeadlessStreaming(
           // notifySessionMetadataChanged that used to follow here is
           // now fired by onChangeAppState (with externalized mode name).
         } else if (message.request.subtype === 'set_model') {
-          const requestedModel = message.request.model ?? 'default'
-          const model =
-            requestedModel === 'default'
-              ? getDefaultMainLoopModel()
-              : requestedModel
-          activeUserSpecifiedModel = model
-          setMainLoopModelOverride(model)
-          notifySessionMetadataChanged({ model })
-          injectModelSwitchBreadcrumbs(requestedModel, model)
+          setSdkControlModel(message.request.model)
 
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'set_max_thinking_tokens') {
@@ -3537,10 +3542,7 @@ function runHeadlessStreaming(
                     abortController?.abort()
                   },
                   onSetModel(model) {
-                    const resolved =
-                      model === 'default' ? getDefaultMainLoopModel() : model
-                    activeUserSpecifiedModel = resolved
-                    setMainLoopModelOverride(resolved)
+                    setBridgeModel(model)
                   },
                   onSetMaxThinkingTokens(maxTokens) {
                     setMaxThinkingTokens(maxTokens)

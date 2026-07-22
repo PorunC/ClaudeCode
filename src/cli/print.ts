@@ -29,6 +29,7 @@ import { runMcpReconnectControlFlow } from 'src/application/mcp/runReconnectCont
 import { clearMcpServerAuth } from 'src/application/mcp/clearServerAuth.js'
 import { runMcpAuthenticateControlFlow } from 'src/application/mcp/runAuthenticateControlFlow.js'
 import { submitMcpOAuthCallback } from 'src/application/mcp/submitOAuthCallback.js'
+import { forwardMcpSdkMessage } from 'src/application/mcp/forwardMcpSdkMessage.js'
 import {
   runClaudeAuthenticateControlFlow,
   type ClaudeOAuthActiveFlow,
@@ -42,6 +43,7 @@ import {
   readReadStateSeedContent,
   readReadStateSeedMtime,
 } from 'src/infrastructure/filesystem/readStateSeedFile.js'
+import { createMcpSdkMessageTargetsPort } from 'src/infrastructure/mcp/sdkMessageDispatch.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -1298,6 +1300,9 @@ function runHeadlessStreaming(
   // Cache SDK MCP clients to avoid reconnecting on each run
   let sdkClients: MCPServerConnection[] = []
   let sdkTools: Tools = []
+  const mcpSdkMessageTargetsPort = createMcpSdkMessageTargetsPort(
+    () => sdkClients,
+  )
 
   // Track which MCP clients have had elicitation handlers registered
   const elicitationRegistered = new Set<string>()
@@ -3043,20 +3048,13 @@ function runHeadlessStreaming(
             sendControlResponseError(message, errorMessage(error))
           }
         } else if (message.request.subtype === 'mcp_message') {
-          // Handle MCP notifications from SDK servers
-          const mcpRequest = message.request
-          const sdkClient = sdkClients.find(
-            client => client.name === mcpRequest.server_name,
+          forwardMcpSdkMessage(
+            {
+              serverName: message.request.server_name,
+              message: message.request.message,
+            },
+            mcpSdkMessageTargetsPort,
           )
-          // Check client exists - dynamically added SDK servers may have
-          // placeholder clients with null client until updateSdkMcp() runs
-          if (
-            sdkClient &&
-            sdkClient.type === 'connected' &&
-            sdkClient.client?.transport?.onmessage
-          ) {
-            sdkClient.client.transport.onmessage(mcpRequest.message)
-          }
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'rewind_files') {
           const appState = getAppState()

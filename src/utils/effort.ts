@@ -133,12 +133,19 @@ export function resolvePickerEffortPersistence(
   return hadExplicit || picked !== modelDefault ? picked : undefined
 }
 
-export function getEffortEnvOverride(): EffortValue | null | undefined {
-  const envOverride = process.env.CLAUDE_CODE_EFFORT_LEVEL
-  return envOverride?.toLowerCase() === 'unset' ||
-    envOverride?.toLowerCase() === 'auto'
+export function parseEffortEnvOverride(
+  environmentValue: unknown,
+): EffortValue | null | undefined {
+  const envOverride = String(environmentValue ?? '').toLowerCase()
+  return envOverride === 'unset' ||
+    envOverride === 'auto'
     ? null
-    : parseEffortValue(envOverride)
+    : parseEffortValue(environmentValue)
+}
+
+/** Compatibility facade for callers that still resolve the process environment directly. */
+export function getEffortEnvOverride(): EffortValue | null | undefined {
+  return parseEffortEnvOverride(process.env.CLAUDE_CODE_EFFORT_LEVEL)
 }
 
 /**

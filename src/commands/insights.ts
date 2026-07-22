@@ -1,18 +1,16 @@
 import { execFileSync } from 'child_process'
 import { diffLines } from 'diff'
-import {
-  mkdir,
-  readdir,
-  writeFile,
-} from 'fs/promises'
+import { mkdir, writeFile } from 'fs/promises'
 import { extname, join } from 'path'
 import type { RemoteHostInfo } from '../application/insights/collectRemoteSessions.js'
 import { insightsCacheRuntime } from '../bootstrap/insightsCache.js'
 import { insightsRemoteSessionRuntime } from '../bootstrap/insightsRemoteSessions.js'
+import { scanInsightsSessions } from '../bootstrap/insightsSessionScan.js'
 import type { Command } from '../commands.js'
 import { extractTextContent } from '../domain/conversation/messageText.js'
 import {
   isValidSessionFacets,
+  type LiteSessionInfo,
   type SessionFacets,
   type SessionMeta,
 } from '../domain/insights/sessionModels.js'
@@ -27,11 +25,7 @@ import { getClaudeConfigHomeDir } from '../utils/envUtils.js'
 import { toError } from '../utils/errors.js'
 import { logError } from '../utils/log.js'
 import { getDefaultOpusModel } from '../utils/model/model.js'
-import {
-  getProjectsDir,
-  getSessionFilesWithMtime,
-  loadAllLogsFromSessionFile,
-} from '../utils/sessionStorage.js'
+import { loadAllLogsFromSessionFile } from '../utils/sessionStorage.js'
 import { jsonParse, jsonStringify } from '../utils/slowOperations.js'
 import { countCharInString } from '../utils/stringUtils.js'
 import { asSystemPrompt } from '../utils/systemPromptType.js'
@@ -2460,59 +2454,6 @@ export function buildExportData(
 }
 
 // ============================================================================
-// Lite Session Scanning
-// ============================================================================
-
-type LiteSessionInfo = {
-  sessionId: string
-  path: string
-  mtime: number
-  size: number
-}
-
-/**
- * Scans all project directories using filesystem metadata only (no JSONL parsing).
- * Returns a list of session file info sorted by mtime descending.
- * Yields to the event loop between project directories to keep the UI responsive.
- */
-async function scanAllSessions(): Promise<LiteSessionInfo[]> {
-  const projectsDir = getProjectsDir()
-
-  let dirents: Awaited<ReturnType<typeof readdir>>
-  try {
-    dirents = await readdir(projectsDir, { withFileTypes: true })
-  } catch {
-    return []
-  }
-
-  const projectDirs = dirents
-    .filter(dirent => dirent.isDirectory())
-    .map(dirent => join(projectsDir, dirent.name))
-
-  const allSessions: LiteSessionInfo[] = []
-
-  for (let i = 0; i < projectDirs.length; i++) {
-    const sessionFiles = await getSessionFilesWithMtime(projectDirs[i]!)
-    for (const [sessionId, fileInfo] of sessionFiles) {
-      allSessions.push({
-        sessionId,
-        path: fileInfo.path,
-        mtime: fileInfo.mtime,
-        size: fileInfo.size,
-      })
-    }
-    // Yield to event loop every 10 project directories
-    if (i % 10 === 9) {
-      await new Promise<void>(resolve => setImmediate(resolve))
-    }
-  }
-
-  // Sort by mtime descending (most recent first)
-  allSessions.sort((a, b) => b.mtime - a.mtime)
-  return allSessions
-}
-
-// ============================================================================
 // Main Function
 // ============================================================================
 
@@ -2538,7 +2479,7 @@ export async function generateUsageReport(options?: {
   }
 
   // Phase 1: Lite scan — filesystem metadata only (no JSONL parsing)
-  const allScannedSessions = await scanAllSessions()
+  const allScannedSessions = await scanInsightsSessions()
   const totalSessionsScanned = allScannedSessions.length
 
   // Phase 2: Load SessionMeta — use cache where available, parse only uncached

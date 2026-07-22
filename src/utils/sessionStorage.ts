@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'fs/promises'
 import memoize from 'lodash-es/memoize.js'
-import { basename, dirname, join } from 'path'
+import { dirname, join } from 'path'
 import {
   type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
   logEvent,
@@ -103,6 +103,7 @@ import { serializeTranscriptMessages } from '../domain/session/transcriptSeriali
 import { getFsImplementation } from '../infrastructure/filesystem/fsProvider.js'
 import { buildConversationChain } from '../infrastructure/session/conversationChain.js'
 import { extractSessionMetadataTailPatch } from '../infrastructure/session/sessionMetadataTail.js'
+import { getSessionFilesWithMtime } from '../infrastructure/session/sessionFileMetadata.js'
 import {
   getProjectDir,
   getProjectsDir,
@@ -140,7 +141,6 @@ import {
 import { getSettings_DEPRECATED } from './settings/settings.js'
 import { jsonParse, jsonStringify } from './slowOperations.js'
 import type { ContentReplacementRecord } from './toolResultStorage.js'
-import { validateUuid } from './uuid.js'
 
 export {
   isChainParticipant,
@@ -4147,55 +4147,7 @@ export async function findUnresolvedToolUse(
   }
 }
 
-/**
- * Gets all session JSONL files in a project directory with their stats.
- * Returns a map of sessionId → {path, mtime, ctime, size}.
- * Stats are batched via Promise.all to avoid serial syscalls in the hot loop.
- */
-export async function getSessionFilesWithMtime(
-  projectDir: string,
-): Promise<
-  Map<string, { path: string; mtime: number; ctime: number; size: number }>
-> {
-  const sessionFilesMap = new Map<
-    string,
-    { path: string; mtime: number; ctime: number; size: number }
-  >()
-
-  let dirents: Dirent[]
-  try {
-    dirents = await readdir(projectDir, { withFileTypes: true })
-  } catch {
-    // Directory doesn't exist - return empty map
-    return sessionFilesMap
-  }
-
-  const candidates: Array<{ sessionId: string; filePath: string }> = []
-  for (const dirent of dirents) {
-    if (!dirent.isFile() || !dirent.name.endsWith('.jsonl')) continue
-    const sessionId = validateUuid(basename(dirent.name, '.jsonl'))
-    if (!sessionId) continue
-    candidates.push({ sessionId, filePath: join(projectDir, dirent.name) })
-  }
-
-  await Promise.all(
-    candidates.map(async ({ sessionId, filePath }) => {
-      try {
-        const st = await stat(filePath)
-        sessionFilesMap.set(sessionId, {
-          path: filePath,
-          mtime: st.mtime.getTime(),
-          ctime: st.birthtime.getTime(),
-          size: st.size,
-        })
-      } catch {
-        logForDebugging(`Failed to stat session file: ${filePath}`)
-      }
-    }),
-  )
-
-  return sessionFilesMap
-}
+export { getSessionFilesWithMtime }
 
 /**
  * Number of sessions to enrich on the initial load of the resume picker.

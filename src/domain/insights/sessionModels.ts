@@ -43,6 +43,13 @@ export type SessionFacets = {
   user_instructions_to_claude?: string[]
 }
 
+export type LiteSessionInfo = {
+  sessionId: string
+  path: string
+  mtime: number
+  size: number
+}
+
 export function isValidSessionFacets(
   value: unknown,
 ): value is SessionFacets {

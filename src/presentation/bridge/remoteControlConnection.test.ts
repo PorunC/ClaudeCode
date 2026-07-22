@@ -32,10 +32,13 @@ describe('remote control connection Presentation projection', () => {
     ])
   })
 
-  test('depends only on injected formatters and owns both CLI projections', async () => {
-    const [source, printSource] = await Promise.all([
+  test('depends only on injected formatters and is composed outside CLI', async () => {
+    const [source, printSource, bootstrapSource] = await Promise.all([
       Bun.file(new URL('./remoteControlConnection.ts', import.meta.url)).text(),
       Bun.file(new URL('../../cli/print.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL('../../bootstrap/headlessRemoteControl.ts', import.meta.url),
+      ).text(),
     ])
     const handler = printSource.slice(
       printSource.indexOf("message.request.subtype === 'remote_control'"),
@@ -47,8 +50,14 @@ describe('remote control connection Presentation projection', () => {
     expect(source).not.toContain('cli/')
     expect(source).not.toContain('bun:')
     expect(source).not.toContain('process.')
-    expect(printSource).toContain(
-      'projectConnection: projectRemoteControlConnection',
+    expect(bootstrapSource).toContain(
+      'createRemoteControlConnectionProjector({',
+    )
+    expect(bootstrapSource).toContain(
+      'buildSessionUrl: adapters.buildSessionUrl',
+    )
+    expect(bootstrapSource).toContain(
+      'buildConnectUrl: adapters.buildConnectUrl',
     )
     expect(handler).not.toContain('projectRemoteControlConnection(')
     expect(handler).not.toContain('getRemoteSessionUrl(')

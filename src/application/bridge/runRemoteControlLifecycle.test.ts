@@ -269,7 +269,7 @@ describe('remote control lifecycle Application flow', () => {
       printSource.indexOf('Unsupported control request subtype'),
     )
 
-    expect(handler).toContain('remoteControlLifecycle(')
+    expect(handler).toContain('remoteControlRuntime.handleControl(')
     expect(handler).not.toContain('initReplBridge')
     expect(handler).not.toContain('structuredIO.setOnControlRequestSent')
     expect(handler).not.toContain('structuredIO.setOnControlRequestResolved')

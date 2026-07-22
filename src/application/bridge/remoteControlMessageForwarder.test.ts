@@ -232,15 +232,18 @@ describe('remote control message forwarder Application flow', () => {
   })
 
   test('removes cursor ownership and direct forwarding flow from print', async () => {
-    const printSource = await Bun.file(
-      new URL('../../cli/print.ts', import.meta.url),
-    ).text()
+    const [printSource, bootstrapSource] = await Promise.all([
+      Bun.file(new URL('../../cli/print.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL('../../bootstrap/headlessRemoteControl.ts', import.meta.url),
+      ).text(),
+    ])
 
-    expect(printSource).toContain('createRemoteControlMessageForwarder({')
+    expect(bootstrapSource).toContain('createRemoteControlMessageForwarder({')
     expect(printSource).toContain(
-      'remoteControlMessageForwarder.forwardMessages()',
+      'remoteControlRuntime.forwardMessages()',
     )
-    expect(printSource).toContain('remoteControlMessageForwarder.completeTurn()')
+    expect(printSource).toContain('remoteControlRuntime.completeTurn()')
     expect(printSource).not.toContain('bridgeLastForwardedIndex')
     expect(printSource).not.toContain('function forwardMessagesToBridge')
   })

@@ -20,9 +20,12 @@ describe('set maximum thinking tokens application flow', () => {
   })
 
   test('depends only on the Domain transition and injected state port', async () => {
-    const [source, printSource] = await Promise.all([
+    const [source, printSource, bootstrapSource] = await Promise.all([
       Bun.file(new URL('./setMaxThinkingTokens.ts', import.meta.url)).text(),
       Bun.file(new URL('../../cli/print.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL('../../bootstrap/headlessRemoteControl.ts', import.meta.url),
+      ).text(),
     ])
 
     expect(source).toContain('../../domain/thinking/maxThinkingTokens.js')
@@ -31,7 +34,11 @@ describe('set maximum thinking tokens application flow', () => {
     expect(source).not.toContain('utils/thinking')
     expect(source).not.toContain('process.')
     expect(source).not.toContain('Bun.')
-    expect(printSource.match(/setMaxThinkingTokens\(/g)).toHaveLength(2)
+    expect(printSource.match(/setMaxThinkingTokens\(/g)).toHaveLength(1)
+    expect(printSource).toContain('setMaxThinkingTokens,')
+    expect(bootstrapSource).toContain(
+      'onSetMaxThinkingTokens: dependencies.setMaxThinkingTokens',
+    )
     expect(printSource.match(/options\.thinkingConfig =/g)).toHaveLength(1)
   })
 })

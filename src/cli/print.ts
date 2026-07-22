@@ -172,10 +172,6 @@ import type { PermissionMode as InternalPermissionMode } from 'src/types/permiss
 import { cwd } from 'process'
 import { getCwd } from 'src/utils/cwd.js'
 import { isPolicyAllowed } from 'src/services/policyLimits/index.js'
-import type { ReplBridgeHandle } from 'src/bridge/replBridge.js'
-import { getRemoteSessionUrl } from 'src/constants/product.js'
-import { buildBridgeConnectUrl } from 'src/bridge/bridgeStatusUtil.js'
-import { extractInboundMessageFields } from 'src/bridge/inboundMessages.js'
 import { resolveAndPrepend } from 'src/bridge/inboundAttachments.js'
 import type { CanUseToolFn } from 'src/hooks/useCanUseTool.js'
 import { hasPermissionsToUseTool } from 'src/bootstrap/permissionRequestHooks.js'
@@ -190,9 +186,7 @@ import type { GenerateAndPersistSessionTitleUseCase } from 'src/application/sess
 import { createGenerateSessionTitleControlFlow } from 'src/application/session/runGenerateSessionTitleControlFlow.js'
 import { createSideQuestionControlFlow } from 'src/application/session/runSideQuestionControlFlow.js'
 import { createSetProactiveEnabledUseCase } from 'src/application/proactive/setProactiveEnabled.js'
-import { createRemoteControlLifecycle } from 'src/application/bridge/runRemoteControlLifecycle.js'
-import { createRemoteControlMessageForwarder } from 'src/application/bridge/remoteControlMessageForwarder.js'
-import { createRemoteControlConnectionProjector } from 'src/presentation/bridge/remoteControlConnection.js'
+import { createHeadlessRemoteControlRuntime } from 'src/bootstrap/headlessRemoteControl.js'
 import { buildSideQuestionFallbackParams } from 'src/utils/queryContext.js'
 import { runSideQuestion } from 'src/utils/sideQuestion.js'
 import {
@@ -1654,19 +1648,35 @@ function runHeadlessStreaming(
     runSideQuestion,
   })
 
-  // Bridge handle for remote-control (SDK control message).
-  // Mirrors the REPL's useReplBridge hook: the handle is created when
-  // `remote_control` is enabled and torn down when disabled.
-  let bridgeHandle: ReplBridgeHandle | null = null
-  const remoteControlMessageForwarder =
-    createRemoteControlMessageForwarder({
-      getHandle: () => bridgeHandle,
-      getMessages: () => mutableMessages,
-      isForwardable: message =>
-        message.type === 'user' || message.type === 'assistant',
-      writeMessages: (handle, messages) => handle.writeMessages(messages),
-      sendResult: handle => handle.sendResult(),
-    })
+  const remoteControlRuntime = createHeadlessRemoteControlRuntime({
+    getMessages: () => mutableMessages,
+    onInboundMessage({ content, uuid }) {
+      enqueue({
+        value: content,
+        mode: 'prompt' as const,
+        uuid,
+        skipSlashCommands: true,
+      })
+      void run()
+    },
+    controlIO: structuredIO,
+    interrupt: () => abortController?.abort(),
+    setModel: model => setBridgeModel(model),
+    setMaxThinkingTokens,
+    publishState(state, detail) {
+      logForDebugging(
+        `[bridge:sdk] State change: ${state}${detail ? ` — ${detail}` : ''}`,
+      )
+      output.enqueue({
+        type: 'system' as StdoutMessage['type'],
+        subtype: 'bridge_state' as string,
+        state,
+        detail,
+        uuid: randomUUID(),
+        session_id: getSessionId(),
+      } as StdoutMessage)
+    },
+  })
 
   // Helper to apply MCP server changes - used by both mcp_set_servers control message
   // and background plugin installation.
@@ -2267,7 +2277,7 @@ function runHeadlessStreaming(
               // Forward messages to bridge incrementally (mid-turn) so
               // claude.ai sees progress and the connection stays alive
               // while blocked on permission requests.
-              remoteControlMessageForwarder.forwardMessages()
+              remoteControlRuntime.forwardMessages()
 
               if (message.type === 'result') {
                 // Flush pending SDK events so they appear before result on the stream.
@@ -2306,7 +2316,7 @@ function runHeadlessStreaming(
           }
 
           // Forward messages to bridge after each turn
-          remoteControlMessageForwarder.completeTurn()
+          remoteControlRuntime.completeTurn()
 
           if (feature('FILE_PERSISTENCE') && turnStartTime !== undefined) {
             void executeFilePersistence(
@@ -2815,88 +2825,6 @@ function runHeadlessStreaming(
       },
     })
   }
-
-  const projectRemoteControlConnection =
-    createRemoteControlConnectionProjector({
-      buildSessionUrl: getRemoteSessionUrl,
-      buildConnectUrl: buildBridgeConnectUrl,
-    })
-
-  const remoteControlLifecycle = createRemoteControlLifecycle({
-    getHandle: () => bridgeHandle,
-    initializeBridge: async reportFailure => {
-      const { initReplBridge } = await import(
-        'src/bridge/initReplBridge.js'
-      )
-      return initReplBridge({
-        onInboundMessage(msg) {
-          const fields = extractInboundMessageFields(msg)
-          if (!fields) return
-          const { content, uuid } = fields
-          enqueue({
-            value: content,
-            mode: 'prompt' as const,
-            uuid,
-            skipSlashCommands: true,
-          })
-          void run()
-        },
-        onPermissionResponse(response) {
-          // Forward bridge permission responses into the stdin processing loop
-          // so they resolve pending permission requests from the SDK consumer.
-          structuredIO.injectControlResponse(response)
-        },
-        onInterrupt() {
-          abortController?.abort()
-        },
-        onSetModel(model) {
-          setBridgeModel(model)
-        },
-        onSetMaxThinkingTokens(maxTokens) {
-          setMaxThinkingTokens(maxTokens)
-        },
-        onStateChange(state, detail) {
-          if (state === 'failed') {
-            reportFailure(detail)
-          }
-          logForDebugging(
-            `[bridge:sdk] State change: ${state}${detail ? ` — ${detail}` : ''}`,
-          )
-          output.enqueue({
-            type: 'system' as StdoutMessage['type'],
-            subtype: 'bridge_state' as string,
-            state,
-            detail,
-            uuid: randomUUID(),
-            session_id: getSessionId(),
-          } as StdoutMessage)
-        },
-        initialMessages:
-          mutableMessages.length > 0 ? mutableMessages : undefined,
-      })
-    },
-    activateHandle(handle) {
-      bridgeHandle = handle
-      remoteControlMessageForwarder.markCurrentMessagesForwarded()
-      // Forward permission requests to the bridge
-      structuredIO.setOnControlRequestSent(request => {
-        handle.sendControlRequest(request)
-      })
-      // Cancel stale bridge permission prompts when the SDK consumer resolves
-      // a can_use_tool request first.
-      structuredIO.setOnControlRequestResolved(requestId => {
-        handle.sendControlCancelRequest(requestId)
-      })
-    },
-    async deactivateHandle(handle) {
-      structuredIO.setOnControlRequestSent(undefined)
-      structuredIO.setOnControlRequestResolved(undefined)
-      await handle.teardown()
-      bridgeHandle = null
-    },
-    projectConnection: projectRemoteControlConnection,
-    defaultInitializationError: 'Remote Control initialization failed',
-  })
 
   const sendMcpReconnectControlOutcome = (
     message: SDKControlRequest,
@@ -3540,7 +3468,7 @@ function runHeadlessStreaming(
           setProactiveEnabled(req.enabled)
           sendControlResponseSuccess(message)
         } else if (message.request.subtype === 'remote_control') {
-          await remoteControlLifecycle(message.request.enabled, {
+          await remoteControlRuntime.handleControl(message.request.enabled, {
             sendConnected: response =>
               sendControlResponseSuccess(message, response),
             sendDisabled: () => sendControlResponseSuccess(message),

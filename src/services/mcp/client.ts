@@ -60,6 +60,7 @@ import {
   type McpConnectionErrorDetails,
 } from '../../application/mcp/transportFailure.js'
 import { handleMcpRemoteAuthFailure } from '../../application/mcp/remoteAuthFailure.js'
+import { prepareMcpConnectionMetadata } from '../../application/mcp/connectionMetadata.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -815,33 +816,21 @@ export const connectToServer = memoize(
         throw error
       }
 
-      const capabilities = client.getServerCapabilities()
-      const serverVersion = client.getServerVersion()
-      const rawInstructions = client.getInstructions()
-      let instructions = rawInstructions
-      if (
-        rawInstructions &&
-        rawInstructions.length > MAX_MCP_DESCRIPTION_LENGTH
-      ) {
-        instructions =
-          rawInstructions.slice(0, MAX_MCP_DESCRIPTION_LENGTH) + '… [truncated]'
-        logMCPDebug(
-          name,
-          `Server instructions truncated from ${rawInstructions.length} to ${MAX_MCP_DESCRIPTION_LENGTH} chars`,
-        )
-      }
-
-      // Log successful connection details
-      logMCPDebug(
-        name,
-        `Connection established with capabilities: ${jsonStringify({
-          hasTools: !!capabilities?.tools,
-          hasPrompts: !!capabilities?.prompts,
-          hasResources: !!capabilities?.resources,
-          hasResourceSubscribe: !!capabilities?.resources?.subscribe,
-          serverVersion: serverVersion || 'unknown',
-        })}`,
-      )
+      const { capabilities, serverVersion, instructions } =
+        prepareMcpConnectionMetadata({
+          client,
+          maxInstructionLength: MAX_MCP_DESCRIPTION_LENGTH,
+          formatCapabilities: (connectionCapabilities, connectionVersion) =>
+            jsonStringify({
+              hasTools: !!connectionCapabilities?.tools,
+              hasPrompts: !!connectionCapabilities?.prompts,
+              hasResources: !!connectionCapabilities?.resources,
+              hasResourceSubscribe:
+                !!connectionCapabilities?.resources?.subscribe,
+              serverVersion: connectionVersion || 'unknown',
+            }),
+          logDebug: message => logMCPDebug(name, message),
+        })
       logForDebugging(
         `[MCP] Server "${name}" connected with subscribe=${!!capabilities?.resources?.subscribe}`,
       )

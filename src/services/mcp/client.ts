@@ -93,6 +93,11 @@ import {
 import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClient.js'
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
+import {
+  createMcpNodeWebSocketClient,
+  getMcpConnectionTimeoutMs,
+  type McpWebSocketClient,
+} from '../../infrastructure/mcp/connectionAdapters.js'
 export {
   processMCPResult,
   transformMCPResult,
@@ -260,35 +265,6 @@ function handleRemoteAuthFailure(
   return { name, type: 'needs-auth', config: serverRef }
 }
 
-// Minimal interface for WebSocket instances passed to mcpWebSocketTransport
-type WsClientLike = {
-  readonly readyState: number
-  close(): void
-  send(data: string): void
-}
-
-/**
- * Create a ws.WebSocket client with the MCP protocol.
- * Bun's ws shim types lack the 3-arg constructor (url, protocols, options)
- * that the real ws package supports, so we cast the constructor here.
- */
-async function createNodeWsClient(
-  url: string,
-  options: Record<string, unknown>,
-): Promise<WsClientLike> {
-  const wsModule = await import('ws')
-  const WS = wsModule.default as unknown as new (
-    url: string,
-    protocols: string[],
-    options: Record<string, unknown>,
-  ) => WsClientLike
-  return new WS(url, ['mcp'], options)
-}
-
-function getConnectionTimeoutMs(): number {
-  return parseInt(process.env.MCP_TIMEOUT || '', 10) || 30000
-}
-
 export function getMcpServerConnectionBatchSize(): number {
   return parseInt(process.env.MCP_SERVER_CONNECTION_BATCH_SIZE || '', 10) || 3
 }
@@ -433,7 +409,7 @@ export const connectToServer = memoize(
           }),
         }
 
-        let wsClient: WsClientLike
+        let wsClient: McpWebSocketClient
         if (typeof Bun !== 'undefined') {
           // Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
           // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
@@ -444,7 +420,7 @@ export const connectToServer = memoize(
             tls: tlsOptions || undefined,
           } as unknown as string[])
         } else {
-          wsClient = await createNodeWsClient(serverRef.url, {
+          wsClient = await createMcpNodeWebSocketClient(serverRef.url, {
             headers: wsHeaders,
             agent: getWebSocketProxyAgent(serverRef.url),
             ...(tlsOptions || {}),
@@ -482,7 +458,7 @@ export const connectToServer = memoize(
           })}`,
         )
 
-        let wsClient: WsClientLike
+        let wsClient: McpWebSocketClient
         if (typeof Bun !== 'undefined') {
           // Bun's WebSocket supports headers/proxy/tls options but the DOM typings don't
           // eslint-disable-next-line eslint-plugin-n/no-unsupported-features/node-builtins
@@ -493,7 +469,7 @@ export const connectToServer = memoize(
             tls: tlsOptions || undefined,
           } as unknown as string[])
         } else {
-          wsClient = await createNodeWsClient(serverRef.url, {
+          wsClient = await createMcpNodeWebSocketClient(serverRef.url, {
             headers: wsHeaders,
             agent: getWebSocketProxyAgent(serverRef.url),
             ...(tlsOptions || {}),
@@ -739,7 +715,7 @@ export const connectToServer = memoize(
       // Add a timeout to connection attempts to prevent tests from hanging indefinitely
       logMCPDebug(
         name,
-        `Starting connection with timeout of ${getConnectionTimeoutMs()}ms`,
+        `Starting connection with timeout of ${getMcpConnectionTimeoutMs()}ms`,
       )
 
       // For HTTP transport, try a basic connectivity test first
@@ -770,7 +746,7 @@ export const connectToServer = memoize(
           const elapsed = Date.now() - connectStartTime
           logMCPDebug(
             name,
-            `Connection timeout triggered after ${elapsed}ms (limit: ${getConnectionTimeoutMs()}ms)`,
+            `Connection timeout triggered after ${elapsed}ms (limit: ${getMcpConnectionTimeoutMs()}ms)`,
           )
           if (inProcessServer) {
             inProcessServer.close().catch(() => {})
@@ -778,11 +754,11 @@ export const connectToServer = memoize(
           transport.close().catch(() => {})
           reject(
             new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-              `MCP server "${name}" connection timed out after ${getConnectionTimeoutMs()}ms`,
+              `MCP server "${name}" connection timed out after ${getMcpConnectionTimeoutMs()}ms`,
               'MCP connection timeout',
             ),
           )
-        }, getConnectionTimeoutMs())
+        }, getMcpConnectionTimeoutMs())
 
         // Clean up timeout if connect resolves or rejects
         connectPromise.then(

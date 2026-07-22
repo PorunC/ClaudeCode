@@ -114,8 +114,14 @@ describe('MCP tool-call outcome domain policy', () => {
   })
 
   test('has no SDK, runtime, UI, or service dependencies', async () => {
-    const [source, serviceSource] = await Promise.all([
+    const [source, applicationSource, serviceSource] = await Promise.all([
       Bun.file(new URL('./toolCallOutcome.ts', import.meta.url)).text(),
+      Bun.file(
+        new URL(
+          '../../application/mcp/executeMcpToolCall.ts',
+          import.meta.url,
+        ),
+      ).text(),
       Bun.file(
         new URL('../../services/mcp/client.ts', import.meta.url),
       ).text(),
@@ -126,8 +132,10 @@ describe('MCP tool-call outcome domain policy', () => {
     expect(source).not.toContain('process.')
     expect(source).not.toContain('logEvent(')
     expect(source).not.toContain('services/')
-    expect(serviceSource).toContain('projectMcpToolCallFailure')
-    expect(serviceSource).toContain('formatMcpToolCallDuration')
+    expect(applicationSource).toContain('projectMcpToolCallFailure')
+    expect(applicationSource).toContain('formatMcpToolCallDuration')
+    expect(serviceSource).not.toContain('projectMcpToolCallFailure')
+    expect(serviceSource).not.toContain('formatMcpToolCallDuration')
     expect(serviceSource).not.toContain("let errorDetails = 'Unknown error'")
     expect(serviceSource).not.toContain('errorCode === 401')
     expect(serviceSource).not.toContain('elapsed < 1000')

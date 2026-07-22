@@ -64,6 +64,7 @@ import { loadMcpServerData } from '../../application/mcp/loadMcpServerData.js'
 import { prefetchMcpResources } from '../../application/mcp/prefetchMcpResources.js'
 import { reconnectMcpServer } from '../../application/mcp/reconnectServer.js'
 import { retryMcpToolWithUrlElicitation } from '../../application/mcp/retryMcpToolWithUrlElicitation.js'
+import { executeMcpToolCall } from '../../application/mcp/executeMcpToolCall.js'
 import {
   reportMcpConnectionFailed,
   reportMcpConnectionSucceeded,
@@ -82,13 +83,6 @@ import {
   normalizeMcpToolSearchHint,
 } from '../../domain/mcp/toolProjection.js'
 export { mcpToolInputToAutoClassifierInput } from '../../domain/mcp/toolProjection.js'
-import {
-  formatMcpToolCallDuration,
-  isMcpHttpConnectionClosedError,
-  isMcpToolAbortError,
-  isMcpToolAuthenticationFailure,
-  projectMcpToolCallFailure,
-} from '../../domain/mcp/toolCallOutcome.js'
 import { processMCPResult } from '../../infrastructure/mcp/resultProcessing.js'
 import {
   createClaudeAiProxyFetch,
@@ -1606,159 +1600,75 @@ async function callMCPTool({
   _meta?: Record<string, unknown>
   structuredContent?: Record<string, unknown>
 }> {
-  const toolStartTime = Date.now()
-  let progressInterval: NodeJS.Timeout | undefined
-
-  try {
-    logMCPDebug(name, `Calling MCP tool: ${tool}`)
-
-    // Set up progress logging for long-running tools (every 30 seconds)
-    progressInterval = setInterval(
-      (startTime, name, tool) => {
-        const elapsed = Date.now() - startTime
-        const elapsedSeconds = Math.floor(elapsed / 1000)
-        const duration = `${elapsedSeconds}s`
-        logMCPDebug(name, `Tool '${tool}' still running (${duration} elapsed)`)
-      },
-      30000, // Log every 30 seconds
-      toolStartTime,
-      name,
-      tool,
-    )
-
-    // Use Promise.race with our own timeout to handle cases where SDK's
-    // internal timeout doesn't work (e.g., SSE stream breaks mid-request)
-    const timeoutMs = getMcpToolTimeoutMs()
-
-    const result = await invokeMcpTool({
-      client,
-      toolName: tool,
-      args,
-      meta,
-      signal,
-      timeoutMs,
-      onProgress: onProgress
-        ? sdkProgress => {
-            onProgress({
-              type: 'mcp_progress',
-              status: 'progress',
-              serverName: name,
-              toolName: tool,
-              progress: sdkProgress.progress,
-              total: sdkProgress.total,
-              progressMessage: sdkProgress.message,
-            })
-          }
-        : undefined,
-      createTimeoutError: (toolName, timeout) =>
-        new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-          `MCP server "${name}" tool "${toolName}" timed out after ${Math.floor(timeout / 1000)}s`,
-          'MCP tool timeout',
-        ),
-    })
-
-    const toolFailure = projectMcpToolCallFailure(result)
-    if (toolFailure) {
-      logMCPError(name, toolFailure.message)
-      throw new McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
-        toolFailure.message,
+  return executeMcpToolCall({
+    toolName: tool,
+    transportType: config.type,
+    now: Date.now,
+    scheduleProgressLog: (logProgress, intervalMs) =>
+      setInterval(logProgress, intervalMs),
+    clearProgressLog: progressInterval => clearInterval(progressInterval),
+    getTimeoutMs: getMcpToolTimeoutMs,
+    invokeTool: timeoutMs =>
+      invokeMcpTool({
+        client,
+        toolName: tool,
+        args,
+        meta,
+        signal,
+        timeoutMs,
+        onProgress: onProgress
+          ? sdkProgress => {
+              onProgress({
+                type: 'mcp_progress',
+                status: 'progress',
+                serverName: name,
+                toolName: tool,
+                progress: sdkProgress.progress,
+                total: sdkProgress.total,
+                progressMessage: sdkProgress.message,
+              })
+            }
+          : undefined,
+        createTimeoutError: (toolName, timeout) =>
+          new TelemetrySafeError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
+            `MCP server "${name}" tool "${toolName}" timed out after ${Math.floor(timeout / 1000)}s`,
+            'MCP tool timeout',
+          ),
+      }),
+    logDebug: message => logMCPDebug(name, message),
+    logError: message => logMCPError(name, message),
+    createToolCallError: failure =>
+      new McpToolCallError_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS(
+        failure.message,
         'MCP tool returned error',
-        toolFailure.mcpMeta,
-      )
-    }
-    const elapsed = Date.now() - toolStartTime
-    const duration = formatMcpToolCallDuration(elapsed)
-
-    logMCPDebug(name, `Tool '${tool}' completed successfully in ${duration}`)
-
-    // Log code indexing tool usage
-    const codeIndexingTool = detectCodeIndexingFromMcpServerName(name)
-    if (codeIndexingTool) {
+        failure.mcpMeta,
+      ),
+    getCodeIndexingTool: () => detectCodeIndexingFromMcpServerName(name),
+    recordCodeIndexingSuccess: codeIndexingTool => {
       logEvent('tengu_code_indexing_tool_used', {
         tool: codeIndexingTool as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         source:
           'mcp' as AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS,
         success: true,
       })
-    }
-
-    const content = await processMCPResult(result, tool, name)
-    return {
-      content,
-      _meta: result._meta as Record<string, unknown> | undefined,
-      structuredContent: result.structuredContent as
-        | Record<string, unknown>
-        | undefined,
-    }
-  } catch (e) {
-    // Clear intervals on error
-    if (progressInterval !== undefined) {
-      clearInterval(progressInterval)
-    }
-
-    const elapsed = Date.now() - toolStartTime
-
-    if (e instanceof Error && !isMcpToolAbortError(e)) {
-      logMCPDebug(
+    },
+    processResult: result => processMCPResult(result, tool, name),
+    isUnauthorizedError: error => error instanceof UnauthorizedError,
+    recordAuthenticationFailure: () => {
+      logEvent('tengu_mcp_tool_call_auth_error', {})
+    },
+    createAuthenticationError: () =>
+      new McpAuthError(
         name,
-        `Tool '${tool}' failed after ${Math.floor(elapsed / 1000)}s: ${e.message}`,
-      )
-    }
-
-    // Check for 401 errors indicating expired/invalid OAuth tokens
-    // The MCP SDK's StreamableHTTPError has a `code` property with the HTTP status
-    if (e instanceof Error) {
-      if (
-        isMcpToolAuthenticationFailure(
-          e,
-          error => error instanceof UnauthorizedError,
-        )
-      ) {
-        logMCPDebug(
-          name,
-          `Tool call returned 401 Unauthorized - token may have expired`,
-        )
-        logEvent('tengu_mcp_tool_call_auth_error', {})
-        throw new McpAuthError(
-          name,
-          `MCP server "${name}" requires re-authorization (token expired)`,
-        )
-      }
-
-      // Check for session expiry — two error shapes can surface here:
-      // 1. Direct 404 + JSON-RPC -32001 from the server (StreamableHTTPError)
-      // 2. -32000 "Connection closed" (McpError) — the SDK closes the transport
-      //    after the onerror handler fires, so the pending callTool() rejects
-      //    with this derived error instead of the original 404.
-      // In both cases, clear the connection cache so the next tool call
-      // creates a fresh session.
-      const isSessionExpired = isMcpSessionExpiredError(e)
-      const isConnectionClosedOnHttp = isMcpHttpConnectionClosedError(
-        e,
-        config.type,
-      )
-      if (isSessionExpired || isConnectionClosedOnHttp) {
-        logMCPDebug(
-          name,
-          `MCP session expired during tool call (${isSessionExpired ? '404/-32001' : 'connection closed'}), clearing connection cache for re-initialization`,
-        )
-        logEvent('tengu_mcp_session_expired', {})
-        await clearServerCache(name, config)
-        throw new McpSessionExpiredError(name)
-      }
-    }
-
-    // When the users hits esc, avoid logspew
-    if (!isMcpToolAbortError(e)) {
-      throw e
-    }
-    return { content: undefined }
-  } finally {
-    // Always clear intervals
-    if (progressInterval !== undefined) {
-      clearInterval(progressInterval)
-    }
-  }
+        `MCP server "${name}" requires re-authorization (token expired)`,
+      ),
+    isSessionExpiredError: isMcpSessionExpiredError,
+    recordSessionExpired: () => {
+      logEvent('tengu_mcp_session_expired', {})
+    },
+    clearServerCache: () => clearServerCache(name, config),
+    createSessionExpiredError: () => new McpSessionExpiredError(name),
+  })
 }
 
 function extractToolUseId(message: AssistantMessage): string | undefined {

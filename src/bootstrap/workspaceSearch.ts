@@ -10,4 +10,5 @@ export const interactiveWorkspaceSearchRuntime: WorkspaceSearchRuntime =
     : {
         openResult: () => false,
         loadPreview: () => Promise.reject(),
+        searchContent: () => Promise.reject(),
       }

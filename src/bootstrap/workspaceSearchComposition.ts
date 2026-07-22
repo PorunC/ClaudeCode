@@ -1,5 +1,7 @@
 import { createLoadWorkspaceSearchPreview } from '../application/search/loadWorkspaceSearchPreview.js'
+import { createSearchWorkspaceContent } from '../application/search/searchWorkspaceContent.js'
 import type { WorkspaceSearchRuntime } from '../application/search/workspaceSearchRuntime.js'
+import { workspaceContentSearchInfrastructure } from '../infrastructure/search/workspaceContentSearch.js'
 import { readWorkspaceFilePreviewRange } from '../infrastructure/search/workspaceFilePreview.js'
 import { openComposedWorkspaceSearchResult } from './workspaceSearchResultComposition.js'
 
@@ -9,4 +11,7 @@ export const composedWorkspaceSearchRuntime: WorkspaceSearchRuntime = {
   loadPreview: createLoadWorkspaceSearchPreview({
     readFileRange: readWorkspaceFilePreviewRange,
   }),
+  searchContent: createSearchWorkspaceContent(
+    workspaceContentSearchInfrastructure,
+  ),
 }

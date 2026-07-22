@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { parseWorkspaceSearchLine } from '../application/search/searchWorkspaceContent.js'
+import { parseRipgrepLine } from '../components/GlobalSearchDialog.js'
 import { interactiveWorkspaceSearchRuntime } from './workspaceSearch.js'
 import { openInteractiveWorkspaceSearchResult } from './workspaceSearchResult.js'
 import { createWorkspaceSearchResultOpener } from './workspaceSearchResultComposition.js'
@@ -10,6 +12,10 @@ async function source(path: string): Promise<string> {
 }
 
 describe('workspace search Bootstrap composition', () => {
+  test('preserves the historical ripgrep parser facade', () => {
+    expect(parseRipgrepLine).toBe(parseWorkspaceSearchLine)
+  })
+
   test('preserves the result opener facade on the composed runtime', () => {
     expect(openInteractiveWorkspaceSearchResult).toBeFunction()
     expect(openInteractiveWorkspaceSearchResult).toBe(
@@ -38,6 +44,9 @@ describe('workspace search Bootstrap composition', () => {
       "from '../infrastructure/search/workspaceFilePreview.js'",
     )
     expect(gateSource).not.toContain(
+      "from '../infrastructure/search/workspaceContentSearch.js'",
+    )
+    expect(gateSource).not.toContain(
       "from '../services/analytics/index.js'",
     )
     expect(compositionSource).toContain(
@@ -45,6 +54,12 @@ describe('workspace search Bootstrap composition', () => {
     )
     expect(compositionSource).toContain(
       'openResult: openComposedWorkspaceSearchResult',
+    )
+    expect(compositionSource).toContain(
+      'searchContent: createSearchWorkspaceContent(',
+    )
+    expect(compositionSource).toContain(
+      'workspaceContentSearchInfrastructure',
     )
     expect(resultSource).toContain(
       'openFile: openWorkspaceFileInExternalEditor',
@@ -141,10 +156,17 @@ describe('workspace search Bootstrap composition', () => {
     expect(quick).not.toContain('getCwd')
     expect(quick).not.toContain('tengu_quick_open_select')
     expect(global).not.toContain('tengu_global_search_select')
+    expect(global).not.toContain('ripGrepStream')
+    expect(global).not.toContain('relativePath')
+    expect(global).not.toContain('getCwd')
     expect(quick).toContain('content: "(preview unavailable)"')
     expect(global).toContain('content: "(preview unavailable)"')
     expect(quick).toContain('.loadPreview({')
     expect(global).toContain('.loadPreview({')
+    expect(global).toContain('.searchContent({')
+    expect(global).toContain(
+      'parseWorkspaceSearchLine as parseRipgrepLine',
+    )
     expect(prompt).toContain("if (feature('QUICK_SEARCH'))")
   })
 })

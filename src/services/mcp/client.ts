@@ -3,12 +3,10 @@ import type { ContentBlockParam } from '@anthropic-ai/sdk/resources/index.mjs'
 import { createFetchWithInit } from '@modelcontextprotocol/sdk/shared/transport.js'
 import {
   CallToolResultSchema,
-  ElicitRequestSchema,
   type ElicitRequestURLParams,
   type ElicitResult,
   ErrorCode,
   type JSONRPCMessage,
-  ListRootsRequestSchema,
   McpError,
 } from '@modelcontextprotocol/sdk/types.js'
 import mapValues from 'lodash-es/mapValues.js'
@@ -87,6 +85,10 @@ import { createMcpResourceFetcher } from '../../infrastructure/mcp/resourceClien
 import { createMcpCommandFetcher } from '../../infrastructure/mcp/commandClient.js'
 import { createMcpToolFetcher } from '../../infrastructure/mcp/toolClient.js'
 import { createMcpClient } from '../../infrastructure/mcp/clientAdapter.js'
+import {
+  registerMcpInitialElicitationHandler,
+  registerMcpRootsHandler,
+} from '../../infrastructure/mcp/requestHandlers.js'
 import {
   createMcpWebSocketClient,
   getMcpConnectionTimeoutMs,
@@ -650,15 +652,10 @@ export const connectToServer = memoize(
         logMCPDebug(name, `Client created, setting up request handler`)
       }
 
-      client.setRequestHandler(ListRootsRequestSchema, async () => {
-        logMCPDebug(name, `Received ListRoots request from server`)
-        return {
-          roots: [
-            {
-              uri: `file://${getOriginalCwd()}`,
-            },
-          ],
-        }
+      registerMcpRootsHandler({
+        client,
+        getRootUri: () => `file://${getOriginalCwd()}`,
+        log: message => logMCPDebug(name, message),
       })
 
       // Add a timeout to connection attempts to prevent tests from hanging indefinitely
@@ -824,12 +821,10 @@ export const connectToServer = memoize(
       // Register default elicitation handler that returns cancel during the
       // window before registerElicitationHandler overwrites it in
       // onConnectionAttempt (useManageMCPConnections).
-      client.setRequestHandler(ElicitRequestSchema, async request => {
-        logMCPDebug(
-          name,
-          `Elicitation request received during initialization: ${jsonStringify(request)}`,
-        )
-        return { action: 'cancel' as const }
+      registerMcpInitialElicitationHandler({
+        client,
+        formatRequest: request => jsonStringify(request),
+        log: message => logMCPDebug(name, message),
       })
 
       if (serverRef.type === 'sse-ide' || serverRef.type === 'ws-ide') {

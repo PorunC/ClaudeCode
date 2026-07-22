@@ -45,6 +45,7 @@ import {
 } from 'src/infrastructure/filesystem/readStateSeedFile.js'
 import { createMcpSdkMessageTargetsPort } from 'src/infrastructure/mcp/sdkMessageDispatch.js'
 import { createFileRewindUseCase } from 'src/bootstrap/fileRewind.js'
+import { cancelAsyncMessage } from 'src/bootstrap/cancelAsyncMessage.js'
 import {
   projectMcpReconnectAppState,
   projectMcpReconnectDynamicState,
@@ -77,7 +78,6 @@ import type { Message, NormalizedUserMessage } from 'src/types/message.js'
 import type { QueuedCommand } from 'src/types/textInputTypes.js'
 import {
   dequeue,
-  dequeueAllMatching,
   enqueue,
   hasCommandsInQueue,
   peek,
@@ -3064,11 +3064,10 @@ function runHeadlessStreaming(
             sendControlResponseError(message, outcome.message)
           }
         } else if (message.request.subtype === 'cancel_async_message') {
-          const targetUuid = message.request.message_uuid
-          const removed = dequeueAllMatching(cmd => cmd.uuid === targetUuid)
-          sendControlResponseSuccess(message, {
-            cancelled: removed.length > 0,
-          })
+          sendControlResponseSuccess(
+            message,
+            cancelAsyncMessage(message.request.message_uuid as string),
+          )
         } else if (message.request.subtype === 'seed_read_state') {
           await seedReadState(
             {

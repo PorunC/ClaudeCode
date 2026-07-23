@@ -128,10 +128,9 @@ flowchart LR
 
 常见内部或实验能力包括 KAIROS、ULTRAPLAN、BRIDGE、Coordinator、Proactive、MCP 扩展和历史截断。详细说明见：
 
-- [隐藏功能概览](docs/05-hidden-commands.md)
-- [Feature gates](docs/07-feature-gates.md)
-- [Ultraplan](docs/03-ultraplan.md)
-- [Bridge](docs/06-bridge.md)
+- [功能专题](docs/04-features.md)：Feature gate、隐藏命令、KAIROS、ULTRAPLAN、BRIDGE 和 Coordinator。
+- [平台集成](docs/03-platform.md)：配置、会话、MCP、插件、Agent、Task 和 Bridge 生命周期。
+- [运行时](docs/02-runtime.md)：Query、Tool、权限、并发和错误链。
 
 不要为了本地实验绕过 gate 并将内部能力当作稳定公共 API；gate 语义是兼容性的一部分。
 
